@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -18,8 +19,9 @@ test('profile information can be updated', function () {
     $response = $this
         ->actingAs($user)
         ->patch(route('profile.update'), [
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+            'first_name' => 'Test',
+            'middle_name' => 'Profile',
+            'last_name' => 'User',
         ]);
 
     $response
@@ -28,41 +30,81 @@ test('profile information can be updated', function () {
 
     $user->refresh();
 
-    expect($user->name)->toBe('Test User');
-    expect($user->email)->toBe('test@example.com');
-    expect($user->email_verified_at)->toBeNull();
+    expect($user->first_name)->toBe('Test')
+        ->and($user->middle_name)->toBe('Profile')
+        ->and($user->last_name)->toBe('User')
+        ->and($user->name)->toBe('Test Profile User');
 });
 
-test('faculty and student users can update only their own profile information', function (string $role) {
+test('profile update accepts the frontend method-spoofed patch request', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('profile.update', ['_method' => 'PATCH']), [
+            'first_name' => 'Spoofed',
+            'middle_name' => null,
+            'last_name' => 'Patch',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('profile.edit'));
+
+    expect($user->refresh()->name)->toBe('Spoofed Patch');
+});
+
+test('all user roles can update only their own profile information', function (string $role) {
     $user = User::factory()->create(['role' => $role]);
     $other = User::factory()->create(['role' => $role]);
 
     $this->actingAs($user)->patch(route('profile.update'), [
-        'name' => 'Updated '.$role,
-        'email' => $user->email,
-        'role' => 'admin',
+        'first_name' => 'Updated',
+        'middle_name' => null,
+        'last_name' => $role,
     ])->assertSessionHasNoErrors()->assertRedirect(route('profile.edit'));
 
     expect($user->refresh()->name)->toBe('Updated '.$role)
         ->and($user->role)->toBe($role)
         ->and($other->refresh()->name)->not->toBe('Updated '.$role);
-})->with(['faculty', 'student']);
+})->with(['admin', 'faculty', 'student']);
 
-test('email verification status is unchanged when the email address is unchanged', function () {
+test('middle name may be empty', function () {
     $user = User::factory()->create();
 
     $response = $this
         ->actingAs($user)
         ->patch(route('profile.update'), [
-            'name' => 'Test User',
-            'email' => $user->email,
+            'first_name' => 'Test',
+            'middle_name' => '',
+            'last_name' => 'User',
         ]);
 
     $response
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('profile.edit'));
 
-    expect($user->refresh()->email_verified_at)->not->toBeNull();
+    expect($user->refresh()->middle_name)->toBeNull();
+});
+
+test('profile rejects invalid and protected fields', function () {
+    $user = User::factory()->create();
+    $originalPassword = $user->password;
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), [
+            'first_name' => '',
+            'middle_name' => str_repeat('x', 256),
+            'last_name' => 'User',
+            'email' => 'changed@example.com',
+            'role' => 'admin',
+            'password' => 'changed-password',
+            'user_id' => $user->id + 1,
+            'unrelated' => 'value',
+        ])
+        ->assertSessionHasErrors(['first_name', 'middle_name', 'email', 'role', 'password', 'user_id', 'unrelated']);
+
+    expect($user->refresh()->email)->not->toBe('changed@example.com')
+        ->and($user->role)->not->toBe('admin')
+        ->and($user->password)->toBe($originalPassword)
+        ->and(Hash::check('changed-password', $user->password))->toBeFalse();
 });
 
 test('user can delete their account', function () {

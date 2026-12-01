@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
@@ -26,4 +27,10 @@ test('new users can register', function () {
 
     $this->assertAuthenticated();
     $response->assertRedirect(route('dashboard', absolute: false));
+
+    $user = User::where('email', 'test@example.com')->firstOrFail();
+
+    expect($user->first_name)->toBe('Test')
+        ->and($user->last_name)->toBe('User')
+        ->and($user->name)->toBe('Test User');
 });

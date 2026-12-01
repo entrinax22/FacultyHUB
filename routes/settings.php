@@ -20,5 +20,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
+    Route::post('settings/password/otp', [SecurityController::class, 'sendPasswordOtp'])
+        ->middleware('throttle:password-otp')
+        ->name('user-password.otp.send');
+
+    Route::post('settings/password/otp/verify', [SecurityController::class, 'verifyPasswordOtp'])
+        ->middleware('throttle:password-otp-verify')
+        ->name('user-password.otp.verify');
+
     Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
 });

@@ -16,12 +16,17 @@ trait ProfileValidationRules
     protected function profileRules(?int $userId = null): array
     {
         $rules = [
-            'name' => $this->nameRules(),
-            'email' => $this->emailRules($userId),
+            'first_name' => $this->nameRules(),
+            'middle_name' => $this->middleNameRules(),
+            'last_name' => $this->nameRules(),
         ];
 
         return $userId === null
-            ? ['email' => $rules['email']]
+            ? [
+                'first_name' => $rules['first_name'],
+                'last_name' => $rules['last_name'],
+                'email' => $this->emailRules(),
+            ]
             : $rules;
     }
 
@@ -33,6 +38,16 @@ trait ProfileValidationRules
     protected function nameRules(): array
     {
         return ['required', 'string', 'max:255'];
+    }
+
+    /**
+     * Get the validation rules used to validate optional middle names.
+     *
+     * @return array<int, ValidationRule|array<mixed>|string>
+     */
+    protected function middleNameRules(): array
+    {
+        return ['nullable', 'string', 'max:255'];
     }
 
     /**

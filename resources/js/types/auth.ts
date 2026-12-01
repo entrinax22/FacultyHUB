@@ -3,6 +3,9 @@ import type { UserRole } from './navigation';
 export type User = {
     id: number;
     name: string;
+    first_name: string | null;
+    middle_name: string | null;
+    last_name: string | null;
     email: string;
     role: 'admin' | 'faculty' | 'student';
     avatar?: string;

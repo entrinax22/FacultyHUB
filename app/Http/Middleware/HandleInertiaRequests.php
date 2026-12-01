@@ -45,6 +45,9 @@ class HandleInertiaRequests extends Middleware
                             (string) $request->user()->id
                         ),
                         'name' => $request->user()->name,
+                        'first_name' => $request->user()->first_name,
+                        'middle_name' => $request->user()->middle_name,
+                        'last_name' => $request->user()->last_name,
                         'email' => $request->user()->email,
                         'role' => $request->user()->role,
                         'email_verified_at' => $request->user()->email_verified_at,

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Responses\GenericPasswordResetLinkRequestResponse;
 use App\Http\Responses\SuccessfulPasswordResetLinkRequestResponse;
 use Carbon\CarbonImmutable;
@@ -16,6 +17,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse as SuccessfulPasswordResetLinkRequestResponseContract;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController as FortifyPasswordResetLinkController;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,6 +34,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(
             SuccessfulPasswordResetLinkRequestResponseContract::class,
             SuccessfulPasswordResetLinkRequestResponse::class,
+        );
+
+        $this->app->bind(
+            FortifyPasswordResetLinkController::class,
+            PasswordResetLinkController::class,
         );
     }
 
@@ -89,6 +96,21 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('verification', function (Request $request) {
             return Limit::perMinute(6)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Password-change email OTP (authenticated routes only)
+        RateLimiter::for('password-otp', function (Request $request) {
+            return [
+                Limit::perHour(10)->by('user:'.$request->user()?->id),
+                Limit::perMinute(10)->by('ip:'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('password-otp-verify', function (Request $request) {
+            return [
+                Limit::perMinute(10)->by('user:'.$request->user()?->id),
+                Limit::perMinute(30)->by('ip:'.$request->ip()),
+            ];
         });
 
         // File upload endpoint
