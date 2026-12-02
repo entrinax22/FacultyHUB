@@ -249,7 +249,13 @@ function applyDraft() {
                         :key="choiceIndex"
                         class="flex items-center gap-2 pl-6"
                     >
-                        <Checkbox v-model:checked="choice.is_correct" />
+                        <Checkbox
+                            :model-value="choice.is_correct"
+                            :aria-label="`Choice ${choiceIndex + 1} is correct`"
+                            @update:model-value="
+                                choice.is_correct = $event === true
+                            "
+                        />
                         <Input v-model="choice.choice_text" class="flex-1" />
                     </div>
                 </div>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Assignment;
 use App\Models\Grade;
 use App\Models\Submission;
+use App\Services\MixedAssessmentGrader;
 use App\Services\StudentNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,8 @@ class GradingController extends Controller
     public function show(string $id): Response
     {
         $submission = $this->resolveSubmission($id);
+
+        app(\App\Services\ExamAttemptService::class)->finalizeIfExpired($submission);
 
         return Inertia::render('assignments/Grading', [
             'submissionId' => $this->encryptId(
@@ -75,6 +78,19 @@ class GradingController extends Controller
         try {
             $submission = $this->resolveSubmission($id);
 
+            // An attempt whose time ran out is submitted (from its saved
+            // draft, or empty) before anyone can grade it.
+            app(\App\Services\ExamAttemptService::class)->finalizeIfExpired($submission);
+
+            if ($submission->assignment->isMixed()) {
+                [$grade, $submission] = $this->approveMixed(
+                    $request,
+                    $submission
+                );
+
+                return $this->approvedResponse($grade, $submission);
+            }
+
             $validated = $request->validate([
                 'raw_score' => 'required|numeric|min:0',
                 'remarks' => 'nullable|string|max:1000',
@@ -89,6 +105,14 @@ class GradingController extends Controller
 
             [$grade, $submission] = DB::transaction(function () use ($submission, $validated) {
                 $submission = Submission::query()->lockForUpdate()->findOrFail($submission->id);
+
+                // Only work the student actually submitted can be graded: a
+                // started exam attempt is in progress until it is finalized.
+                if ($submission->started_at !== null && $submission->finalized_at === null) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'submission' => 'This student has not submitted this assignment yet.',
+                    ]);
+                }
                 $grade = Grade::updateOrCreate(
                     ['submission_id' => $submission->id],
                     [
@@ -109,7 +133,77 @@ class GradingController extends Controller
                 return [$grade, $submission];
             });
 
+            return $this->approvedResponse($grade, $submission);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (HttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+
             return response()->json([
+                'success' => false,
+                'message' =>
+                    'Failed to approve grade.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Mixed assessments: faculty score essay questions (and may leave
+     * feedback on any question); the total is computed from per-question
+     * scores and written to the existing Grade record.
+     *
+     * @return array{0: Grade, 1: Submission}
+     */
+    private function approveMixed(
+        Request $request,
+        Submission $submission
+    ): array {
+        $validated = $request->validate([
+            'question_scores' => 'nullable|array|max:200',
+            'question_scores.*.score' => 'nullable|numeric|min:0',
+            'question_scores.*.feedback' => 'nullable|string|max:5000',
+            'remarks' => 'nullable|string|max:1000',
+        ]);
+
+        $entries = [];
+
+        foreach ($validated['question_scores'] ?? [] as $encryptedQuestionId => $entry) {
+            $entries[$this->decryptId((string) $encryptedQuestionId)] = $entry;
+        }
+
+        return DB::transaction(function () use ($submission, $entries, $validated) {
+            $submission = Submission::query()
+                ->lockForUpdate()
+                ->findOrFail($submission->id);
+
+            $assignment = $submission->assignment()
+                ->with('questions.choices')
+                ->firstOrFail();
+
+            if (! $submission->finalized_at) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'questions' => 'This student has not submitted the assessment yet.',
+                ]);
+            }
+
+            $grade = app(MixedAssessmentGrader::class)->applyManualGrades(
+                $submission,
+                $assignment,
+                $entries,
+                $validated['remarks'] ?? null
+            );
+
+            return [$grade, $submission->fresh()];
+        });
+    }
+
+    private function approvedResponse(
+        Grade $grade,
+        Submission $submission
+    ): JsonResponse {
+        return response()->json([
                 'success' => true,
                 'message' =>
                     'Grade approved successfully.',
@@ -143,19 +237,6 @@ class GradingController extends Controller
                         $submission->status,
                 ],
             ]);
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            throw $e;
-        } catch (HttpException $e) {
-            throw $e;
-        } catch (\Throwable $e) {
-            report($e);
-
-            return response()->json([
-                'success' => false,
-                'message' =>
-                    'Failed to approve grade.',
-            ], 500);
-        }
     }
 
     /*
@@ -316,6 +397,15 @@ class GradingController extends Controller
         */
         $answers = $submission->answers ?? [];
 
+        // Mixed assessments store versioned answers and per-question results.
+        $isMixed = (bool) $submission->assignment?->isMixed();
+        $mixedAnswers = $isMixed
+            ? Submission::versionedAnswers($submission->answers)
+            : [];
+        $results = $isMixed
+            ? $submission->questionResults()->get()->keyBy('question_id')
+            : collect();
+
         return [
             'id' => $this->encryptId(
                 $submission->id
@@ -329,6 +419,12 @@ class GradingController extends Controller
 
             'submitted_at' =>
                 $submission->submitted_at,
+
+            // A started exam attempt the student has not submitted yet: it
+            // cannot be graded (the server refuses approval).
+            'in_progress' =>
+                $submission->started_at !== null
+                    && $submission->finalized_at === null,
 
             /*
             |--------------------------------------------------------------------------
@@ -434,7 +530,7 @@ class GradingController extends Controller
             'questions' => collect(
                 $submission->assignment?->questions ?? []
             )
-                ->map(function ($question) use ($answers) {
+                ->map(function ($question) use ($answers, $isMixed, $mixedAnswers, $results) {
 
                     /*
                     |--------------------------------------------------------------------------
@@ -452,8 +548,15 @@ class GradingController extends Controller
                     |
                     */
 
-                    $selectedChoiceId =
-                        $answers[$question->id] ?? null;
+                    $selectedChoiceId = $isMixed
+                        ? null
+                        : ($answers[$question->id] ?? null);
+
+                    $mixedAnswer = $mixedAnswers[$question->id] ?? null;
+                    $selectedChoiceIds = $isMixed
+                        ? array_map('intval', is_array($mixedAnswer) && $question->questionType() === 'multiple_choice' ? $mixedAnswer : [])
+                        : [];
+                    $result = $results->get($question->id);
 
                     return [
                         'id' =>
@@ -476,6 +579,30 @@ class GradingController extends Controller
 
                         'points' =>
                             $question->points,
+
+                        'type' =>
+                            $question->questionType(),
+
+                        'answer_config' =>
+                            $isMixed ? $question->answer_config : null,
+
+                        // Text / list answer for identification, enumeration, essay.
+                        'answer' =>
+                            $isMixed && $question->questionType() !== 'multiple_choice'
+                                ? $mixedAnswer
+                                : null,
+
+                        'result' => $result
+                            ? [
+                                'max_points' => (float) $result->max_points,
+                                'auto_score' => $result->auto_score !== null ? (float) $result->auto_score : null,
+                                'manual_score' => $result->manual_score !== null ? (float) $result->manual_score : null,
+                                'score' => $result->effectiveScore() !== null ? (float) $result->effectiveScore() : null,
+                                'requires_manual_grading' => (bool) $result->requires_manual_grading,
+                                'details' => $result->details,
+                                'feedback' => $result->feedback,
+                            ]
+                            : null,
 
                         /*
                         |--------------------------------------------------------------------------
@@ -500,7 +627,8 @@ class GradingController extends Controller
                             $question->choices ?? []
                         )
                             ->map(function ($choice) use (
-                                $selectedChoiceId
+                                $selectedChoiceId,
+                                $selectedChoiceIds
                             ) {
                                 return [
                                     'id' =>
@@ -531,9 +659,11 @@ class GradingController extends Controller
                                     */
 
                                     'is_selected' =>
-                                        $selectedChoiceId !== null &&
-                                        (int) $selectedChoiceId ===
-                                        (int) $choice->id,
+                                        in_array((int) $choice->id, $selectedChoiceIds, true) || (
+                                            $selectedChoiceId !== null &&
+                                            (int) $selectedChoiceId ===
+                                            (int) $choice->id
+                                        ),
                                 ];
                             })
                             ->values()

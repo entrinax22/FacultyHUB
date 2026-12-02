@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { confirmAction } from '@/composables/useConfirmDialog';
 
 import {
@@ -298,15 +299,15 @@ async function submit() {
                     </span>
                 </Label>
 
-                <textarea
+                <Textarea
                     id="description"
                     v-model="form.description"
                     rows="3"
                     placeholder="Brief overview of what this module covers"
                     :disabled="processing"
+                    :aria-invalid="errors.description ? true : undefined"
                     @input="clearError('description')"
-                    class="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                ></textarea>
+                />
 
                 <InputError :message="errors.description" />
             </div>
@@ -449,7 +450,7 @@ async function submit() {
             <div class="flex items-center gap-3">
                 <Checkbox
                     id="is_published"
-                    v-model:checked="form.is_published"
+                    v-model="form.is_published"
                     :disabled="processing"
                 />
 

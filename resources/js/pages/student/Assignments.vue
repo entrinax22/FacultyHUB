@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowLeft, Clock, CheckCircle2, ClipboardList } from 'lucide-vue-next';
+import { ArrowLeft, ClipboardList, Clock, Timer } from 'lucide-vue-next';
+import { computed } from 'vue';
 
+import CategoryBadge from '@/components/assignments/CategoryBadge.vue';
+import StatusPill from '@/components/assignments/StatusPill.vue';
 import EmptyState from '@/components/EmptyState.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import type { Tone } from '@/lib/assignmentDisplay';
+import {
+    assignmentTypeLabel,
+    dueInfo,
+    studentSubmissionStatus,
+} from '@/lib/assignmentDisplay';
 
+// raw_score is null until the grade is released.
 type Grade = {
-    raw_score: number;
+    raw_score: number | null;
     max_score: number;
     is_released: boolean;
 };
@@ -15,7 +24,8 @@ type Grade = {
 type Submission = {
     id: string;
     status: string;
-    submitted_at: string;
+    // Null while a timed attempt is still in progress.
+    submitted_at: string | null;
     grade: Grade | null;
 };
 
@@ -23,6 +33,11 @@ type Assignment = {
     id: string;
     title: string;
     type: string;
+    category?: string | null;
+    // Only a time limit the server enforces; null otherwise.
+    duration_minutes?: number | null;
+    // Runs as a timed exam attempt (start, timer, one submission).
+    is_timed?: boolean;
     max_score: number;
     due_date: string | null;
     is_published: boolean;
@@ -43,7 +58,7 @@ type Section = {
     };
 };
 
-defineProps<{
+const props = defineProps<{
     section: Section;
     assignments: Assignment[];
 }>();
@@ -63,258 +78,303 @@ defineOptions({
     },
 });
 
-const typeLabel: Record<string, string> = {
-    essay: 'Essay',
-    mcq: 'Multiple Choice',
-    code: 'Code',
+type Action = { label: string; href: string; primary: boolean };
+
+type Row = {
+    assignment: Assignment;
+    status: { label: string; tone: Tone };
+    actions: Action[];
 };
 
-function isPastDue(dueDate: string | null): boolean {
-    if (!dueDate) {
-        return false;
+function isInProgress(assignment: Assignment): boolean {
+    return Boolean(
+        assignment.my_submission && !assignment.my_submission.submitted_at,
+    );
+}
+
+function statusFor(assignment: Assignment): { label: string; tone: Tone } {
+    const submission = assignment.my_submission;
+
+    if (!submission) {
+        return dueInfo(assignment.due_date).pastDue
+            ? { label: 'Missed', tone: 'danger' }
+            : { label: 'Not started', tone: 'neutral' };
     }
 
-    return new Date(dueDate) < new Date();
+    if (isInProgress(assignment)) {
+        return { label: 'In progress', tone: 'warning' };
+    }
+
+    return studentSubmissionStatus(
+        submission.status,
+        Boolean(assignment.my_grade?.is_released),
+    );
+}
+
+function actionsFor(assignment: Assignment): Action[] {
+    const submitHref = `/assignments/${assignment.id}/submit`;
+    const submission = assignment.my_submission;
+    const isExam = Boolean(assignment.is_timed);
+
+    if (!submission) {
+        return dueInfo(assignment.due_date).pastDue
+            ? []
+            : [
+                  {
+                      label: isExam ? 'Start exam' : 'Start',
+                      href: submitHref,
+                      primary: true,
+                  },
+              ];
+    }
+
+    if (isInProgress(assignment)) {
+        return [{ label: 'Resume', href: submitHref, primary: true }];
+    }
+
+    const actions: Action[] = [];
+
+    // Mirrors the server: mixed assessments and timed exams are single-attempt,
+    // and graded or approved work is final. Other work can still be revised.
+    const canRevise =
+        assignment.type !== 'mixed' &&
+        !isExam &&
+        !['graded', 'approved'].includes(submission.status);
+
+    if (canRevise) {
+        actions.push({
+            label: 'Edit submission',
+            href: submitHref,
+            primary: false,
+        });
+    }
+
+    actions.push({
+        label: 'View result',
+        href: `/submissions/${submission.id}`,
+        primary: submission.status === 'approved',
+    });
+
+    return actions;
+}
+
+function toRow(assignment: Assignment): Row {
+    return {
+        assignment,
+        status: statusFor(assignment),
+        actions: actionsFor(assignment),
+    };
+}
+
+const groups = computed(() => {
+    const todo: Row[] = [];
+    const submitted: Row[] = [];
+    const missed: Row[] = [];
+
+    for (const assignment of props.assignments) {
+        const row = toRow(assignment);
+
+        if (!assignment.my_submission) {
+            (dueInfo(assignment.due_date).pastDue ? missed : todo).push(row);
+        } else if (isInProgress(assignment)) {
+            todo.push(row);
+        } else {
+            submitted.push(row);
+        }
+    }
+
+    // Most urgent first; open-ended work last.
+    todo.sort(
+        (a, b) =>
+            (a.assignment.due_date
+                ? Date.parse(a.assignment.due_date)
+                : Infinity) -
+            (b.assignment.due_date
+                ? Date.parse(b.assignment.due_date)
+                : Infinity),
+    );
+
+    return [
+        { key: 'todo', title: 'To do', rows: todo },
+        { key: 'submitted', title: 'Submitted', rows: submitted },
+        { key: 'missed', title: 'Missed', rows: missed },
+    ].filter((group) => group.rows.length > 0);
+});
+
+function dueClass(row: Row): string {
+    if (row.assignment.my_submission) {
+        return 'text-muted-foreground';
+    }
+
+    const tone = dueInfo(row.assignment.due_date).tone;
+
+    if (tone === 'danger') {
+        return 'font-medium text-red-600 dark:text-red-400';
+    }
+
+    return tone === 'warning'
+        ? 'font-medium text-amber-700 dark:text-amber-300'
+        : 'text-muted-foreground';
 }
 </script>
 
 <template>
     <Head :title="`Assignments — ${section.name}`" />
 
-    <div class="flex min-h-full flex-1 flex-col gap-5 sm:gap-6">
+    <div class="flex min-h-full w-full max-w-4xl flex-1 flex-col gap-6">
         <!-- Header -->
         <div class="flex min-w-0 items-start gap-2 sm:gap-3">
             <Button
                 variant="ghost"
-                size="sm"
+                size="icon"
                 as-child
-                class="-ml-2 mt-0.5 shrink-0"
+                class="-ml-2 size-9 shrink-0"
             >
                 <Link
                     :href="`/my-sections/${section.id}`"
                     aria-label="Back to class"
                 >
-                    <ArrowLeft class="h-4 w-4" />
+                    <ArrowLeft class="size-4" />
                 </Link>
             </Button>
 
             <div class="min-w-0">
-                <h1 class="text-xl font-semibold sm:text-2xl">
+                <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">
                     Assignments
                 </h1>
-
                 <p
-                    class="mt-1 truncate text-xs text-muted-foreground sm:text-sm"
+                    class="mt-1 truncate text-sm text-muted-foreground"
                     :title="`${section.subject.code} · ${section.name} · ${section.semester.name}`"
                 >
-                    {{ section.subject.code }}
-                    ·
-                    {{ section.name }}
-                    ·
+                    {{ section.subject.code }} · {{ section.name }} ·
                     {{ section.semester.name }}
                 </p>
             </div>
         </div>
 
-        <!-- Empty State -->
         <EmptyState
             v-if="assignments.length === 0"
             :icon="ClipboardList"
             title="No assignments posted yet."
+            description="New work from your instructor will appear here."
         />
 
-        <!-- Assignments -->
-        <div
-            v-else
+        <section
+            v-for="group in groups"
+            :key="group.key"
             class="space-y-3"
+            :aria-labelledby="`group-${group.key}`"
         >
-            <div
-                v-for="assignment in assignments"
-                :key="assignment.id"
-                class="min-w-0 space-y-4 rounded-xl border bg-card p-4 transition-colors sm:p-5"
-                :class="{
-                    'border-destructive/30 bg-destructive/5':
-                        isPastDue(assignment.due_date) &&
-                        !assignment.my_submission,
-                }"
+            <h2
+                :id="`group-${group.key}`"
+                class="flex items-center gap-2 text-sm font-semibold"
             >
-                <!-- Assignment Information + Status -->
-                <div
-                    class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+                {{ group.title }}
+                <span
+                    class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
                 >
-                    <!-- Assignment Details -->
-                    <div class="min-w-0 flex-1">
-                        <h3
-                            class="break-words font-semibold sm:text-base"
-                        >
-                            {{ assignment.title }}
+                    {{ group.rows.length }}
+                </span>
+            </h2>
+
+            <ul class="divide-y overflow-hidden rounded-xl border bg-card">
+                <li
+                    v-for="row in group.rows"
+                    :key="row.assignment.id"
+                    class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                >
+                    <div class="min-w-0 flex-1 space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <CategoryBadge
+                                :category="row.assignment.category"
+                            />
+                            <StatusPill :tone="row.status.tone">
+                                {{ row.status.label }}
+                            </StatusPill>
+                        </div>
+
+                        <h3 class="font-medium break-words">
+                            {{ row.assignment.title }}
                         </h3>
 
-                        <div
-                            class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground"
+                        <p
+                            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
                         >
-                            <Badge
-                                variant="outline"
-                                class="text-xs"
-                            >
-                                {{
-                                    typeLabel[assignment.type] ??
-                                    assignment.type
-                                }}
-                            </Badge>
-
-                            <span class="whitespace-nowrap">
-                                Max: {{ assignment.max_score }} pts
-                            </span>
-
                             <span
-                                v-if="assignment.due_date"
-                                class="flex flex-wrap items-center gap-1"
-                                :class="
-                                    isPastDue(assignment.due_date)
-                                        ? 'text-destructive'
-                                        : ''
-                                "
+                                class="flex items-center gap-1"
+                                :class="dueClass(row)"
+                                :title="dueInfo(row.assignment.due_date).full"
                             >
-                                <Clock class="h-3 w-3 shrink-0" />
-
-                                <span>
-                                    {{
-                                        isPastDue(assignment.due_date)
-                                            ? 'Due was'
-                                            : 'Due'
-                                    }}
-                                </span>
-
-                                <span>
-                                    {{
-                                        new Date(
-                                            assignment.due_date,
-                                        ).toLocaleString()
-                                    }}
-                                </span>
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Status -->
-                    <div
-                        class="flex shrink-0 flex-row items-center justify-between gap-3 border-t pt-3 sm:min-w-[150px] sm:flex-col sm:items-end sm:border-0 sm:pt-0"
-                    >
-                        <!-- Submitted -->
-                        <div
-                            v-if="assignment.my_submission"
-                            class="flex flex-col items-start gap-1 sm:items-end"
-                        >
-                            <Badge
-                                :variant="
-                                    assignment.my_submission.status ===
-                                    'approved'
-                                        ? 'default'
-                                        : 'secondary'
-                                "
-                                class="capitalize"
-                            >
-                                <CheckCircle2
-                                    v-if="
-                                        assignment.my_submission.status ===
-                                        'approved'
-                                    "
-                                    class="mr-1 h-3 w-3"
+                                <Clock
+                                    class="size-3.5 shrink-0"
+                                    aria-hidden="true"
                                 />
-
                                 {{
-                                    assignment.my_submission.status ===
-                                    'grading'
-                                        ? 'Being graded…'
-                                        : assignment.my_submission.status
+                                    row.assignment.due_date
+                                        ? `${dueInfo(row.assignment.due_date).label} · ${dueInfo(row.assignment.due_date).full}`
+                                        : 'No deadline'
                                 }}
-                            </Badge>
-
-                            <div
-                                v-if="assignment.my_grade?.is_released"
-                                class="text-sm font-bold"
+                            </span>
+                            <span>{{
+                                assignmentTypeLabel(row.assignment.type)
+                            }}</span>
+                            <span
+                                v-if="row.assignment.duration_minutes"
+                                class="flex items-center gap-1"
                             >
-                                {{ assignment.my_grade.raw_score }}
-                                /
-                                {{ assignment.my_grade.max_score }}
-                            </div>
-                        </div>
-
-                        <!-- Past Due -->
-                        <Badge
-                            v-else-if="isPastDue(assignment.due_date)"
-                            variant="destructive"
-                        >
-                            Past Due
-                        </Badge>
-
-                        <!-- Not Submitted -->
-                        <Badge
-                            v-else
-                            variant="outline"
-                        >
-                            Not Submitted
-                        </Badge>
+                                <Timer
+                                    class="size-3.5 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                {{ row.assignment.duration_minutes }} min limit
+                            </span>
+                        </p>
                     </div>
-                </div>
 
-                <!-- Actions -->
-                <div
-                    class="flex flex-col gap-2 border-t pt-4 sm:flex-row"
-                >
-                    <!-- Submit -->
-                    <Button
-                        v-if="
-                            !assignment.my_submission &&
-                            !isPastDue(assignment.due_date)
-                        "
-                        size="sm"
-                        class="w-full sm:w-auto"
-                        as-child
-                    >
-                        <Link
-                            :href="`/assignments/${assignment.id}/submit`"
+                    <div class="flex shrink-0 flex-col gap-2 sm:items-end">
+                        <p
+                            v-if="row.assignment.my_grade?.is_released"
+                            class="text-lg font-semibold tabular-nums"
                         >
-                            Submit Assignment
-                        </Link>
-                    </Button>
+                            {{ row.assignment.my_grade.raw_score }}
+                            <span
+                                class="text-sm font-normal text-muted-foreground"
+                            >
+                                / {{ row.assignment.my_grade.max_score }}
+                            </span>
+                        </p>
+                        <p
+                            v-else
+                            class="text-xs text-muted-foreground tabular-nums"
+                        >
+                            {{ row.assignment.max_score }} points
+                        </p>
 
-                    <!-- Edit Submission -->
-                    <Button
-                        v-else-if="
-                            assignment.my_submission &&
-                            assignment.my_submission.status !== 'approved'
-                        "
-                        size="sm"
-                        variant="outline"
-                        class="w-full sm:w-auto"
-                        as-child
-                    >
-                        <Link
-                            :href="`/assignments/${assignment.id}/submit`"
+                        <div
+                            v-if="row.actions.length"
+                            class="flex flex-col gap-2 sm:flex-row"
                         >
-                            Edit Submission
-                        </Link>
-                    </Button>
-
-                    <!-- View Result -->
-                    <Button
-                        v-if="assignment.my_submission"
-                        size="sm"
-                        variant="ghost"
-                        class="w-full sm:w-auto"
-                        as-child
-                    >
-                        <Link
-                            :href="`/submissions/${assignment.my_submission.id}`"
-                        >
-                            View Result
-                        </Link>
-                    </Button>
-                </div>
-            </div>
-        </div>
+                            <Button
+                                v-for="action in row.actions"
+                                :key="action.label"
+                                size="sm"
+                                :variant="
+                                    action.primary ? 'default' : 'outline'
+                                "
+                                class="w-full sm:w-auto"
+                                as-child
+                            >
+                                <Link
+                                    :href="action.href"
+                                    :aria-label="`${action.label}: ${row.assignment.title}`"
+                                >
+                                    {{ action.label }}
+                                </Link>
+                            </Button>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        </section>
     </div>
 </template>
-

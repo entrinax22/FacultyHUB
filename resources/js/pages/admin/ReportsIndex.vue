@@ -26,6 +26,13 @@ import { Bar } from 'vue-chartjs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { useAppearance } from '@/composables/useAppearance';
 import { showApiError } from '@/lib/flashToast';
 
@@ -96,6 +103,20 @@ const loading = ref(false);
 const error = ref<string | null>(null);
 const filterError = ref<string | null>(null);
 const semesterId = ref('');
+
+/*
+| The filter keeps '' for "no semester filter". Select items cannot use an
+| empty value, so 'all' stands in for it at the control only (semester IDs
+| are encrypted strings and cannot collide with it).
+*/
+const ALL_SEMESTERS = 'all';
+
+const semesterOption = computed({
+    get: () => semesterId.value || ALL_SEMESTERS,
+    set: (value: string) => {
+        semesterId.value = value === ALL_SEMESTERS ? '' : value;
+    },
+});
 const dateFrom = ref('');
 const dateTo = ref('');
 const { resolvedAppearance } = useAppearance();
@@ -326,22 +347,30 @@ defineOptions({
         <Card class="border-primary/20 bg-primary/[.03]"
             ><CardContent class="p-3"
                 ><div class="flex flex-col gap-2 md:flex-row md:items-end">
-                    <label class="grid min-w-0 flex-1 gap-1 text-xs font-medium"
-                        >Semester<select
-                            v-model="semesterId"
-                            class="h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >
-                            <option value="">All semesters</option>
-                            <option
-                                v-for="semester in data.semesters"
-                                :key="semester.id"
-                                :value="semester.id"
+                    <div class="grid min-w-0 flex-1 gap-1 text-xs font-medium">
+                        <label for="reports-semester">Semester</label>
+                        <Select v-model="semesterOption">
+                            <SelectTrigger
+                                id="reports-semester"
+                                class="font-normal"
                             >
-                                {{ semester.label }}
-                            </option>
-                        </select></label
-                    ><label
-                        class="grid min-w-0 flex-1 gap-1 text-xs font-medium"
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="ALL_SEMESTERS">
+                                    All semesters
+                                </SelectItem>
+                                <SelectItem
+                                    v-for="semester in data.semesters"
+                                    :key="semester.id"
+                                    :value="semester.id"
+                                >
+                                    {{ semester.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <label class="grid min-w-0 flex-1 gap-1 text-xs font-medium"
                         >Start date<input
                             v-model="dateFrom"
                             type="date"

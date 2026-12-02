@@ -1,21 +1,43 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
     ArrowLeft,
     BookOpen,
     CheckCircle2,
+    ChevronDown,
     Clock,
-    Code2,
-    FileText,
-    Flag,
     ShieldCheck,
     Timer,
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 
+import AutosaveStatus from '@/components/assessment/player/AutosaveStatus.vue';
+import QuestionInput from '@/components/assessment/player/QuestionInput.vue';
+import QuestionNavigator from '@/components/assessment/player/QuestionNavigator.vue';
+import SubmitReviewDialog from '@/components/assessment/player/SubmitReviewDialog.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useExamDraft } from '@/composables/useExamDraft';
+import { assignmentTypeLabel, formatDateTime } from '@/lib/assignmentDisplay';
+import { isAnswered } from '@/lib/assignmentTypes';
+import type {
+    MixedAnswers,
+    MixedAnswerValue,
+    PlayerQuestion,
+} from '@/lib/assignmentTypes';
+import {
+    hasEnforcedEndTime,
+    isAttemptStarted,
+    isMonitored,
+} from '@/lib/examAttempt';
+import {
+    backupKey,
+    fromPositions,
+    shouldRestoreBackup,
+    toPositions,
+} from '@/lib/examBackup';
 import { showApiError, showApiToast } from '@/lib/flashToast';
 import { sanitizeRichText } from '@/lib/richText';
 
@@ -30,17 +52,20 @@ type Choice = {
     choice_text: string;
 };
 
-type Question = {
-    id: string;
-    question: string;
+type Question = PlayerQuestion & {
     points: number;
     choices: Choice[];
 };
 
+type StoredAnswers = Record<string, MixedAnswerValue | null>;
+
 type Existing = {
     id: string;
     content: string | null;
-    answers: Record<string, string | null> | null;
+    answers: StoredAnswers | null;
+    draft: { content: string | null; answers: StoredAnswers } | null;
+    draft_saved_at: string | null;
+    finalized_at: string | null;
     status: string;
 };
 
@@ -69,6 +94,9 @@ type Exam = {
     terms_accepted_at: string | null;
     proctoring_enabled: boolean;
     allow_question_skipping: boolean;
+    server_now?: string;
+    draft_saved_at?: string | null;
+    grace_seconds?: number;
 };
 
 type MonitorEvent =
@@ -100,7 +128,14 @@ const props = defineProps<{
     assignment: Assignment;
     existing: Existing | null;
     exam: Exam | null;
+    draft_key?: string | null;
+    structure_key?: string;
 }>();
+
+/** Per-user namespace for device backups (null when not signed in). */
+const backupOwner =
+    (usePage().props.auth as { backup_owner?: string | null } | undefined)
+        ?.backup_owner ?? null;
 
 defineOptions({
     layout: {
@@ -123,17 +158,131 @@ defineOptions({
 |--------------------------------------------------------------------------
 */
 
-const essayContent = ref(props.existing?.content ?? '');
+const isMixed = props.assignment.type === 'mixed';
+const isQuestionBased = props.assignment.type === 'mcq' || isMixed;
 
+/*
+ * Unsubmitted answers the server saved during this attempt take priority
+ * over the last final submission.
+ */
+const restoredDraft = props.existing?.draft ?? null;
+
+const essayContent = ref(
+    restoredDraft?.content ?? props.existing?.content ?? '',
+);
+
+function compactAnswers(source: StoredAnswers | null | undefined) {
+    return Object.fromEntries(
+        Object.entries(source ?? {}).filter(
+            (entry): entry is [string, MixedAnswerValue] => entry[1] !== null,
+        ),
+    );
+}
+
+/** Legacy MCQ: question id -> selected choice id. */
 const mcqAnswers = ref<Record<string, string>>(
-    props.assignment.type === 'mcq' && props.existing?.answers
-        ? Object.fromEntries(
-              Object.entries(props.existing.answers).filter(
-                  (entry): entry is [string, string] => entry[1] !== null,
-              ),
-          )
+    props.assignment.type === 'mcq'
+        ? (compactAnswers(
+              restoredDraft?.answers ?? props.existing?.answers,
+          ) as Record<string, string>)
         : {},
 );
+
+/** Mixed: question id -> answer value (see MixedAnswerValue). */
+const mixedAnswers = ref<MixedAnswers>(
+    isMixed
+        ? compactAnswers(restoredDraft?.answers ?? props.existing?.answers)
+        : {},
+);
+
+/*
+ * The student can no longer change this submission: it was graded, or it
+ * was finalized for an assessment that accepts one submission (mixed
+ * assessments and monitored exams). The server enforces the same rule.
+ */
+const alreadySubmitted = computed(
+    () =>
+        props.existing?.status === 'graded' ||
+        (Boolean(props.existing?.finalized_at) &&
+            (isMixed || Boolean(props.exam))),
+);
+
+/** One answer accessor for both formats, used by the shared player UI. */
+function answerFor(questionId: string): MixedAnswerValue | undefined {
+    if (isMixed) {
+        return mixedAnswers.value[questionId];
+    }
+
+    const choiceId = mcqAnswers.value[questionId];
+
+    return choiceId ? [choiceId] : undefined;
+}
+
+function setAnswer(questionId: string, value: MixedAnswerValue | undefined) {
+    if (isMixed) {
+        if (value === undefined) {
+            delete mixedAnswers.value[questionId];
+        } else {
+            mixedAnswers.value[questionId] = value;
+        }
+
+        return;
+    }
+
+    const choiceId = Array.isArray(value) ? value[0] : value;
+
+    if (choiceId) {
+        mcqAnswers.value[questionId] = choiceId;
+    } else {
+        delete mcqAnswers.value[questionId];
+    }
+}
+
+function submissionPayload(): Record<string, unknown> {
+    if (!isQuestionBased) {
+        return { content: essayContent.value };
+    }
+
+    return {
+        answers: isMixed ? { ...mixedAnswers.value } : { ...mcqAnswers.value },
+    };
+}
+
+function isChoiceQuestion(question: Question): boolean {
+    return !isMixed || question.type === 'multiple_choice';
+}
+
+/*
+ * Browser backups outlive the page, but encrypted ids change on every load,
+ * so answers are stored by question and choice position instead, together
+ * with the structure fingerprint (see lib/examBackup).
+ */
+const positionalQuestions = props.assignment.questions.map((question) => ({
+    id: question.id,
+    choiceBased: isChoiceQuestion(question),
+    choices: question.choices,
+}));
+
+function portableAnswers(): Record<number, unknown> {
+    return toPositions(positionalQuestions, answerFor);
+}
+
+function restorePortableAnswers(saved: Record<string, unknown>) {
+    if (isMixed) {
+        mixedAnswers.value = {};
+    } else {
+        mcqAnswers.value = {};
+    }
+
+    for (const [questionId, value] of Object.entries(
+        fromPositions(positionalQuestions, saved),
+    )) {
+        setAnswer(questionId, value as MixedAnswerValue);
+    }
+}
+
+const reviewOpen = ref(false);
+const timeExpired = ref(false);
 
 const submitting = ref(false);
 const startingExam = ref(false);
@@ -154,8 +303,13 @@ const termsAccepted = ref(Boolean(termsAcceptedAt.value));
 
 const remainingSeconds = ref(0);
 
-const examStarted = computed(() =>
-    Boolean(examStartedAt.value && examExpiresAt.value),
+// Started from the attempt itself: legacy Exams without a time limit have
+// no end time but are still started.
+const examStarted = computed(() => isAttemptStarted(examStartedAt.value));
+
+// Countdown only for an end time the server enforces.
+const hasTimer = computed(() =>
+    hasEnforcedEndTime(examStartedAt.value, examExpiresAt.value),
 );
 
 /*
@@ -184,27 +338,55 @@ const isLastQuestion = computed(
 
 const questionSkippingRestricted = computed(
     () =>
-        props.assignment.type === 'mcq' &&
+        isQuestionBased &&
         Boolean(props.exam?.proctoring_enabled) &&
         !props.exam?.allow_question_skipping,
 );
 
 const navigationError = ref<string | null>(null);
 
-const allAnswered = computed(() =>
-    props.assignment.questions.every(
-        (question) => mcqAnswers.value[question.id] != null,
+const answeredFlags = computed(() =>
+    props.assignment.questions.map((question) =>
+        isAnswered(answerFor(question.id)),
     ),
 );
 
+const answeredCount = computed(
+    () => answeredFlags.value.filter(Boolean).length,
+);
+
+const allAnswered = computed(() => answeredFlags.value.every(Boolean));
+
+/** With skipping restricted, the furthest question the student reached. */
+const furthestReached = ref(0);
+
+watch(currentQuestionIndex, (index) => {
+    furthestReached.value = Math.max(furthestReached.value, index);
+});
+
 watch(
-    () => currentQuestion.value && mcqAnswers.value[currentQuestion.value.id],
-    (answer) => {
-        if (answer) {
+    () =>
+        currentQuestion.value &&
+        isAnswered(answerFor(currentQuestion.value.id)),
+    (answered) => {
+        if (answered) {
             navigationError.value = null;
         }
     },
 );
+
+function goToQuestion(index: number) {
+    if (questionSkippingRestricted.value && index > furthestReached.value) {
+        return;
+    }
+
+    navigationError.value = null;
+    currentQuestionIndex.value = index;
+
+    window.requestAnimationFrame(() => {
+        document.getElementById('question-panel')?.focus();
+    });
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -227,6 +409,19 @@ const isPastDue = computed(() =>
 
 let timer: number | undefined;
 
+/*
+ * The server decides when time is up. Offset the countdown by the
+ * difference between the server clock and this device's clock so a wrong
+ * device clock neither shortens nor extends the attempt on screen.
+ */
+const serverClockOffset = props.exam?.server_now
+    ? new Date(props.exam.server_now).getTime() - Date.now()
+    : 0;
+
+function serverNow() {
+    return Date.now() + serverClockOffset;
+}
+
 function updateRemainingTime() {
     if (!examExpiresAt.value) {
         remainingSeconds.value = 0;
@@ -237,9 +432,13 @@ function updateRemainingTime() {
     remainingSeconds.value = Math.max(
         0,
         Math.floor(
-            (new Date(examExpiresAt.value).getTime() - Date.now()) / 1000,
+            (new Date(examExpiresAt.value).getTime() - serverNow()) / 1000,
         ),
     );
+
+    if (remainingSeconds.value === 0 && examStarted.value) {
+        void handleTimeUp();
+    }
 }
 
 function startTimer() {
@@ -285,6 +484,9 @@ async function submitEssayCode() {
 
     submitting.value = true;
 
+    // No autosave may reach the server after the final submission.
+    await draft.halt();
+
     try {
         const response = await axios.post(
             `/assignments/${props.assignment.id}/submit`,
@@ -298,6 +500,7 @@ async function submitEssayCode() {
             },
         );
 
+        draft.finish();
         showApiToast(response);
 
         const encryptedSubmissionId =
@@ -312,26 +515,44 @@ async function submitEssayCode() {
         window.location.reload();
     } catch (error) {
         showApiError(error);
+        draft.resume();
     } finally {
         submitting.value = false;
     }
 }
 
+/** Legacy MCQ without skipping keeps its every-question rule. */
+const requireAllAnswers = computed(
+    () => props.assignment.type === 'mcq' && questionSkippingRestricted.value,
+);
+
+function openReview() {
+    navigationError.value = null;
+    reviewOpen.value = true;
+}
+
 async function submitMcq() {
-    if (submitting.value || !allAnswered.value) {
+    if (submitting.value || (requireAllAnswers.value && !allAnswered.value)) {
+        return;
+    }
+
+    if (!isMixed && Object.keys(mcqAnswers.value).length === 0) {
+        reviewOpen.value = false;
+        navigationError.value =
+            'Answer at least one question before submitting.';
+
         return;
     }
 
     submitting.value = true;
 
+    // No autosave may reach the server after the final submission.
+    await draft.halt();
+
     try {
         const response = await axios.post(
             `/assignments/${props.assignment.id}/submit`,
-            {
-                answers: {
-                    ...mcqAnswers.value,
-                },
-            },
+            submissionPayload(),
             {
                 headers: {
                     Accept: 'application/json',
@@ -339,6 +560,7 @@ async function submitMcq() {
             },
         );
 
+        draft.finish();
         showApiToast(response);
 
         const encryptedSubmissionId =
@@ -352,9 +574,134 @@ async function submitMcq() {
 
         window.location.reload();
     } catch (error) {
+        // Answers stay on screen and in the device backup.
         showApiError(error);
+        draft.resume();
     } finally {
         submitting.value = false;
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| Autosave + Time Up
+|--------------------------------------------------------------------------
+*/
+
+const draft = useExamDraft({
+    url: `/assignments/${props.assignment.id}/draft`,
+    serverEnabled: computed(
+        () => Boolean(props.exam) && examStarted.value && !timeExpired.value,
+    ),
+    storageKey:
+        backupOwner && props.draft_key
+            ? backupKey(backupOwner, props.draft_key)
+            : null,
+    structureKey: props.structure_key ?? '',
+    serverSavedAt: props.existing?.draft_saved_at ?? null,
+    payload: submissionPayload,
+    backupPayload: () =>
+        isQuestionBased
+            ? { positions: portableAnswers() }
+            : submissionPayload(),
+    onClosed: (reason, message) => {
+        if (reason === 'finalized') {
+            // Submitted elsewhere (another tab or device): show the
+            // submitted state instead of an editor that can no longer save.
+            toast.warning(
+                message ??
+                    'This attempt was already submitted. Showing the submitted version.',
+            );
+            window.setTimeout(() => window.location.reload(), 1500);
+
+            return;
+        }
+
+        timeExpired.value = true;
+    },
+});
+
+// Restore a device backup (e.g. answers made offline) once, but only if it
+// matches the current questions and nothing newer was saved on the server.
+(() => {
+    const backup = draft.readBackup();
+    const closed =
+        props.existing?.status === 'approved' || alreadySubmitted.value;
+
+    if (
+        !shouldRestoreBackup(backup, {
+            structure: props.structure_key ?? '',
+            serverSavedAt: props.existing?.draft_saved_at,
+            closed,
+        })
+    ) {
+        if (backup && closed) {
+            draft.clearBackup();
+        }
+
+        return;
+    }
+
+    const saved = backup!.payload as {
+        content?: string;
+        positions?: Record<string, unknown>;
+    };
+
+    if (typeof saved.content === 'string' && !isQuestionBased) {
+        essayContent.value = saved.content;
+    } else if (saved.positions && isQuestionBased) {
+        restorePortableAnswers(saved.positions);
+    }
+})();
+
+watch(
+    [essayContent, mcqAnswers, mixedAnswers],
+    () => {
+        if (!timeExpired.value) {
+            draft.touch();
+        }
+    },
+    { deep: true },
+);
+
+let timeUpHandled = false;
+
+/*
+ * Time is up: save the latest answers, then submit them. If this device is
+ * offline, the server submits the last answers it received.
+ */
+async function handleTimeUp() {
+    if (
+        timeUpHandled ||
+        !props.exam ||
+        props.existing?.status === 'approved' ||
+        alreadySubmitted.value
+    ) {
+        return;
+    }
+
+    timeUpHandled = true;
+    reviewOpen.value = false;
+    stopTimer();
+
+    await draft.save();
+    await draft.halt();
+    timeExpired.value = true;
+
+    try {
+        const response = await axios.post(
+            `/assignments/${props.assignment.id}/submit`,
+            submissionPayload(),
+            { headers: { Accept: 'application/json' } },
+        );
+
+        draft.finish();
+        showApiToast(response);
+
+        const id = response.data?.data?.submission_id;
+        window.location.href = id ? `/submissions/${id}` : window.location.href;
+    } catch (error) {
+        showApiError(error);
     }
 }
 
@@ -371,7 +718,10 @@ async function startExam() {
 
     startingExam.value = true;
 
-    requestFullscreen();
+    // Fullscreen is part of monitoring, not of every timed exam.
+    if (isMonitored(props.exam)) {
+        requestFullscreen();
+    }
 
     try {
         const response = await axios.post(
@@ -443,7 +793,7 @@ function nextQuestion() {
     if (
         questionSkippingRestricted.value &&
         currentQuestion.value &&
-        !mcqAnswers.value[currentQuestion.value.id]
+        !isAnswered(answerFor(currentQuestion.value.id))
     ) {
         navigationError.value = 'Answer this question before continuing.';
 
@@ -873,9 +1223,9 @@ function detachMonitoring() {
 */
 
 watch(
-    examStarted,
-    (started) => {
-        if (started) {
+    hasTimer,
+    (timed) => {
+        if (timed) {
             startTimer();
         } else {
             stopTimer();
@@ -954,13 +1304,15 @@ onBeforeUnmount(() => {
                             </h1>
 
                             <Badge variant="secondary" class="shrink-0">
-                                {{
-                                    assignment.type === 'mcq'
-                                        ? 'Quiz'
-                                        : assignment.type === 'code'
-                                          ? 'Programming'
-                                          : 'Essay'
-                                }}
+                                {{ assignmentTypeLabel(assignment.type) }}
+                            </Badge>
+                            <Badge
+                                v-if="exam"
+                                variant="outline"
+                                class="shrink-0"
+                            >
+                                <Timer aria-hidden="true" />
+                                Timed exam
                             </Badge>
                         </div>
 
@@ -1005,11 +1357,7 @@ onBeforeUnmount(() => {
                                 <Clock class="h-3.5 w-3.5 shrink-0" />
 
                                 Due
-                                {{
-                                    new Date(
-                                        assignment.due_date,
-                                    ).toLocaleString()
-                                }}
+                                {{ formatDateTime(assignment.due_date) }}
                             </span>
                         </div>
                     </div>
@@ -1019,24 +1367,27 @@ onBeforeUnmount(() => {
             <!-- ==========================================================
                  INSTRUCTIONS
             =========================================================== -->
-            <section class="rounded-2xl border bg-card shadow-sm">
-                <div class="flex items-start gap-3 border-b px-4 py-4 sm:px-6">
-                    <div
-                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10"
+            <details
+                class="group rounded-2xl border bg-card shadow-sm"
+                :open="!examStarted"
+            >
+                <summary
+                    class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-6 [&::-webkit-details-marker]:hidden"
+                >
+                    <span class="text-sm font-semibold">Instructions</span>
+                    <span
+                        class="flex items-center gap-1 text-xs text-muted-foreground"
                     >
-                        <FileText class="h-4 w-4 text-primary" />
-                    </div>
+                        <span class="group-open:hidden">Show</span>
+                        <span class="hidden group-open:inline">Hide</span>
+                        <ChevronDown
+                            class="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                            aria-hidden="true"
+                        />
+                    </span>
+                </summary>
 
-                    <div class="min-w-0">
-                        <h2 class="text-sm font-semibold">Instructions</h2>
-
-                        <p class="mt-0.5 text-xs text-muted-foreground">
-                            Read carefully before starting your submission.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="px-4 py-5 sm:px-6 sm:py-6">
+                <div class="border-t px-4 py-5 sm:px-6">
                     <div
                         class="rich-text-content text-sm leading-7 break-words text-foreground/90"
                         v-html="
@@ -1047,7 +1398,7 @@ onBeforeUnmount(() => {
                         "
                     />
                 </div>
-            </section>
+            </details>
 
             <!-- ==========================================================
                  TIMED EXAM
@@ -1089,7 +1440,7 @@ onBeforeUnmount(() => {
                         </div>
 
                         <div
-                            v-if="examStarted"
+                            v-if="hasTimer"
                             class="flex shrink-0 items-center gap-3 rounded-xl border border-amber-200 bg-white px-4 py-2.5 shadow-sm dark:border-amber-800 dark:bg-amber-950/40"
                         >
                             <Clock
@@ -1155,11 +1506,18 @@ onBeforeUnmount(() => {
                             class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
                         />
 
-                        <span class="text-sm leading-relaxed">
+                        <span
+                            v-if="exam?.proctoring_enabled"
+                            class="text-sm leading-relaxed"
+                        >
                             I understand that this attempt is timed and that tab
                             changes, window activity, fullscreen changes, and
                             clipboard activity may be recorded for faculty
                             review.
+                        </span>
+                        <span v-else class="text-sm leading-relaxed">
+                            I understand that this attempt is timed and is
+                            submitted automatically when the time runs out.
                         </span>
                     </label>
 
@@ -1213,6 +1571,24 @@ onBeforeUnmount(() => {
                             </p>
                         </div>
                     </div>
+
+                    <p
+                        v-if="timeExpired"
+                        class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+                        role="alert"
+                    >
+                        Time is up. Your last saved answers are being submitted.
+                        If this page doesn't move on, reload it; your saved
+                        answers are submitted for you.
+                    </p>
+
+                    <AutosaveStatus
+                        v-else-if="existing?.status !== 'approved'"
+                        :state="draft.state.value"
+                        :saved-at="draft.savedAt.value"
+                        :online="draft.online.value"
+                        @retry="draft.save()"
+                    />
                 </div>
             </section>
 
@@ -1268,6 +1644,38 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- ==========================================================
+                 MIXED — SUBMITTED, AWAITING GRADING
+            =========================================================== -->
+            <div
+                v-else-if="alreadySubmitted && existing"
+                class="rounded-2xl border bg-card p-4 shadow-sm"
+            >
+                <div
+                    class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                    <div class="flex items-start gap-3">
+                        <CheckCircle2
+                            class="mt-0.5 h-5 w-5 shrink-0 text-green-600"
+                        />
+                        <p class="text-sm leading-relaxed">
+                            Your answers were submitted. Your instructor will
+                            release your score after grading.
+                        </p>
+                    </div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        class="w-full shrink-0 sm:w-auto"
+                        as-child
+                    >
+                        <Link :href="`/submissions/${existing.id}`">
+                            View submission
+                        </Link>
+                    </Button>
+                </div>
+            </div>
+
+            <!-- ==========================================================
                  ESSAY
             =========================================================== -->
             <form
@@ -1278,25 +1686,17 @@ onBeforeUnmount(() => {
                 @submit.prevent="submitEssayCode"
             >
                 <div class="border-b px-4 py-4 sm:px-6">
-                    <div class="flex items-start gap-3">
-                        <div
-                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10"
-                        >
-                            <FileText class="h-4 w-4 text-primary" />
-                        </div>
-
-                        <div>
-                            <h2 class="text-sm font-semibold">Your Essay</h2>
-
-                            <p class="mt-0.5 text-xs text-muted-foreground">
-                                Write your response below.
-                            </p>
-                        </div>
-                    </div>
+                    <h2 class="text-sm font-semibold">
+                        <label for="essay-response">Your essay</label>
+                    </h2>
+                    <p class="mt-0.5 text-xs text-muted-foreground">
+                        Write your response below.
+                    </p>
                 </div>
 
                 <div class="p-4 sm:p-6">
                     <textarea
+                        id="essay-response"
                         v-model="essayContent"
                         rows="16"
                         required
@@ -1342,21 +1742,13 @@ onBeforeUnmount(() => {
                     <div
                         class="flex flex-wrap items-center justify-between gap-3"
                     >
-                        <div class="flex items-start gap-3">
-                            <div
-                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10"
-                            >
-                                <Code2 class="h-4 w-4 text-primary" />
-                            </div>
-
-                            <div>
-                                <h2 class="text-sm font-semibold">Your Code</h2>
-
-                                <p class="mt-0.5 text-xs text-muted-foreground">
-                                    Enter your solution using the required
-                                    language.
-                                </p>
-                            </div>
+                        <div>
+                            <h2 class="text-sm font-semibold">
+                                <label for="code-response">Your code</label>
+                            </h2>
+                            <p class="mt-0.5 text-xs text-muted-foreground">
+                                Enter your solution using the required language.
+                            </p>
                         </div>
 
                         <Badge
@@ -1370,6 +1762,7 @@ onBeforeUnmount(() => {
 
                 <div class="bg-zinc-950 p-2 sm:p-3">
                     <textarea
+                        id="code-response"
                         v-model="essayContent"
                         rows="20"
                         required
@@ -1404,218 +1797,157 @@ onBeforeUnmount(() => {
             </form>
 
             <!-- ==========================================================
-                 MCQ
+                 QUESTION-BASED (MCQ + MIXED)
             =========================================================== -->
             <div
-                v-else-if="assignment.type === 'mcq' && (!exam || examStarted)"
-                class="min-w-0 space-y-4"
+                v-else-if="isQuestionBased && (!exam || examStarted)"
+                class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start"
             >
-                <!-- Question Progress -->
-                <div class="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+                <div class="min-w-0 space-y-4">
                     <div
-                        class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                        class="sticky top-0 z-20 -mx-3 border-b bg-background/95 px-3 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:mx-0 sm:rounded-xl sm:border sm:px-4"
                     >
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-2">
-                                <div
-                                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10"
-                                >
-                                    <Flag class="h-4 w-4 text-primary" />
-                                </div>
-
-                                <div>
-                                    <p
-                                        class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                                    >
-                                        Quiz Progress
-                                    </p>
-
-                                    <p class="text-sm font-medium">
-                                        Question
-                                        {{ currentQuestionIndex + 1 }}
-                                        of
-                                        {{ assignment.questions.length }}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <Badge variant="secondary" class="w-fit shrink-0">
-                            {{ Object.keys(mcqAnswers).length }}
-                            /
-                            {{ assignment.questions.length }}
-                            answered
-                        </Badge>
-                    </div>
-
-                    <div
-                        class="mt-4 h-1.5 overflow-hidden rounded-full bg-muted"
-                    >
-                        <div
-                            class="h-full rounded-full bg-primary transition-all duration-300"
-                            :style="{
-                                width: `${
-                                    assignment.questions.length
-                                        ? ((currentQuestionIndex + 1) /
-                                              assignment.questions.length) *
-                                          100
-                                        : 0
-                                }%`,
-                            }"
-                        ></div>
-                    </div>
-                </div>
-
-                <!-- Question -->
-                <p
-                    v-if="navigationError"
-                    class="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-                    role="alert"
-                    aria-live="assertive"
-                >
-                    {{ navigationError }}
-                </p>
-
-                <div
-                    v-if="currentQuestion"
-                    class="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm"
-                >
-                    <div class="border-b px-4 py-4 sm:px-6">
-                        <div class="flex items-center justify-between gap-4">
-                            <div class="flex min-w-0 items-center gap-2">
-                                <span
-                                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
-                                >
-                                    {{ currentQuestionIndex + 1 }}
-                                </span>
-
-                                <span class="text-sm font-semibold">
-                                    Question
-                                    {{ currentQuestionIndex + 1 }}
-                                </span>
-                            </div>
-
-                            <Badge variant="outline" class="shrink-0">
-                                {{ currentQuestion.points }}
-                                point{{
-                                    currentQuestion.points !== 1 ? 's' : ''
-                                }}
-                            </Badge>
-                        </div>
-                    </div>
-
-                    <div class="space-y-6 p-4 sm:p-6">
-                        <p
-                            class="text-base leading-7 font-medium break-words sm:text-lg"
-                        >
-                            {{ currentQuestion.question }}
-                        </p>
-
-                        <div class="space-y-2.5">
-                            <label
-                                v-for="choice in currentQuestion.choices"
-                                :key="choice.id"
-                                class="group flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-all sm:p-4"
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="text-sm">
+                                <span class="font-medium">{{
+                                    `Question ${currentQuestionIndex + 1} of ${assignment.questions.length}`
+                                }}</span>
+                                <span class="text-muted-foreground">{{
+                                    ` · ${answeredCount} answered`
+                                }}</span>
+                            </p>
+                            <p
+                                v-if="exam && hasTimer"
+                                class="flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums"
                                 :class="
-                                    mcqAnswers[currentQuestion.id] === choice.id
-                                        ? 'border-primary bg-primary/5 shadow-sm'
-                                        : 'hover:border-primary/40 hover:bg-muted/30'
+                                    remainingSeconds < 60
+                                        ? 'text-red-600 dark:text-red-400'
+                                        : remainingSeconds < 300
+                                          ? 'text-amber-700 dark:text-amber-300'
+                                          : ''
                                 "
                             >
-                                <input
-                                    v-model="mcqAnswers[currentQuestion.id]"
-                                    type="radio"
-                                    :name="`q_${currentQuestion.id}`"
-                                    :value="choice.id"
-                                    class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-                                />
-
-                                <span
-                                    class="flex min-w-0 flex-1 items-start gap-3"
-                                >
-                                    <span
-                                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-medium text-muted-foreground"
-                                    >
-                                        {{
-                                            String.fromCharCode(
-                                                65 +
-                                                    currentQuestion.choices.indexOf(
-                                                        choice,
-                                                    ),
-                                            )
-                                        }}
-                                    </span>
-
-                                    <span
-                                        class="min-w-0 pt-0.5 text-sm leading-relaxed break-words"
-                                    >
-                                        {{ choice.choice_text }}
-                                    </span>
-                                </span>
-
-                                <CheckCircle2
-                                    v-if="
-                                        mcqAnswers[currentQuestion.id] ===
-                                        choice.id
-                                    "
-                                    class="mt-0.5 h-4 w-4 shrink-0 text-primary"
-                                />
-                            </label>
+                                <Clock class="size-4" aria-hidden="true" />
+                                <span class="sr-only">Time remaining</span>
+                                {{ formatRemainingTime() }}
+                            </p>
+                        </div>
+                        <div
+                            class="mt-2 h-1 overflow-hidden rounded-full bg-muted"
+                            aria-hidden="true"
+                        >
+                            <div
+                                class="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+                                :style="{
+                                    width: `${assignment.questions.length ? (answeredCount / assignment.questions.length) * 100 : 0}%`,
+                                }"
+                            />
                         </div>
                     </div>
 
-                    <!-- Navigation -->
-                    <div
-                        class="flex flex-col-reverse gap-3 border-t bg-muted/20 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+                    <p
+                        v-if="navigationError"
+                        class="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                        role="alert"
+                        aria-live="assertive"
                     >
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="w-full sm:w-auto"
-                            :disabled="currentQuestionIndex === 0"
-                            @click="previousQuestion"
-                        >
-                            Previous
-                        </Button>
-
-                        <Button
-                            v-if="!isLastQuestion"
-                            type="button"
-                            class="w-full sm:w-auto"
-                            @click="nextQuestion"
-                        >
-                            Next
-                        </Button>
-
-                        <Button
-                            v-else
-                            type="button"
-                            class="w-full sm:w-auto"
-                            :disabled="!allAnswered || submitting"
-                            @click="submitMcq"
-                        >
-                            {{
-                                submitting
-                                    ? 'Submitting...'
-                                    : existing
-                                      ? 'Update Answers'
-                                      : 'Submit Quiz'
-                            }}
-                        </Button>
-                    </div>
-                </div>
-
-                <!-- Incomplete Answers -->
-                <div
-                    v-if="!allAnswered"
-                    class="flex items-start gap-2.5 rounded-xl border bg-muted/30 px-4 py-3 text-xs text-muted-foreground"
-                >
-                    <Flag class="mt-0.5 h-4 w-4 shrink-0" />
-
-                    <p class="leading-relaxed">
-                        Answer every question before submitting.
+                        {{ navigationError }}
                     </p>
+
+                    <section
+                        v-if="currentQuestion"
+                        id="question-panel"
+                        tabindex="-1"
+                        class="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm focus:outline-none"
+                        :aria-label="`Question ${currentQuestionIndex + 1} of ${assignment.questions.length}`"
+                    >
+                        <div class="p-4 sm:p-6">
+                            <QuestionInput
+                                :key="currentQuestion.id"
+                                :model-value="answerFor(currentQuestion.id)"
+                                :question="currentQuestion"
+                                :number="currentQuestionIndex + 1"
+                                :disabled="timeExpired || submitting"
+                                @update:model-value="
+                                    setAnswer(currentQuestion.id, $event)
+                                "
+                            />
+                        </div>
+
+                        <div
+                            class="flex flex-col-reverse gap-3 border-t bg-muted/20 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+                        >
+                            <Button
+                                type="button"
+                                variant="outline"
+                                class="w-full sm:w-auto"
+                                :disabled="currentQuestionIndex === 0"
+                                @click="previousQuestion"
+                            >
+                                Previous
+                            </Button>
+
+                            <Button
+                                v-if="!isLastQuestion"
+                                type="button"
+                                class="w-full sm:w-auto"
+                                @click="nextQuestion"
+                            >
+                                Next
+                            </Button>
+
+                            <Button
+                                v-else
+                                type="button"
+                                class="w-full sm:w-auto"
+                                :disabled="submitting || timeExpired"
+                                @click="openReview"
+                            >
+                                Review and submit
+                            </Button>
+                        </div>
+                    </section>
                 </div>
+
+                <aside
+                    class="min-w-0 space-y-4 rounded-2xl border bg-card p-4 shadow-sm lg:sticky lg:top-4"
+                >
+                    <h2 class="text-sm font-semibold">Questions</h2>
+
+                    <QuestionNavigator
+                        :answered="answeredFlags"
+                        :current="currentQuestionIndex"
+                        :reachable="
+                            questionSkippingRestricted
+                                ? furthestReached
+                                : undefined
+                        "
+                        @go="goToQuestion"
+                    />
+
+                    <p v-if="!exam" class="text-xs text-muted-foreground">
+                        Your answers are kept on this device until you submit.
+                    </p>
+
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="w-full"
+                        :disabled="submitting || timeExpired"
+                        @click="openReview"
+                    >
+                        Review and submit
+                    </Button>
+                </aside>
+
+                <SubmitReviewDialog
+                    v-model:open="reviewOpen"
+                    :answered="answeredFlags"
+                    :submitting="submitting"
+                    :require-all="requireAllAnswers"
+                    @confirm="submitMcq"
+                    @go="goToQuestion"
+                />
             </div>
         </div>
     </div>

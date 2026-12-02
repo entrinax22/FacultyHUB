@@ -9,10 +9,13 @@ use App\Models\Grade;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\Submission;
+use App\Services\ExamAttemptService;
 use App\Services\StudentNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,20 +52,26 @@ class SubmissionController extends Controller
             ->where('student_id', $student->id)
             ->first();
 
+        // An attempt whose time ran out while the student was away is
+        // submitted from its last saved draft before the page is shown.
+        if ($existing) {
+            app(ExamAttemptService::class)->finalizeIfExpired($existing);
+        }
+
         $assignment->load([
             'section.subject',
             'section.semester',
             'questions.choices',
         ]);
 
-        $isMonitoredExam = $assignment->isMonitoredExam();
+        $isTimedExam = $assignment->isTimedExam();
 
         /*
          * For monitored exams, do not expose questions until
          * the student accepts the terms and starts the exam.
          */
         if (
-            $isMonitoredExam &&
+            $isTimedExam &&
             ! $existing?->terms_accepted_at
         ) {
             $assignment->setRelation(
@@ -81,11 +90,27 @@ class SubmissionController extends Controller
 
                 'existing' => $existing
                     ? $this->transformExistingSubmission(
-                        $existing
+                        $existing,
+                        $assignment
                     )
                     : null,
 
-                'exam' => $isMonitoredExam
+                // Stable, non-reversible key for the browser-side answer
+                // backup (encrypted ids change on every page load).
+                'draft_key' =>
+                    substr(hash_hmac(
+                        'sha256',
+                        "draft:{$assignment->id}:{$student->id}",
+                        (string) config('app.key')
+                    ), 0, 32),
+
+                // Fingerprint of the question/choice structure the backup
+                // positions refer to; a backup made against a different
+                // structure is discarded instead of being mis-mapped.
+                'structure_key' =>
+                    $this->structureKey($assignment),
+
+                'exam' => $isTimedExam
                     ? [
                         'duration_minutes' =>
                             $assignment->duration_minutes,
@@ -94,9 +119,14 @@ class SubmissionController extends Controller
                             $existing?->started_at
                                 ?->toIso8601String(),
 
+                        // Effective end of the attempt: never later than
+                        // the current due date.
                         'expires_at' =>
                             $existing?->expires_at
-                                ?->toIso8601String(),
+                                ? app(ExamAttemptService::class)
+                                    ->deadline($existing, $assignment)
+                                    ?->toIso8601String()
+                                : null,
 
                         'terms_accepted_at' =>
                             $existing?->terms_accepted_at
@@ -107,6 +137,16 @@ class SubmissionController extends Controller
 
                         'allow_question_skipping' =>
                             (bool) $assignment->allow_question_skipping,
+
+                        'server_now' =>
+                            now()->toIso8601String(),
+
+                        'draft_saved_at' =>
+                            $existing?->draft_saved_at
+                                ?->toIso8601String(),
+
+                        'grace_seconds' =>
+                            ExamAttemptService::GRACE_SECONDS,
                     ]
                     : null,
             ]
@@ -132,7 +172,7 @@ class SubmissionController extends Controller
 
             abort_unless(
                 $assignment->is_published &&
-                $assignment->isMonitoredExam(),
+                $assignment->isTimedExam(),
                 404
             );
 
@@ -148,15 +188,72 @@ class SubmissionController extends Controller
                 ],
             ]);
 
-            $submission = Submission::firstOrCreate(
-                [
-                    'assignment_id' => $assignment->id,
-                    'student_id' => $student->id,
-                ],
-                [
-                    'status' => 'pending',
-                ]
-            );
+            $attempts = app(ExamAttemptService::class);
+
+            /*
+             * Shared lock on the assignment: a faculty edit to the exam
+             * structure (which takes an exclusive lock) cannot interleave
+             * with the creation of this attempt, and the attempt's expiry is
+             * computed from the assignment as it is now (duration, due date).
+             * A concurrent double start hits the unique (assignment,
+             * student) index; reuse that row.
+             */
+            try {
+                [$submission, $startedNow, $error] = DB::transaction(function () use ($assignment, $student, $attempts) {
+                    $locked = Assignment::query()->whereKey($assignment->id)->sharedLock()->first();
+
+                    if (! $locked || ! $locked->is_published || ! $locked->isTimedExam()) {
+                        return [null, false, 'unavailable'];
+                    }
+
+                    $existing = Submission::query()
+                        ->where('assignment_id', $locked->id)
+                        ->where('student_id', $student->id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (! $existing?->started_at && $locked->isPastDue()) {
+                        return [null, false, 'past_due'];
+                    }
+
+                    $submission = $existing ?? Submission::create([
+                        'assignment_id' => $locked->id,
+                        'student_id' => $student->id,
+                        'status' => 'pending',
+                    ]);
+
+                    if ($submission->started_at || $submission->isApproved()) {
+                        return [$submission, false, null];
+                    }
+
+                    $startedAt = now();
+
+                    $submission->update([
+                        'started_at' => $startedAt,
+                        'expires_at' => $attempts->expiryFor($locked, $startedAt),
+                        'terms_accepted_at' => $startedAt,
+                    ]);
+
+                    return [$submission, true, null];
+                });
+            } catch (UniqueConstraintViolationException) {
+                $submission = Submission::query()
+                    ->where('assignment_id', $assignment->id)
+                    ->where('student_id', $student->id)
+                    ->firstOrFail();
+                $startedNow = false;
+                $error = null;
+            }
+
+            abort_if($error === 'unavailable', 404);
+
+            if ($error === 'past_due') {
+                return response()->json([
+                    'success' => false,
+                    'message' =>
+                        'This assignment is past its due date.',
+                ], 422);
+            }
 
             if ($submission->isApproved()) {
                 return response()->json([
@@ -166,24 +263,7 @@ class SubmissionController extends Controller
                 ], 422);
             }
 
-            if (! $submission->started_at) {
-                $startedAt = now();
-
-                $submission->update([
-                    'started_at' => $startedAt,
-
-                    'expires_at' =>
-                        $assignment->duration_minutes
-                            ? $startedAt
-                                ->copy()
-                                ->addMinutes(
-                                    $assignment->duration_minutes
-                                )
-                            : null,
-
-                    'terms_accepted_at' => now(),
-                ]);
-
+            if ($startedNow) {
                 $submission
                     ->proctoringEvents()
                     ->create([
@@ -211,8 +291,9 @@ class SubmissionController extends Controller
             return response()->json([
                 'success' => true,
 
-                'message' =>
-                    'Exam started. Your attempt is being monitored.',
+                'message' => $assignment->proctoring_enabled
+                    ? 'Exam started. Your attempt is being monitored.'
+                    : 'Exam started.',
 
                 'data' => [
                     'submission_id' =>
@@ -226,9 +307,11 @@ class SubmissionController extends Controller
                             ?->toIso8601String(),
 
                     'expires_at' =>
-                        $submission
-                            ->expires_at
-                            ?->toIso8601String(),
+                        $submission->expires_at
+                            ? $attempts
+                                ->deadline($submission, $assignment->fresh())
+                                ?->toIso8601String()
+                            : null,
 
                     'terms_accepted_at' =>
                         $submission
@@ -237,6 +320,9 @@ class SubmissionController extends Controller
 
                     'status' =>
                         $submission->status,
+
+                    'server_now' =>
+                        now()->toIso8601String(),
                 ],
             ]);
 
@@ -261,6 +347,90 @@ class SubmissionController extends Controller
 
     /*
     |--------------------------------------------------------------------------
+    | Save Exam Draft (autosave)
+    |--------------------------------------------------------------------------
+    |
+    | Stores the latest answers of a started, still-open timed attempt so
+    | they survive refreshes, disconnects, and expiry. The server clock
+    | decides whether the attempt is still open.
+    */
+
+    public function saveDraft(
+        Request $request,
+        string $assignmentId,
+        ExamAttemptService $attempts
+    ): JsonResponse {
+        try {
+            $student = $this->resolveStudent($request);
+
+            $assignment = $this->resolveAssignment(
+                $assignmentId
+            );
+
+            abort_unless(
+                $assignment->is_published &&
+                $assignment->isTimedExam(),
+                404
+            );
+
+            $this->ensureStudentEnrolled(
+                $student->id,
+                $assignment->section_id
+            );
+
+            $result = $attempts->saveDraft(
+                $assignment,
+                $student,
+                fn (Assignment $locked) => $attempts->parseDraft(
+                    $locked,
+                    $request,
+                    fn (string $id) => $this->tryDecryptId($id)
+                )
+            );
+
+            if ($result['error']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $result['error'],
+                    'data' => [
+                        'expired' => $result['expired'],
+                        'finalized' => $result['finalized'],
+                        'server_now' => now()->toIso8601String(),
+                    ],
+                ], $result['expired'] ? 409 : 422);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Answers saved.',
+                'data' => [
+                    'draft_saved_at' =>
+                        $result['submission']
+                            ->draft_saved_at
+                            ?->toIso8601String(),
+                    'server_now' =>
+                        now()->toIso8601String(),
+                ],
+            ]);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (
+            \Symfony\Component\HttpKernel\Exception\HttpException $e
+        ) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' =>
+                    'Your answers could not be saved. They are still on this device; we will keep trying.',
+            ], 500);
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | Proctoring Events
     |--------------------------------------------------------------------------
     */
@@ -279,8 +449,13 @@ class SubmissionController extends Controller
                 403
             );
 
+            $attempts = app(ExamAttemptService::class);
+
+            // Only an open, monitored attempt records activity: never after
+            // its effective deadline (due date included) or once submitted.
             abort_unless(
-                $submission->isActiveExamAttempt(),
+                $submission->assignment?->proctoring_enabled
+                    && $attempts->isOpenAttempt($submission, $submission->assignment),
                 422,
                 'This exam attempt is not active.'
             );
@@ -339,9 +514,23 @@ class SubmissionController extends Controller
                 ], 422);
             }
 
-            $submission
-                ->proctoringEvents()
-                ->createMany($events);
+            // Re-check under the attempt's row lock (same lock order as
+            // submit and autosave) so a late batch cannot land after the
+            // attempt was finalized by a concurrent request.
+            $stored = DB::transaction(function () use ($submission, $events, $attempts) {
+                $assignment = Assignment::query()->whereKey($submission->assignment_id)->sharedLock()->first();
+                $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->first();
+
+                if (! $assignment || ! $locked || ! $assignment->proctoring_enabled || ! $attempts->isOpenAttempt($locked, $assignment)) {
+                    return false;
+                }
+
+                $locked->proctoringEvents()->createMany($events);
+
+                return true;
+            });
+
+            abort_unless($stored, 422, 'This exam attempt is not active.');
 
             return response()->json([
                 'success' => true,
@@ -400,83 +589,26 @@ class SubmissionController extends Controller
                 $assignment->section_id
             );
 
-            $existing = Submission::query()
-                ->where('assignment_id', $assignment->id)
-                ->where('student_id', $student->id)
-                ->first();
+            $attempts = app(ExamAttemptService::class);
 
-            if ($assignment->isPastDue()) {
+            $result = $attempts->submit(
+                $assignment,
+                $student,
+                fn (Assignment $locked) => $attempts->parseSubmission(
+                    $locked,
+                    $request,
+                    fn (string $id) => $this->tryDecryptId($id)
+                )
+            );
+
+            if ($result['error']) {
                 return response()->json([
                     'success' => false,
-                    'message' =>
-                        'This assignment is past its due date.',
+                    'message' => $result['error'],
                 ], 422);
             }
 
-            if ($assignment->isMonitoredExam()) {
-                if (! $existing?->started_at) {
-                    return response()->json([
-                        'success' => false,
-                        'message' =>
-                            'Start the exam before submitting your answers.',
-                    ], 422);
-                }
-
-                if (
-                    $existing->expires_at &&
-                    now()->greaterThan(
-                        $existing->expires_at
-                    )
-                ) {
-                    return response()->json([
-                        'success' => false,
-                        'message' =>
-                            'Your exam time has expired.',
-                    ], 422);
-                }
-            }
-
-            if (
-                $existing &&
-                $existing->isApproved()
-            ) {
-                return response()->json([
-                    'success' => false,
-                    'message' =>
-                        'Your submission has already been graded and approved.',
-                ], 422);
-            }
-
-            $submission = match ($assignment->type) {
-                'essay' =>
-                    $this->handleEssaySubmission(
-                        $request,
-                        $assignment,
-                        $student,
-                        $existing
-                    ),
-
-                'mcq' =>
-                    $this->handleMcqSubmission(
-                        $request,
-                        $assignment,
-                        $student,
-                        $existing
-                    ),
-
-                'code' =>
-                    $this->handleCodeSubmission(
-                        $request,
-                        $assignment,
-                        $student,
-                        $existing
-                    ),
-
-                default =>
-                    throw new \InvalidArgumentException(
-                        'Unsupported assignment type.'
-                    ),
-            };
+            $submission = $result['submission'];
 
             $submission->refresh();
 
@@ -492,7 +624,8 @@ class SubmissionController extends Controller
                 'success' => true,
 
                 'message' =>
-                    'Submission received successfully.',
+                    $result['message']
+                        ?? 'Submission received successfully.',
 
                 'data' => [
                     'submission_id' =>
@@ -538,273 +671,6 @@ class SubmissionController extends Controller
                     'Failed to submit the assignment.',
             ], 500);
         }
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Essay Submission
-    |--------------------------------------------------------------------------
-    */
-
-    private function handleEssaySubmission(
-        Request $request,
-        Assignment $assignment,
-        Student $student,
-        ?Submission $existing
-    ): Submission {
-        $validated = $request->validate([
-            'content' => [
-                'required',
-                'string',
-                'min:10',
-            ],
-        ]);
-
-        $submission = $existing
-            ? tap($existing)->update([
-                'content' =>
-                    $validated['content'],
-
-                'status' => 'pending',
-
-                'submitted_at' => now(),
-            ])
-
-            : Submission::create([
-                'assignment_id' =>
-                    $assignment->id,
-
-                'student_id' =>
-                    $student->id,
-
-                'content' =>
-                    $validated['content'],
-
-                'status' => 'pending',
-
-                'submitted_at' => now(),
-            ]);
-
-        return $submission;
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | MCQ Submission
-    |--------------------------------------------------------------------------
-    */
-
-    private function handleMcqSubmission(
-        Request $request,
-        Assignment $assignment,
-        Student $student,
-        ?Submission $existing
-    ): Submission {
-        $validated = $request->validate([
-            'answers' => [
-                'required',
-                'array',
-            ],
-
-            'answers.*' => [
-                'required',
-                'string',
-            ],
-        ]);
-
-        $answers = [];
-
-        foreach (
-            $validated['answers']
-            as $encryptedQuestionId => $encryptedChoiceId
-        ) {
-            $questionId = $this->decryptId(
-                $encryptedQuestionId
-            );
-
-            $choiceId = $this->decryptId(
-                $encryptedChoiceId
-            );
-
-            $question = $assignment
-                ->questions()
-                ->find($questionId);
-
-            if (! $question) {
-                abort(
-                    422,
-                    'Invalid question.'
-                );
-            }
-
-            $choiceExists = $question
-                ->choices()
-                ->whereKey($choiceId)
-                ->exists();
-
-            if (! $choiceExists) {
-                abort(
-                    422,
-                    'Invalid choice.'
-                );
-            }
-
-            $answers[$questionId] = $choiceId;
-        }
-
-        $submission = $existing
-            ? tap($existing)->update([
-                'answers' => $answers,
-
-                'status' => 'pending',
-
-                'submitted_at' => now(),
-            ])
-
-            : Submission::create([
-                'assignment_id' =>
-                    $assignment->id,
-
-                'student_id' =>
-                    $student->id,
-
-                'answers' =>
-                    $answers,
-
-                'status' => 'pending',
-
-                'submitted_at' => now(),
-            ]);
-
-        $this->autoGradeMcq(
-            $submission,
-            $assignment
-        );
-
-        return $submission;
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Code Submission
-    |--------------------------------------------------------------------------
-    */
-
-    private function handleCodeSubmission(
-        Request $request,
-        Assignment $assignment,
-        Student $student,
-        ?Submission $existing
-    ): Submission {
-        $validated = $request->validate([
-            'content' => [
-                'required',
-                'string',
-                'min:1',
-                'max:65535',
-            ],
-        ]);
-
-        $submission = $existing
-            ? tap($existing)->update([
-                'content' =>
-                    $validated['content'],
-
-                'status' => 'pending',
-
-                'submitted_at' => now(),
-            ])
-
-            : Submission::create([
-                'assignment_id' =>
-                    $assignment->id,
-
-                'student_id' =>
-                    $student->id,
-
-                'content' =>
-                    $validated['content'],
-
-                'status' => 'pending',
-
-                'submitted_at' => now(),
-            ]);
-
-        return $submission;
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Automatic MCQ Grading
-    |--------------------------------------------------------------------------
-    */
-
-    private function autoGradeMcq(
-        Submission $submission,
-        Assignment $assignment
-    ): Grade {
-        $answers = $submission->answers ?? [];
-
-        $questions = $assignment
-            ->questions()
-            ->with('correctChoice')
-            ->get();
-
-        $correct = 0;
-        $total = $questions->count();
-
-        foreach ($questions as $question) {
-            $chosen =
-                $answers[$question->id] ?? null;
-
-            if (
-                $chosen &&
-                $question->correctChoice &&
-                (int) $chosen ===
-                (int) $question->correctChoice->id
-            ) {
-                $correct++;
-            }
-        }
-
-        $score = $total > 0
-            ? ($correct / $total) *
-                $assignment->max_score
-            : 0;
-
-        $grade = Grade::updateOrCreate(
-            [
-                'submission_id' =>
-                    $submission->id,
-            ],
-            [
-                'student_id' =>
-                    $submission->student_id,
-
-                'section_id' =>
-                    $assignment->section_id,
-
-                'assignment_id' =>
-                    $assignment->id,
-
-                'raw_score' =>
-                    round($score, 2),
-
-                'max_score' =>
-                    $assignment->max_score,
-
-                'remarks' =>
-                    "{$correct}/{$total} correct answers",
-
-                'is_released' => false,
-            ]
-        );
-
-        $submission->update([
-            'status' => 'approved',
-        ]);
-
-        return $grade;
     }
 
     /*
@@ -866,6 +732,16 @@ class SubmissionController extends Controller
 
                     'type' =>
                         $assignment->type,
+
+                    'category' =>
+                        $assignment->category,
+
+                    // Only a limit the server enforces is shown to students.
+                    'duration_minutes' =>
+                        $assignment->enforcedDurationMinutes(),
+
+                    'is_timed' =>
+                        $assignment->isTimedExam(),
 
                     'instructions' =>
                         $assignment->instructions,
@@ -941,6 +817,8 @@ class SubmissionController extends Controller
             403
         );
 
+        app(ExamAttemptService::class)->finalizeIfExpired($submission);
+
         $submission->load([
             'student',
             'assignment.section.subject',
@@ -950,16 +828,8 @@ class SubmissionController extends Controller
             'assignment.questions.choices',
         ]);
 
-        /*
-         * Grade release and answer release are treated
-         * separately.
-         *
-         * Change this to Assignment::answersReleased()
-         * if your system has a separate answer-release
-         * setting.
-         */
         $answersReleased =
-            (bool) ($submission->grade?->is_released ?? false);
+            $this->answersReleasedFor($submission);
 
         return Inertia::render(
             'student/SubmissionResult',
@@ -1120,6 +990,26 @@ class SubmissionController extends Controller
                             'points' =>
                                 $question->points,
 
+                            /*
+                             * Only what the student needs to answer: never
+                             * accepted answers or correct choices.
+                             */
+                            'type' =>
+                                $question->questionType(),
+
+                            'multiple_answers' =>
+                                $question->allowsMultipleAnswers(),
+
+                            'expected_count' =>
+                                $question->questionType() === 'enumeration'
+                                    ? count($question->answer_config['items'] ?? [])
+                                    : null,
+
+                            'ordered' =>
+                                $question->questionType() === 'enumeration'
+                                    ? (bool) ($question->answer_config['ordered'] ?? false)
+                                    : null,
+
                             'choices' =>
                                 $question
                                     ->choices
@@ -1150,10 +1040,13 @@ class SubmissionController extends Controller
     */
 
     private function transformExistingSubmission(
-        Submission $submission
+        Submission $submission,
+        Assignment $assignment
     ): array {
-        $answers =
-            $submission->answers ?? [];
+        $hasDraft = app(ExamAttemptService::class)
+            ->hasUnsubmittedDraft($submission);
+
+        $draft = $hasDraft ? $submission->draft : null;
 
         return [
             'id' =>
@@ -1165,29 +1058,79 @@ class SubmissionController extends Controller
                 $submission->content,
 
             'answers' =>
-                collect($answers)
-                    ->mapWithKeys(
-                        function (
-                            $choiceId,
-                            $questionId
-                        ) {
-                            return [
-                                $this->encryptId(
-                                    $questionId
-                                ) =>
-                                    $choiceId !== null
-                                        ? $this->encryptId(
-                                            $choiceId
-                                        )
-                                        : null,
-                            ];
-                        }
-                    )
-                    ->all(),
+                $this->encodeAnswersForClient(
+                    $assignment,
+                    $submission->answers
+                ),
+
+            // Unsubmitted answers saved during an open attempt; the player
+            // restores these in preference to the last final submission.
+            'draft' => $draft === null
+                ? null
+                : [
+                    'content' =>
+                        $draft['content'] ?? null,
+
+                    'answers' =>
+                        $this->encodeAnswersForClient(
+                            $assignment,
+                            $draft['answers'] ?? null
+                        ),
+                ],
+
+            'draft_saved_at' =>
+                $submission->draft_saved_at
+                    ?->toIso8601String(),
+
+            'finalized_at' =>
+                $submission->finalized_at
+                    ?->toIso8601String(),
 
             'status' =>
                 $submission->status,
         ];
+    }
+
+    /**
+     * Stored answers -> client shape keyed by encrypted question id.
+     * Legacy mcq: {qid: choiceId}. Mixed (version 2): multiple choice
+     * values are arrays of encrypted choice ids; text answers pass through.
+     */
+    private function encodeAnswersForClient(
+        Assignment $assignment,
+        ?array $stored
+    ): array {
+        if (! $stored) {
+            return [];
+        }
+
+        if ($assignment->isMixed()) {
+            $types = $assignment->questions
+                ->mapWithKeys(fn ($question) => [
+                    $question->id => $question->questionType(),
+                ]);
+
+            return collect(Submission::versionedAnswers($stored))
+                ->mapWithKeys(fn ($value, $questionId) => [
+                    $this->encryptId($questionId) =>
+                        $types->get((int) $questionId) === 'multiple_choice'
+                            ? collect((array) $value)
+                                ->map(fn ($choiceId) => $this->encryptId($choiceId))
+                                ->values()
+                                ->all()
+                            : $value,
+                ])
+                ->all();
+        }
+
+        return collect($stored)
+            ->mapWithKeys(fn ($choiceId, $questionId) => [
+                $this->encryptId($questionId) =>
+                    $choiceId !== null
+                        ? $this->encryptId($choiceId)
+                        : null,
+            ])
+            ->all();
     }
 
     /*
@@ -1203,6 +1146,16 @@ class SubmissionController extends Controller
         $answers =
             $submission->answers ?? [];
 
+        $isMixed = (bool) $submission->assignment?->isMixed();
+        $mixedAnswers = $isMixed
+            ? Submission::versionedAnswers($submission->answers)
+            : [];
+        // Per-question scores and feedback are part of the grade: hidden
+        // until the grade (and with it the answer key) is released.
+        $results = $isMixed && $answersReleased
+            ? $submission->questionResults()->get()->keyBy('question_id')
+            : collect();
+
         return [
             'id' =>
                 $this->encryptId(
@@ -1215,8 +1168,12 @@ class SubmissionController extends Controller
             'content' =>
                 $submission->content,
 
-            'answers' =>
-                collect($answers)
+            'answers' => $isMixed
+                ? $this->encodeAnswersForClient(
+                    $submission->assignment,
+                    $submission->answers
+                )
+                : collect($answers)
                     ->mapWithKeys(
                         function (
                             $choiceId,
@@ -1374,12 +1331,23 @@ class SubmissionController extends Controller
                     ->map(
                         function ($question) use (
                             $answers,
-                            $answersReleased
+                            $answersReleased,
+                            $isMixed,
+                            $mixedAnswers,
+                            $results
                         ) {
-                            $selectedChoiceId =
-                                $answers[
+                            $selectedChoiceId = $isMixed
+                                ? null
+                                : ($answers[
                                     $question->id
-                                ] ?? null;
+                                ] ?? null);
+
+                            $type = $question->questionType();
+                            $mixedAnswer = $mixedAnswers[$question->id] ?? null;
+                            $selectedChoiceIds = $isMixed && $type === 'multiple_choice' && is_array($mixedAnswer)
+                                ? array_map('intval', $mixedAnswer)
+                                : [];
+                            $result = $results->get($question->id);
 
                             return [
                                 'id' =>
@@ -1392,6 +1360,36 @@ class SubmissionController extends Controller
 
                                 'points' =>
                                     $question->points,
+
+                                'type' => $type,
+
+                                'multiple_answers' =>
+                                    $question->allowsMultipleAnswers(),
+
+                                // The student's own text / list answer.
+                                'answer' =>
+                                    $isMixed && $type !== 'multiple_choice'
+                                        ? $mixedAnswer
+                                        : null,
+
+                                // Accepted answers are part of the answer
+                                // key: only after release.
+                                'correct_answers' =>
+                                    $isMixed && $answersReleased
+                                        ? $this->releasedAnswerKey($question)
+                                        : null,
+
+                                'result' => $result
+                                    ? [
+                                        'max_points' => (float) $result->max_points,
+                                        'score' => $result->effectiveScore() !== null
+                                            ? (float) $result->effectiveScore()
+                                            : null,
+                                        'requires_manual_grading' => (bool) $result->requires_manual_grading,
+                                        'answer_matches' => $result->details['answer_matches'] ?? null,
+                                        'feedback' => $result->feedback,
+                                    ]
+                                    : null,
 
                                 'selected_choice_id' =>
                                     $selectedChoiceId !== null
@@ -1409,6 +1407,7 @@ class SubmissionController extends Controller
                                                 $choice
                                             ) use (
                                                 $selectedChoiceId,
+                                                $selectedChoiceIds,
                                                 $answersReleased
                                             ) {
                                                 return [
@@ -1433,9 +1432,11 @@ class SubmissionController extends Controller
                                                             : null,
 
                                                     'is_selected' =>
-                                                        $selectedChoiceId !== null &&
-                                                        (int) $selectedChoiceId ===
-                                                        (int) $choice->id,
+                                                        in_array((int) $choice->id, $selectedChoiceIds, true) || (
+                                                            $selectedChoiceId !== null &&
+                                                            (int) $selectedChoiceId ===
+                                                            (int) $choice->id
+                                                        ),
                                                 ];
                                             }
                                         )
@@ -1476,6 +1477,74 @@ class SubmissionController extends Controller
                     ]
                     : null,
         ];
+    }
+
+    /**
+     * Release policy for students (least permissive):
+     *  - The score (raw score, percentage, remarks) is visible only after
+     *    the faculty releases the grade.
+     *  - The answer key (correct choices, accepted answers), per-question
+     *    scores, correctness and per-question feedback additionally wait for
+     *    the assignment's answer release date, when one is set. Without a
+     *    date they follow the grade release, as before.
+     * Faculty views are not affected.
+     */
+    private function answersReleasedFor(Submission $submission): bool
+    {
+        if (! ($submission->grade?->is_released ?? false)) {
+            return false;
+        }
+
+        $assignment = $submission->assignment;
+
+        return $assignment->answer_release_at === null
+            || $assignment->answersReleased();
+    }
+
+    /**
+     * Fingerprint of the question and choice structure as the student sees
+     * it (ids, order, type, answer shape). Changes whenever a device backup
+     * made against an earlier structure could map answers to the wrong
+     * question or choice.
+     */
+    private function structureKey(Assignment $assignment): string
+    {
+        $shape = $assignment->questions
+            ->map(fn ($question) => [
+                (int) $question->id,
+                $question->questionType(),
+                $question->allowsMultipleAnswers(),
+                $question->questionType() === 'enumeration'
+                    ? count($question->answer_config['items'] ?? [])
+                    : null,
+                $question->choices->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            ])
+            ->values()
+            ->all();
+
+        return substr(hash_hmac(
+            'sha256',
+            'structure:'.$assignment->id.':'.json_encode($shape),
+            (string) config('app.key')
+        ), 0, 32);
+    }
+
+    /**
+     * Released answer key for text questions of a mixed assessment.
+     */
+    private function releasedAnswerKey(
+        \App\Models\AssignmentQuestion $question
+    ): ?array {
+        return match ($question->questionType()) {
+            'identification' => array_values(
+                $question->answer_config['accepted_answers'] ?? []
+            ),
+            'enumeration' => collect($question->answer_config['items'] ?? [])
+                ->map(fn ($item) => array_values($item['accepted_answers'] ?? []))
+                ->values()
+                ->all(),
+            default => null,
+        };
     }
 
     /*
@@ -1579,6 +1648,10 @@ class SubmissionController extends Controller
     private function transformGrade(
         Grade $grade
     ): array {
+        // Students only: the score stays on the server until release, even
+        // though the pages also hide it.
+        $released = (bool) $grade->is_released;
+
         return [
             'id' =>
                 $this->encryptId(
@@ -1586,19 +1659,19 @@ class SubmissionController extends Controller
                 ),
 
             'raw_score' =>
-                $grade->raw_score,
+                $released ? $grade->raw_score : null,
 
             'max_score' =>
                 $grade->max_score,
 
             'percentage' =>
-                $grade->percentage,
+                $released ? $grade->percentage : null,
 
             'remarks' =>
-                $grade->remarks,
+                $released ? $grade->remarks : null,
 
             'is_released' =>
-                (bool) $grade->is_released,
+                $released,
         ];
     }
 
@@ -1630,10 +1703,19 @@ class SubmissionController extends Controller
     |--------------------------------------------------------------------------
     */
 
+    /**
+     * Encrypted ids issued during this request, so the same record gets the
+     * same id everywhere in one response (e.g. a restored draft's answer
+     * keys must match the question and choice ids sent with it).
+     *
+     * @var array<string, string>
+     */
+    private array $encryptedIds = [];
+
     private function encryptId(
         int|string $id
     ): string {
-        return Crypt::encryptString(
+        return $this->encryptedIds[(string) $id] ??= Crypt::encryptString(
             (string) $id
         );
     }
@@ -1643,6 +1725,18 @@ class SubmissionController extends Controller
     | Decrypt ID
     |--------------------------------------------------------------------------
     */
+
+    private function tryDecryptId(
+        string $id
+    ): ?int {
+        try {
+            $value = Crypt::decryptString($id);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return ctype_digit($value) ? (int) $value : null;
+    }
 
     private function decryptId(
         string $id

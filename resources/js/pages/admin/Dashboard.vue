@@ -36,6 +36,13 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAppearance } from '@/composables/useAppearance';
 import { showApiError } from '@/lib/flashToast';
@@ -115,6 +122,33 @@ const loading = ref(true);
 const error = ref<string | null>(null);
 const filterError = ref<string | null>(null);
 const semesterId = ref('');
+
+/*
+| The filter keeps '' for "no semester filter". Select items cannot use an
+| empty value, so 'all' stands in for it at the control only (semester IDs
+| are encrypted strings and cannot collide with it).
+*/
+const ALL_SEMESTERS = 'all';
+
+const semesterOption = computed({
+    get: () => semesterId.value || ALL_SEMESTERS,
+    set: (value: string) => {
+        semesterId.value = value === ALL_SEMESTERS ? '' : value;
+    },
+});
+
+// Trigger text follows the loaded data (the "all" label depends on it).
+const semesterOptionLabel = computed(() => {
+    if (!semesterId.value) {
+        return data.value.activeSemester ? 'Active semester' : 'All semesters';
+    }
+
+    return (
+        data.value.semesters.find(
+            (semester) => semester.id === semesterId.value,
+        )?.label ?? ''
+    );
+});
 const dateFrom = ref('');
 const dateTo = ref('');
 const { resolvedAppearance } = useAppearance();
@@ -536,27 +570,33 @@ defineOptions({
                             class="text-sm font-medium"
                             >Semester</label
                         >
-                        <select
-                            id="dashboard-semester"
-                            v-model="semesterId"
-                            aria-describedby="dashboard-filter-help"
-                            class="h-9 min-w-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >
-                            <option value="">
-                                {{
-                                    data.activeSemester
-                                        ? 'Active semester'
-                                        : 'All semesters'
-                                }}
-                            </option>
-                            <option
-                                v-for="semester in data.semesters"
-                                :key="semester.id"
-                                :value="semester.id"
+                        <Select v-model="semesterOption">
+                            <SelectTrigger
+                                id="dashboard-semester"
+                                aria-describedby="dashboard-filter-help"
+                                class="min-w-0"
                             >
-                                {{ semester.label }}
-                            </option>
-                        </select>
+                                <SelectValue>{{
+                                    semesterOptionLabel
+                                }}</SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="ALL_SEMESTERS">
+                                    {{
+                                        data.activeSemester
+                                            ? 'Active semester'
+                                            : 'All semesters'
+                                    }}
+                                </SelectItem>
+                                <SelectItem
+                                    v-for="semester in data.semesters"
+                                    :key="semester.id"
+                                    :value="semester.id"
+                                >
+                                    {{ semester.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
                     <div class="grid min-w-0 gap-1.5">
                         <label

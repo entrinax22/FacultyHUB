@@ -2,34 +2,41 @@
 import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
-    Plus,
+    ClipboardList,
     Eye,
     EyeOff,
+    MoreHorizontal,
     Pencil,
-    Trash2,
-    Clock,
+    Plus,
     Search,
+    Trash2,
 } from 'lucide-vue-next';
 import { onMounted, ref } from 'vue';
 
-
+import CategoryBadge from '@/components/assignments/CategoryBadge.vue';
+import StatusPill from '@/components/assignments/StatusPill.vue';
 import BaseTable from '@/components/BaseTable.vue';
-
+import EmptyState from '@/components/EmptyState.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 
 import { confirmAction } from '@/composables/useConfirmDialog';
-import {
-    showApiToast,
-    showApiError,
-} from '@/lib/flashToast';
+import { assignmentTypeLabel, dueInfo } from '@/lib/assignmentDisplay';
+import { showApiToast, showApiError } from '@/lib/flashToast';
 
 type Assignment = {
     id: string;
     title: string;
-    type: 'essay' | 'mcq' | 'code';
+    type: 'essay' | 'mcq' | 'code' | 'mixed';
     period: 'midterm' | 'finals' | null;
     category: 'quiz' | 'exam' | 'activity' | 'project' | null;
     due_date: string | null;
@@ -91,6 +98,8 @@ const assignments = ref<Assignment[]>([]);
 const pagination = ref<Pagination | null>(null);
 
 const search = ref('');
+// The term the current results were loaded with (drives the empty state).
+const appliedSearch = ref('');
 const loading = ref(false);
 const error = ref<string | null>(null);
 
@@ -101,33 +110,17 @@ const error = ref<string | null>(null);
 */
 
 const columns = [
-    {
-        key: 'title',
-        label: 'Title',
-    },
-    {
-        key: 'type',
-        label: 'Type',
-        class: 'hidden md:table-cell',
-    },
-    {
-        key: 'due_date',
-        label: 'Due Date',
-    },
-    {
-        key: 'max_score',
-        label: 'Max Score',
-        class: 'hidden text-center lg:table-cell',
-    },
+    { key: 'title', label: 'Assignment' },
+    { key: 'due_date', label: 'Deadline', class: 'whitespace-nowrap' },
     {
         key: 'submissions_count',
         label: 'Submissions',
-        class: 'hidden text-center sm:table-cell',
+        class: 'hidden text-center md:table-cell',
     },
     {
         key: 'is_published',
         label: 'Status',
-        class: 'text-center',
+        class: 'hidden lg:table-cell',
     },
     {
         key: 'actions',
@@ -137,39 +130,16 @@ const columns = [
     },
 ];
 
-/*
-|--------------------------------------------------------------------------
-| Labels
-|--------------------------------------------------------------------------
-*/
+function dueTextClass(date: string | null): string {
+    const tone = dueInfo(date).tone;
 
-const typeLabel: Record<string, string> = {
-    essay: 'Essay',
-    mcq: 'Multiple Choice',
-    code: 'Code',
-};
-
-const typeVariant: Record<
-    string,
-    'default' | 'secondary' | 'outline'
-> = {
-    essay: 'default',
-    mcq: 'secondary',
-    code: 'outline',
-};
-
-/*
-|--------------------------------------------------------------------------
-| Formatters
-|--------------------------------------------------------------------------
-*/
-
-function formatDate(date: string | null): string {
-    if (!date) {
-        return 'No deadline';
+    if (tone === 'danger') {
+        return 'font-medium text-red-600 dark:text-red-400';
     }
 
-    return new Date(date).toLocaleDateString();
+    return tone === 'warning'
+        ? 'text-amber-700 dark:text-amber-300'
+        : 'text-muted-foreground';
 }
 
 /*
@@ -178,46 +148,32 @@ function formatDate(date: string | null): string {
 |--------------------------------------------------------------------------
 */
 
-async function loadAssignments(
-    page = 1,
-    perPage?: number,
-) {
+async function loadAssignments(page = 1, perPage?: number) {
     loading.value = true;
     error.value = null;
 
     try {
-        const response =
-            await axios.get<AssignmentsResponse>(
-                `/sections/${props.section.id}/assignments/data`,
-                {
-                    params: {
-                        page,
-                        per_page:
-                            perPage ??
-                            pagination.value?.per_page ??
-                            20,
-                        search:
-                            search.value || undefined,
-                    },
+        const response = await axios.get<AssignmentsResponse>(
+            `/sections/${props.section.id}/assignments/data`,
+            {
+                params: {
+                    page,
+                    per_page: perPage ?? pagination.value?.per_page ?? 20,
+                    search: search.value || undefined,
                 },
-            );
+            },
+        );
 
         if (response.data.success) {
-            assignments.value =
-                response.data.data;
-
-            pagination.value =
-                response.data.pagination;
+            assignments.value = response.data.data;
+            pagination.value = response.data.pagination;
+            appliedSearch.value = search.value;
         } else {
             error.value =
-                response.data.message ||
-                'Failed to load assignments.';
+                response.data.message || 'Failed to load assignments.';
         }
     } catch (err: any) {
-        console.error(
-            'LOAD ASSIGNMENTS ERROR:',
-            err,
-        );
+        console.error('LOAD ASSIGNMENTS ERROR:', err);
 
         error.value =
             err.response?.data?.message ||
@@ -229,19 +185,13 @@ async function loadAssignments(
 
 /*
 |--------------------------------------------------------------------------
-| Search
+| Search & Pagination
 |--------------------------------------------------------------------------
 */
 
 function applyFilters() {
     loadAssignments(1);
 }
-
-/*
-|--------------------------------------------------------------------------
-| Pagination
-|--------------------------------------------------------------------------
-*/
 
 function changePage(page: number) {
     if (!pagination.value) {
@@ -269,9 +219,18 @@ function changePerPage(perPage: number) {
 |--------------------------------------------------------------------------
 */
 
-async function togglePublish(
-    assignment: Assignment,
-) {
+async function togglePublish(assignment: Assignment) {
+    if (
+        assignment.is_published &&
+        !(await confirmAction({
+            title: 'Unpublish assignment',
+            message: `Students will no longer see "${assignment.title}". Existing submissions are kept.`,
+            confirmText: 'Unpublish',
+        }))
+    ) {
+        return;
+    }
+
     try {
         const response = await axios.post(
             `/assignments/${assignment.id}/toggle-publish`,
@@ -279,14 +238,9 @@ async function togglePublish(
 
         showApiToast(response);
 
-        await loadAssignments(
-            pagination.value?.current_page ?? 1,
-        );
+        await loadAssignments(pagination.value?.current_page ?? 1);
     } catch (error) {
-        console.error(
-            'TOGGLE ASSIGNMENT PUBLISH ERROR:',
-            error,
-        );
+        console.error('TOGGLE ASSIGNMENT PUBLISH ERROR:', error);
 
         showApiError(error);
     }
@@ -298,9 +252,7 @@ async function togglePublish(
 |--------------------------------------------------------------------------
 */
 
-async function deleteAssignment(
-    assignment: Assignment,
-) {
+async function deleteAssignment(assignment: Assignment) {
     if (
         !(await confirmAction({
             title: 'Delete assignment',
@@ -313,50 +265,26 @@ async function deleteAssignment(
     }
 
     try {
-        const response = await axios.delete(
-            `/assignments/${assignment.id}`,
-        );
+        const response = await axios.delete(`/assignments/${assignment.id}`);
 
         showApiToast(response);
 
-        const currentPage =
-            pagination.value?.current_page ?? 1;
-
-        const total =
-            pagination.value?.total ?? 0;
-
-        const perPage =
-            pagination.value?.per_page ?? 20;
+        const currentPage = pagination.value?.current_page ?? 1;
+        const total = pagination.value?.total ?? 0;
+        const perPage = pagination.value?.per_page ?? 20;
 
         const newLastPage = Math.max(
             1,
-            Math.ceil(
-                Math.max(total - 1, 0) /
-                    perPage,
-            ),
+            Math.ceil(Math.max(total - 1, 0) / perPage),
         );
 
-        await loadAssignments(
-            Math.min(
-                currentPage,
-                newLastPage,
-            ),
-        );
+        await loadAssignments(Math.min(currentPage, newLastPage));
     } catch (error) {
-        console.error(
-            'DELETE ASSIGNMENT ERROR:',
-            error,
-        );
+        console.error('DELETE ASSIGNMENT ERROR:', error);
 
         showApiError(error);
     }
 }
-
-/*
-|--------------------------------------------------------------------------
-| Initial Load
-|--------------------------------------------------------------------------
-*/
 
 onMounted(() => {
     loadAssignments();
@@ -364,298 +292,260 @@ onMounted(() => {
 </script>
 
 <template>
-    <Head
-        :title="`Assignments — ${section.name}`"
-    />
+    <Head :title="`Assignments — ${section.name}`" />
 
-    <div
-        class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6"
-    >
-
-        <!-- Header -->
+    <div class="flex h-full flex-1 flex-col gap-5 p-3 sm:p-4 lg:p-6">
         <SectionBackLink
-            class="-mb-3"
+            class="-mb-2"
             :href="`/sections/show/${section.id}`"
             label="Back to Section"
         />
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
 
-                <div>
-                    <h1 class="text-2xl font-semibold">Assignments</h1>
-                    <p class="text-sm text-muted-foreground">
-                        {{ section.subject.code }} · {{ section.name }} ·
-                        {{ section.semester.name }} {{ section.semester.school_year }}
-                    </p>
-                </div>
-            </div>
+        <PageHeader
+            title="Assignments"
+            :description="`${section.subject.code} · ${section.name} · ${section.semester.name} ${section.semester.school_year}`"
+        >
+            <template #actions>
+                <Button as-child>
+                    <Link :href="`/sections/${section.id}/assignments/create`">
+                        <Plus class="size-4" aria-hidden="true" />
+                        New assignment
+                    </Link>
+                </Button>
+            </template>
+        </PageHeader>
 
-            <Button as-child>
-                <Link
-                    :href="`/sections/${section.id}/assignments/create`"
-                >
-                    <Plus
-                        class="mr-2 h-4 w-4"
-                    />
-
-                    New Assignment
-                </Link>
-            </Button>
-        </div>
-
-        <!-- Table -->
         <BaseTable
             :columns="columns"
             :data="assignments"
-            :pagination="
-                pagination ?? undefined
-            "
-            empty-text="No assignments yet. Create your first assignment."
-            :per-page-options="[
-                10,
-                20,
-                25,
-                50,
-                100,
-            ]"
+            :pagination="pagination ?? undefined"
+            caption="Assignments in this section"
+            :per-page-options="[10, 20, 25, 50, 100]"
             :loading="loading"
             @update:page="changePage"
             @update:per-page="changePerPage"
         >
-
-            <!-- Toolbar -->
             <template #toolbar>
-                <div
-                    class="flex w-full flex-wrap gap-3"
+                <form
+                    role="search"
+                    class="flex w-full gap-2"
+                    @submit.prevent="applyFilters"
                 >
-                    <div
-                        class="relative min-w-48 flex-1"
-                    >
+                    <div class="relative min-w-0 flex-1">
                         <Search
-                            class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
                         />
-
                         <Input
                             v-model="search"
-                            placeholder="Search assignments..."
+                            type="search"
+                            placeholder="Search by title"
+                            aria-label="Search assignments"
                             class="pl-9"
-                            @keydown.enter="
-                                applyFilters
-                            "
                         />
                     </div>
-
-                    <Button
-                        variant="outline"
-                        :disabled="loading"
-                        @click="applyFilters"
-                    >
+                    <Button type="submit" variant="outline" :disabled="loading">
                         Search
                     </Button>
-                </div>
+                </form>
             </template>
 
-            <!-- Title -->
+            <template #empty>
+                <EmptyState
+                    inset
+                    :icon="ClipboardList"
+                    :title="
+                        appliedSearch
+                            ? 'No assignments match your search.'
+                            : 'No assignments yet'
+                    "
+                    :description="
+                        appliedSearch
+                            ? undefined
+                            : 'Create a quiz, exam, activity or project for this section.'
+                    "
+                />
+            </template>
+
+            <!-- Assignment: title, category, kind and points -->
             <template #cell-title="{ row }">
-                <div
-                    class="flex flex-col gap-0.5"
-                >
+                <div class="flex min-w-0 flex-col gap-1">
                     <Link
                         :href="`/assignments/${row.id}`"
-                        class="font-medium hover:underline"
+                        class="font-medium break-words underline-offset-4 hover:underline focus-visible:underline"
                     >
                         {{ row.title }}
                     </Link>
-
                     <div
-                        class="flex flex-wrap gap-1"
+                        class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
                     >
-
-                        <!-- Category -->
-                        <Badge
-                            v-if="row.category"
-                            variant="outline"
-                            class="w-fit text-xs capitalize"
-                            :class="{
-                                'border-violet-400 text-violet-600':
-                                    row.category === 'quiz',
-
-                                'border-red-400 text-red-600':
-                                    row.category === 'exam',
-
-                                'border-green-400 text-green-600':
-                                    row.category === 'activity',
-
-                                'border-orange-400 text-orange-600':
-                                    row.category === 'project',
-                            }"
+                        <CategoryBadge :category="row.category" />
+                        <span>{{ assignmentTypeLabel(row.type) }}</span>
+                        <span v-if="row.period" class="capitalize"
+                            >· {{ row.period }}</span
                         >
-                            {{ row.category }}
-                        </Badge>
-
-                        <!-- Period -->
-                        <Badge
-                            v-if="row.period"
-                            variant="outline"
-                            class="w-fit text-xs capitalize"
-                            :class="
-                                row.period ===
-                                'midterm'
-                                    ? 'border-blue-400 text-blue-600'
-                                    : 'border-amber-400 text-amber-600'
-                            "
+                        <span>· {{ row.max_score }} pts</span>
+                        <span v-if="!row.is_published" class="lg:hidden"
+                            >· Draft</span
                         >
-                            {{ row.period }}
-                        </Badge>
                     </div>
                 </div>
             </template>
 
-            <!-- Type -->
-            <template #cell-type="{ row }">
-                <Badge
-                    :variant="
-                        typeVariant[row.type]
-                    "
-                >
-                    {{ typeLabel[row.type] }}
-                </Badge>
-            </template>
-
-            <!-- Due Date -->
             <template #cell-due_date="{ row }">
-                <span
-                    v-if="row.due_date"
-                    class="flex items-center gap-1 text-muted-foreground"
-                >
-                    <Clock
-                        class="h-3.5 w-3.5"
-                    />
-
-                    {{ formatDate(row.due_date) }}
-                </span>
-
-                <span
-                    v-else
-                    class="text-xs text-muted-foreground"
-                >
-                    No deadline
-                </span>
-            </template>
-
-            <!-- Max Score -->
-            <template
-                #cell-max_score="{ row }"
-            >
-                <div class="text-center">
-                    {{ row.max_score }}
+                <div class="flex flex-col gap-0.5">
+                    <span>{{ dueInfo(row.due_date).full }}</span>
+                    <span
+                        v-if="row.due_date"
+                        class="text-xs"
+                        :class="dueTextClass(row.due_date)"
+                    >
+                        {{ dueInfo(row.due_date).label }}
+                    </span>
                 </div>
             </template>
 
-            <!-- Submissions -->
-            <template
-                #cell-submissions_count="{ row }"
-            >
-                <div class="text-center">
+            <template #cell-submissions_count="{ row }">
+                <Link
+                    :href="`/assignments/${row.id}`"
+                    class="tabular-nums underline-offset-4 hover:underline"
+                    :aria-label="`${row.submissions_count} submissions for ${row.title}`"
+                >
                     {{ row.submissions_count }}
-                </div>
+                </Link>
             </template>
 
-            <!-- Status -->
-            <template
-                #cell-is_published="{ row }"
-            >
-                <div class="text-center">
-                    <Badge
-                        :variant="
-                            row.is_published
-                                ? 'default'
-                                : 'secondary'
-                        "
-                    >
-                        {{
-                            row.is_published
-                                ? 'Published'
-                                : 'Draft'
-                        }}
-                    </Badge>
-                </div>
+            <template #cell-is_published="{ row }">
+                <StatusPill :tone="row.is_published ? 'success' : 'neutral'">
+                    {{ row.is_published ? 'Published' : 'Draft' }}
+                </StatusPill>
             </template>
 
-            <!-- Actions -->
             <template #cell-actions="{ row }">
-                <div
-                    class="flex justify-end gap-1"
-                >
-
-                    <!-- Publish / Unpublish -->
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        :title="
-                            row.is_published
-                                ? 'Unpublish'
-                                : 'Publish'
-                        "
-                        :disabled="loading"
-                        @click="
-                            togglePublish(row)
-                        "
-                    >
-                        <EyeOff
-                            v-if="row.is_published"
-                            class="h-4 w-4"
-                        />
-
-                        <Eye
-                            v-else
-                            class="h-4 w-4"
-                        />
+                <div class="flex justify-end gap-1">
+                    <Button variant="outline" size="sm" as-child>
+                        <Link :href="`/assignments/${row.id}`">Open</Link>
                     </Button>
-
-                    <!-- Edit -->
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        as-child
-                    >
-                        <Link
-                            :href="`/assignments/${row.id}/edit?back=assignments`"
-                            aria-label="Edit assignment"
-                        >
-                            <Pencil
-                                class="h-4 w-4"
-                            />
-                        </Link>
-                    </Button>
-
-                    <!-- Delete -->
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        class="text-destructive hover:text-destructive"
-                        :disabled="loading"
-                        aria-label="Delete assignment"
-                        @click="
-                            deleteAssignment(row)
-                        "
-                    >
-                        <Trash2
-                            class="h-4 w-4"
-                        />
-                    </Button>
-
+                    <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                class="size-8"
+                                :disabled="loading"
+                                :aria-label="`More actions for ${row.title}`"
+                            >
+                                <MoreHorizontal class="size-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" class="w-44">
+                            <DropdownMenuItem as-child>
+                                <Link
+                                    :href="`/assignments/${row.id}/edit?back=assignments`"
+                                >
+                                    <Pencil class="size-4" />
+                                    Edit
+                                </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem @select="togglePublish(row)">
+                                <EyeOff
+                                    v-if="row.is_published"
+                                    class="size-4"
+                                />
+                                <Eye v-else class="size-4" />
+                                {{ row.is_published ? 'Unpublish' : 'Publish' }}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                                variant="destructive"
+                                @select="deleteAssignment(row)"
+                            >
+                                <Trash2 class="size-4" />
+                                Delete
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
             </template>
 
+            <!-- Below 640px: one readable card per assignment -->
+            <template #mobile-card="{ row }">
+                <div class="flex items-start gap-2">
+                    <div class="min-w-0 flex-1 space-y-1.5">
+                        <Link
+                            :href="`/assignments/${row.id}`"
+                            class="block font-medium break-words underline-offset-4 hover:underline"
+                        >
+                            {{ row.title }}
+                        </Link>
+                        <div
+                            class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
+                        >
+                            <CategoryBadge :category="row.category" />
+                            <StatusPill
+                                :tone="row.is_published ? 'success' : 'neutral'"
+                            >
+                                {{ row.is_published ? 'Published' : 'Draft' }}
+                            </StatusPill>
+                            <span>{{ assignmentTypeLabel(row.type) }}</span>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            <span
+                                :class="dueTextClass(row.due_date)"
+                                :title="dueInfo(row.due_date).full"
+                                >{{ dueInfo(row.due_date).label }}</span
+                            >
+                            · {{ row.submissions_count }} submission{{
+                                row.submissions_count === 1 ? '' : 's'
+                            }}
+                            · {{ row.max_score }} pts
+                        </p>
+                    </div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                class="-mr-2 size-9 shrink-0"
+                                :disabled="loading"
+                                :aria-label="`Actions for ${row.title}`"
+                            >
+                                <MoreHorizontal class="size-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" class="w-44">
+                            <DropdownMenuItem as-child>
+                                <Link
+                                    :href="`/assignments/${row.id}/edit?back=assignments`"
+                                >
+                                    <Pencil class="size-4" />
+                                    Edit
+                                </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem @select="togglePublish(row)">
+                                <EyeOff
+                                    v-if="row.is_published"
+                                    class="size-4"
+                                />
+                                <Eye v-else class="size-4" />
+                                {{ row.is_published ? 'Unpublish' : 'Publish' }}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                                variant="destructive"
+                                @select="deleteAssignment(row)"
+                            >
+                                <Trash2 class="size-4" />
+                                Delete
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+            </template>
         </BaseTable>
 
-        <!-- Error -->
-        <div
-            v-if="error"
-            class="text-sm text-destructive"
-        >
+        <p v-if="error" class="text-sm text-destructive" role="alert">
             {{ error }}
-        </div>
+        </p>
     </div>
 </template>

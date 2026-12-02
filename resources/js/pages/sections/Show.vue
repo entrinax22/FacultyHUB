@@ -13,7 +13,7 @@ import {
     X,
     Loader2,
 } from 'lucide-vue-next';
-import { ref, onMounted } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 
 import BaseTable from '@/components/BaseTable.vue';
 
@@ -22,6 +22,9 @@ import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 
 import { confirmAction } from '@/composables/useConfirmDialog';
 import {
@@ -232,7 +235,15 @@ const rosterSearch = ref('');
 |--------------------------------------------------------------------------
 */
 
-const enrollTab = ref<'single' | 'bulk'>('single');
+type EnrollTab = 'single' | 'bulk';
+
+const enrollTab = ref<EnrollTab>('single');
+
+function setEnrollTab(value: string | number) {
+    if (value === 'single' || value === 'bulk') {
+        enrollTab.value = value;
+    }
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -265,8 +276,61 @@ const searchResults = ref<SearchResult[]>([]);
 const selectedStudent = ref<SearchResult | null>(null);
 const showDropdown = ref(false);
 const searchingStudents = ref(false);
+const searchFailed = ref(false);
+const activeIndex = ref(-1);
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
+let searchRequestId = 0;
+
+const listboxId = 'enroll-student-listbox';
+
+function optionId(index: number): string {
+    return `enroll-student-option-${index}`;
+}
+
+const listboxOpen = computed(
+    () => showDropdown.value && searchResults.value.length > 0,
+);
+
+const activeDescendant = computed(() =>
+    listboxOpen.value && activeIndex.value >= 0
+        ? optionId(activeIndex.value)
+        : undefined,
+);
+
+/*
+| Polite status text for assistive technology: search progress, result
+| counts, empty and failed searches, and the current selection.
+*/
+const searchStatus = computed(() => {
+    if (selectedStudent.value) {
+        return `Selected ${selectedStudent.value.last_name}, ${selectedStudent.value.first_name}.`;
+    }
+
+    if (!searchQuery.value.trim()) {
+        return '';
+    }
+
+    if (searchingStudents.value) {
+        return 'Searching students…';
+    }
+
+    if (!showDropdown.value) {
+        return '';
+    }
+
+    if (searchFailed.value) {
+        return 'Student search is unavailable. Try again.';
+    }
+
+    const count = searchResults.value.length;
+
+    if (count === 0) {
+        return 'No matching students found.';
+    }
+
+    return `${count} ${count === 1 ? 'student' : 'students'} found. Use the up and down arrow keys to choose, then press Enter.`;
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -416,6 +480,7 @@ function onSearchInput() {
     selectedStudent.value = null;
     studentNo.value = '';
     enrollError.value = '';
+    activeIndex.value = -1;
 
     const q = searchQuery.value.trim();
 
@@ -424,7 +489,9 @@ function onSearchInput() {
     }
 
     if (!q) {
+        searchRequestId++;
         searchResults.value = [];
+        searchFailed.value = false;
         showDropdown.value = false;
         searchingStudents.value = false;
 
@@ -435,6 +502,9 @@ function onSearchInput() {
 
     searchTimer = setTimeout(
         async () => {
+            // Ignore responses that arrive after a newer search started.
+            const requestId = ++searchRequestId;
+
             try {
                 const response =
                     await axios.get<StudentSearchResponse>(
@@ -446,20 +516,31 @@ function onSearchInput() {
                         },
                     );
 
+                if (requestId !== searchRequestId) {
+                    return;
+                }
+
                 searchResults.value =
                     response.data.data ?? [];
-
+                searchFailed.value = false;
                 showDropdown.value = true;
             } catch (error) {
+                if (requestId !== searchRequestId) {
+                    return;
+                }
+
                 console.error(
                     'Failed to search students:',
                     error,
                 );
 
                 searchResults.value = [];
+                searchFailed.value = true;
                 showDropdown.value = true;
             } finally {
-                searchingStudents.value = false;
+                if (requestId === searchRequestId) {
+                    searchingStudents.value = false;
+                }
             }
         },
         250,
@@ -478,26 +559,121 @@ function selectStudent(
         `${student.student_no} — ${student.last_name}, ${student.first_name}`;
 
     showDropdown.value = false;
+    activeIndex.value = -1;
+}
+
+function closeListbox() {
+    showDropdown.value = false;
+    activeIndex.value = -1;
+}
+
+function moveActive(step: 1 | -1) {
+    const count = searchResults.value.length;
+
+    // Once a student is chosen the field shows that student; the earlier
+    // results are stale until the user edits the search again.
+    if (!count || selectedStudent.value) {
+        return;
+    }
+
+    if (!showDropdown.value) {
+        showDropdown.value = true;
+        activeIndex.value = step === 1 ? 0 : count - 1;
+    } else {
+        activeIndex.value =
+            activeIndex.value < 0
+                ? step === 1
+                    ? 0
+                    : count - 1
+                : (activeIndex.value + step + count) % count;
+    }
+
+    nextTick(() => {
+        document
+            .getElementById(optionId(activeIndex.value))
+            ?.scrollIntoView({ block: 'nearest' });
+    });
+}
+
+/*
+| Keyboard model follows the WAI-ARIA combobox pattern: focus stays in the
+| input while aria-activedescendant points at the highlighted option.
+*/
+function onSearchKeydown(event: KeyboardEvent) {
+    switch (event.key) {
+        case 'ArrowDown':
+            event.preventDefault();
+            moveActive(1);
+            break;
+        case 'ArrowUp':
+            event.preventDefault();
+            moveActive(-1);
+            break;
+        case 'Enter':
+            if (listboxOpen.value && activeIndex.value >= 0) {
+                event.preventDefault();
+                selectStudent(searchResults.value[activeIndex.value]);
+            }
+
+            break;
+        case 'Escape':
+            if (showDropdown.value) {
+                event.preventDefault();
+                closeListbox();
+            } else if (searchQuery.value) {
+                event.preventDefault();
+                clearSelection();
+            }
+
+            break;
+    }
+}
+
+/*
+| Scrolling the highlighted option into view fires a synthetic mousemove
+| under a resting pointer; only a pointer that actually moved may take over
+| the keyboard highlight.
+*/
+function onOptionPointerMove(event: MouseEvent, index: number) {
+    if (event.movementX === 0 && event.movementY === 0) {
+        return;
+    }
+
+    activeIndex.value = index;
 }
 
 function onSearchBlur() {
-    setTimeout(() => {
-        showDropdown.value = false;
-    }, 150);
+    setTimeout(closeListbox, 150);
 }
 
 function onSearchFocus() {
-    if (searchResults.value.length) {
+    if (searchResults.value.length && !selectedStudent.value) {
         showDropdown.value = true;
     }
 }
 
 function clearSelection() {
+    if (searchTimer) {
+        clearTimeout(searchTimer);
+        searchTimer = null;
+    }
+
+    searchRequestId++;
     selectedStudent.value = null;
     studentNo.value = '';
     searchQuery.value = '';
     searchResults.value = [];
+    searchFailed.value = false;
+    searchingStudents.value = false;
     enrollError.value = '';
+    closeListbox();
+}
+
+function clearSelectionAndFocus() {
+    clearSelection();
+    nextTick(() => {
+        document.getElementById('enroll-student-search')?.focus();
+    });
 }
 
 /*
@@ -848,264 +1024,270 @@ onMounted(() => {
         <!-- ENROLL STUDENTS -->
         <!-- ========================================================= -->
 
-        <div
+        <section
+            aria-labelledby="enroll-students-heading"
             class="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
         >
-            <!-- Enrollment Header -->
-
-            <div
-                class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+            <Tabs
+                :model-value="enrollTab"
+                class="gap-4"
+                @update:model-value="setEnrollTab"
             >
-                <h2 class="font-semibold">
-                    Enroll Students
-                </h2>
+                <!-- Enrollment Header -->
 
                 <div
-                    class="grid w-full grid-cols-2 overflow-hidden rounded-lg border text-sm sm:w-auto"
+                    class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
                 >
-                    <button
-                        type="button"
-                        class="px-3 py-2 transition-colors"
-                        :class="
-                            enrollTab === 'single'
-                                ? 'bg-primary text-primary-foreground'
-                                : 'hover:bg-muted/50'
-                        "
-                        @click="
-                            enrollTab = 'single'
-                        "
-                    >
-                        Single
-                    </button>
+                    <div class="space-y-1">
+                        <h2 id="enroll-students-heading" class="font-semibold">
+                            Enroll Students
+                        </h2>
 
-                    <button
-                        type="button"
-                        class="px-3 py-2 transition-colors"
-                        :class="
-                            enrollTab === 'bulk'
-                                ? 'bg-primary text-primary-foreground'
-                                : 'hover:bg-muted/50'
-                        "
-                        @click="
-                            enrollTab = 'bulk'
-                        "
+                        <p class="text-sm text-muted-foreground">
+                            Add one student by search, or paste a list of
+                            student numbers.
+                        </p>
+                    </div>
+
+                    <TabsList
+                        aria-label="Enrollment method"
+                        class="grid w-full grid-cols-2 sm:w-auto"
                     >
-                        Bulk
-                    </button>
+                        <TabsTrigger value="single" class="px-3">
+                            Single student
+                        </TabsTrigger>
+
+                        <TabsTrigger value="bulk" class="px-3">
+                            Paste list
+                        </TabsTrigger>
+                    </TabsList>
                 </div>
-            </div>
 
-            <!-- ===================================================== -->
-            <!-- SINGLE ENROLL -->
-            <!-- ===================================================== -->
+                <!-- ================================================= -->
+                <!-- SINGLE ENROLL -->
+                <!-- ================================================= -->
 
-            <div
-                v-if="enrollTab === 'single'"
-                class="flex flex-col gap-3 lg:flex-row"
-            >
-                <div
-                    class="relative min-w-0 flex-1"
-                >
-                    <Search
-                        class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    />
+                <TabsContent value="single" class="space-y-1.5">
+                    <Label for="enroll-student-search"> Student </Label>
 
-                    <Input
-                        v-model="searchQuery"
-                        class="w-full pl-9"
-                        placeholder="Search by student no. or name…"
-                        autocomplete="off"
-                        @input="onSearchInput"
-                        @blur="onSearchBlur"
-                        @focus="onSearchFocus"
-                    />
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
+                        <div class="relative min-w-0 flex-1">
+                            <Search
+                                class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                                aria-hidden="true"
+                            />
 
-                    <!-- Searching -->
+                            <Input
+                                id="enroll-student-search"
+                                v-model="searchQuery"
+                                role="combobox"
+                                aria-autocomplete="list"
+                                :aria-expanded="listboxOpen"
+                                :aria-controls="listboxId"
+                                :aria-activedescendant="activeDescendant"
+                                :aria-invalid="enrollError ? true : undefined"
+                                :aria-describedby="
+                                    enrollError
+                                        ? 'enroll-student-hint enroll-student-error'
+                                        : 'enroll-student-hint'
+                                "
+                                class="w-full pr-10 pl-9"
+                                placeholder="e.g. 2020-00001 or Dela Cruz"
+                                autocomplete="off"
+                                spellcheck="false"
+                                @input="onSearchInput"
+                                @keydown="onSearchKeydown"
+                                @blur="onSearchBlur"
+                                @focus="onSearchFocus"
+                            />
 
-                    <div
-                        v-if="searchingStudents"
-                        class="absolute right-3 top-1/2 -translate-y-1/2"
-                    >
-                        <Loader2
-                            class="h-4 w-4 animate-spin text-muted-foreground"
-                        />
-                    </div>
+                            <!-- Searching / Clear -->
 
-                    <!-- Search Dropdown -->
+                            <Loader2
+                                v-if="searchingStudents"
+                                class="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground"
+                                aria-hidden="true"
+                            />
 
-                    <div
-                        v-if="
-                            showDropdown &&
-                            searchResults.length
-                        "
-                        class="absolute left-0 top-full z-50 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border bg-popover shadow-lg"
-                    >
-                        <button
-                            v-for="student in searchResults"
-                            :key="student.id"
-                            type="button"
-                            class="flex w-full flex-col gap-1 px-4 py-3 text-left text-sm transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3"
-                            @mousedown.prevent="
-                                selectStudent(
-                                    student,
-                                )
-                            "
+                            <button
+                                v-else-if="searchQuery"
+                                type="button"
+                                class="absolute top-1/2 right-1.5 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                :aria-label="
+                                    selectedStudent
+                                        ? 'Clear selected student'
+                                        : 'Clear search'
+                                "
+                                @click="clearSelectionAndFocus"
+                            >
+                                <X class="h-4 w-4" aria-hidden="true" />
+                            </button>
+
+                            <!-- Results -->
+
+                            <ul
+                                v-show="listboxOpen"
+                                :id="listboxId"
+                                role="listbox"
+                                aria-label="Matching students"
+                                class="absolute top-full left-0 z-50 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg"
+                            >
+                                <li
+                                    v-for="(student, index) in searchResults"
+                                    :id="optionId(index)"
+                                    :key="student.id"
+                                    role="option"
+                                    :aria-selected="index === activeIndex"
+                                    class="flex cursor-pointer flex-col gap-1 rounded-lg px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3"
+                                    :class="
+                                        index === activeIndex
+                                            ? 'bg-accent text-accent-foreground'
+                                            : ''
+                                    "
+                                    @mousemove="onOptionPointerMove($event, index)"
+                                    @mousedown.prevent="selectStudent(student)"
+                                >
+                                    <span
+                                        class="shrink-0 font-mono text-xs whitespace-nowrap text-muted-foreground sm:min-w-24"
+                                    >
+                                        {{ student.student_no }}
+                                    </span>
+
+                                    <span class="font-medium">
+                                        {{ student.last_name }},
+                                        {{ student.first_name }}
+                                    </span>
+
+                                    <span
+                                        class="text-xs text-muted-foreground sm:ml-auto"
+                                    >
+                                        {{ student.course }}
+                                        · Year
+                                        {{ student.year_level }}
+                                    </span>
+                                </li>
+                            </ul>
+
+                            <!-- No Results / Search Failed (announced via the status region) -->
+
+                            <div
+                                v-if="
+                                    showDropdown &&
+                                    !searchingStudents &&
+                                    searchResults.length === 0 &&
+                                    searchQuery.trim().length >= 1
+                                "
+                                aria-hidden="true"
+                                class="absolute top-full left-0 z-50 mt-1 w-full rounded-xl border bg-popover px-4 py-3 text-sm shadow-lg"
+                                :class="
+                                    searchFailed
+                                        ? 'text-destructive'
+                                        : 'text-muted-foreground'
+                                "
+                            >
+                                {{
+                                    searchFailed
+                                        ? 'Student search is unavailable. Try again.'
+                                        : 'No matching students found.'
+                                }}
+                            </div>
+                        </div>
+
+                        <Button
+                            class="w-full shrink-0 sm:w-auto"
+                            :disabled="!selectedStudent || enrolling"
+                            @click="enrollStudent"
                         >
-                            <span
-                                class="shrink-0 font-mono text-xs text-muted-foreground sm:w-24"
-                            >
-                                {{ student.student_no }}
-                            </span>
+                            <Loader2
+                                v-if="enrolling"
+                                class="mr-2 h-4 w-4 animate-spin"
+                            />
 
-                            <span
-                                class="font-medium"
-                            >
-                                {{ student.last_name }},
-                                {{ student.first_name }}
-                            </span>
+                            <Plus v-else class="mr-2 h-4 w-4" />
 
-                            <span
-                                class="text-xs text-muted-foreground sm:ml-auto"
-                            >
-                                {{ student.course }}
-                                · Year
-                                {{ student.year_level }}
-                            </span>
-                        </button>
+                            {{ enrolling ? 'Enrolling...' : 'Enroll' }}
+                        </Button>
                     </div>
 
-                    <!-- No Results -->
-
-                    <div
-                        v-if="
-                            showDropdown &&
-                            !searchingStudents &&
-                            searchResults.length === 0 &&
-                            searchQuery.length >= 1
-                        "
-                        class="absolute left-0 top-full z-50 mt-1 w-full rounded-xl border bg-popover px-4 py-3 text-sm text-muted-foreground shadow-lg"
+                    <p
+                        id="enroll-student-hint"
+                        class="text-xs text-muted-foreground"
                     >
-                        No matching students found.
-                    </div>
-
-                    <!-- Error -->
+                        Type a student number or name, then choose a match.
+                    </p>
 
                     <p
                         v-if="enrollError"
-                        class="mt-1 text-sm text-destructive"
+                        id="enroll-student-error"
+                        role="alert"
+                        class="text-sm text-destructive"
                     >
                         {{ enrollError }}
                     </p>
-                </div>
 
-                <!-- Selected Student -->
+                    <p class="sr-only" role="status">
+                        {{ searchStatus }}
+                    </p>
+                </TabsContent>
 
-                <div
-                    v-if="selectedStudent"
-                    class="flex min-w-0 items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm lg:max-w-xs"
-                >
-                    <span
-                        class="truncate font-medium"
-                    >
-                        {{ selectedStudent.last_name }},
-                        {{ selectedStudent.first_name }}
-                    </span>
+                <!-- ================================================= -->
+                <!-- BULK ENROLL -->
+                <!-- ================================================= -->
 
-                    <button
-                        type="button"
-                        class="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
-                        aria-label="Clear selected student"
-                        @click="clearSelection"
-                    >
-                        <X class="h-4 w-4" />
-                    </button>
-                </div>
+                <TabsContent value="bulk" class="space-y-1.5">
+                    <Label for="bulk-student-nos"> Student numbers </Label>
 
-                <Button
-                    class="w-full shrink-0 lg:w-auto"
-                    :disabled="
-                        !selectedStudent ||
-                        enrolling
-                    "
-                    @click="enrollStudent"
-                >
-                    <Loader2
-                        v-if="enrolling"
-                        class="mr-2 h-4 w-4 animate-spin"
-                    />
-
-                    <Plus
-                        v-else
-                        class="mr-2 h-4 w-4"
-                    />
-
-                    {{
-                        enrolling
-                            ? 'Enrolling...'
-                            : 'Enroll'
-                    }}
-                </Button>
-            </div>
-
-            <!-- ===================================================== -->
-            <!-- BULK ENROLL -->
-            <!-- ===================================================== -->
-
-            <div
-                v-else
-                class="space-y-3"
-            >
-                <textarea
-                    v-model="bulkStudentNos"
-                    rows="5"
-                    placeholder="Paste student IDs, one per line (e.g.):&#10;2020-00001&#10;2020-00002&#10;2020-00003"
-                    class="flex min-h-[120px] w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 font-mono text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                ></textarea>
-
-                <div
-                    class="flex flex-col gap-3 sm:flex-row sm:items-center"
-                >
-                    <Button
-                        class="w-full sm:w-auto"
-                        :disabled="
-                            !bulkStudentNos.trim() ||
-                            bulkEnrolling
+                    <Textarea
+                        id="bulk-student-nos"
+                        v-model="bulkStudentNos"
+                        rows="5"
+                        spellcheck="false"
+                        :aria-invalid="bulkError ? true : undefined"
+                        :aria-describedby="
+                            bulkError
+                                ? 'bulk-student-nos-hint bulk-student-nos-error'
+                                : 'bulk-student-nos-hint'
                         "
-                        @click="submitBulk"
-                    >
-                        <Loader2
-                            v-if="bulkEnrolling"
-                            class="mr-2 h-4 w-4 animate-spin"
-                        />
-
-                        <Plus
-                            v-else
-                            class="mr-2 h-4 w-4"
-                        />
-
-                        {{
-                            bulkEnrolling
-                                ? 'Enrolling...'
-                                : 'Enroll All'
-                        }}
-                    </Button>
+                        placeholder="2020-00001&#10;2020-00002&#10;2020-00003"
+                        class="min-h-[120px] resize-y font-mono"
+                    />
 
                     <p
+                        id="bulk-student-nos-hint"
                         class="text-xs text-muted-foreground"
                     >
-                        Separate IDs by new lines,
-                        commas, or semicolons.
+                        One student number per line, or separate them with
+                        commas or semicolons.
                     </p>
-                </div>
 
-                <p
-                    v-if="bulkError"
-                    class="text-sm text-destructive"
-                >
-                    {{ bulkError }}
-                </p>
-            </div>
-        </div>
+                    <p
+                        v-if="bulkError"
+                        id="bulk-student-nos-error"
+                        role="alert"
+                        class="text-sm text-destructive"
+                    >
+                        {{ bulkError }}
+                    </p>
+
+                    <div class="pt-1.5">
+                        <Button
+                            class="w-full sm:w-auto"
+                            :disabled="!bulkStudentNos.trim() || bulkEnrolling"
+                            @click="submitBulk"
+                        >
+                            <Loader2
+                                v-if="bulkEnrolling"
+                                class="mr-2 h-4 w-4 animate-spin"
+                            />
+
+                            <Plus v-else class="mr-2 h-4 w-4" />
+
+                            {{ bulkEnrolling ? 'Enrolling...' : 'Enroll All' }}
+                        </Button>
+                    </div>
+                </TabsContent>
+            </Tabs>
+        </section>
 
         <!-- ========================================================= -->
         <!-- STUDENT LIST -->

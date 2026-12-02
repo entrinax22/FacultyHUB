@@ -556,7 +556,7 @@ onMounted(() => {
                         @update:model-value="changeSemester"
                     >
                         <SelectTrigger
-                            class="h-9 w-full sm:w-64"
+                            class="h-9 w-full sm:w-auto sm:min-w-64"
                             aria-label="Filter by semester"
                         >
                             <SelectValue placeholder="Select semester" />

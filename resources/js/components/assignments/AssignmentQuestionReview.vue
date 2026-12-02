@@ -4,6 +4,9 @@ import { nextTick, ref } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { QUESTION_TYPE_META } from '@/lib/assignmentDisplay';
+import { QUESTION_TYPE_LABELS } from '@/lib/assignmentTypes';
+import type { AnswerConfig, QuestionType } from '@/lib/assignmentTypes';
 
 type AssignmentQuestion = {
     id?: string;
@@ -14,6 +17,9 @@ type AssignmentQuestion = {
         choice_text: string;
         is_correct: boolean;
     }[];
+    // Mixed assessments only.
+    type?: QuestionType;
+    answer_config?: AnswerConfig | null;
 };
 
 const props = defineProps<{
@@ -96,12 +102,114 @@ async function showQuestion(index: number) {
 
                 <CardContent class="space-y-5 px-4 sm:px-6">
                     <p
+                        v-if="questions[currentIndex].type"
+                        class="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                    >
+                        <component
+                            :is="
+                                QUESTION_TYPE_META[
+                                    questions[currentIndex].type!
+                                ].icon
+                            "
+                            class="size-4"
+                            :class="
+                                QUESTION_TYPE_META[
+                                    questions[currentIndex].type!
+                                ].text
+                            "
+                            aria-hidden="true"
+                        />
+                        {{
+                            QUESTION_TYPE_LABELS[questions[currentIndex].type!]
+                        }}
+                        <template
+                            v-if="
+                                questions[currentIndex].answer_config
+                                    ?.multiple_answers
+                            "
+                        >
+                            (more than one correct answer)
+                        </template>
+                        <template
+                            v-if="
+                                questions[currentIndex].type === 'enumeration'
+                            "
+                        >
+                            ({{
+                                questions[currentIndex].answer_config?.ordered
+                                    ? 'in order'
+                                    : 'any order'
+                            }})
+                        </template>
+                    </p>
+
+                    <p
                         class="max-w-4xl text-sm leading-relaxed font-medium break-words whitespace-pre-wrap"
                     >
                         {{ questions[currentIndex].question }}
                     </p>
 
-                    <ol class="space-y-2" aria-label="Answer choices">
+                    <!-- Mixed: answer keys for text questions -->
+                    <div
+                        v-if="
+                            questions[currentIndex].type &&
+                            questions[currentIndex].type !== 'multiple_choice'
+                        "
+                        class="space-y-1.5 text-sm"
+                    >
+                        <template
+                            v-if="
+                                questions[currentIndex].type ===
+                                'identification'
+                            "
+                        >
+                            <p class="text-xs text-muted-foreground">
+                                Accepted answers
+                            </p>
+                            <p class="break-words">
+                                {{
+                                    (
+                                        questions[currentIndex].answer_config
+                                            ?.accepted_answers ?? []
+                                    ).join(' / ')
+                                }}
+                            </p>
+                        </template>
+                        <template
+                            v-else-if="
+                                questions[currentIndex].type === 'enumeration'
+                            "
+                        >
+                            <p class="text-xs text-muted-foreground">
+                                Expected items
+                            </p>
+                            <ol class="list-inside list-decimal space-y-1">
+                                <li
+                                    v-for="(item, itemIndex) in questions[
+                                        currentIndex
+                                    ].answer_config?.items ?? []"
+                                    :key="itemIndex"
+                                    class="break-words"
+                                >
+                                    {{ item.accepted_answers.join(' / ') }}
+                                </li>
+                            </ol>
+                        </template>
+                        <template v-else>
+                            <p class="text-xs text-muted-foreground">
+                                Grading criteria
+                            </p>
+                            <p class="break-words whitespace-pre-line">
+                                {{
+                                    questions[currentIndex].answer_config
+                                        ?.guidelines ||
+                                    'Scored by you after submission.'
+                                }}
+                            </p>
+                        </template>
+                    </div>
+
+                    <ol v-else class="space-y-2" aria-label="Answer choices">
                         <li
                             v-for="(choice, choiceIndex) in questions[
                                 currentIndex

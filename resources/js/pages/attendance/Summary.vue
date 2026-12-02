@@ -5,10 +5,13 @@ import {
     AlertTriangle,
     FileDown,
     Loader2,
+    Users,
 } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 
 
+import BaseTable from '@/components/BaseTable.vue';
+import EmptyState from '@/components/EmptyState.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -108,6 +111,22 @@ defineOptions({
 const rows = ref<Row[]>([]);
 const totalSessions = ref(0);
 const loading = ref(true);
+
+const summaryColumns = [
+    { key: 'number', label: '#', class: 'w-12' },
+    { key: 'student', label: 'Student' },
+    { key: 'present', label: 'Present', align: 'center' as const },
+    { key: 'late', label: 'Late', align: 'center' as const },
+    { key: 'absent', label: 'Absent', align: 'center' as const },
+    { key: 'excused', label: 'Excused', align: 'center' as const },
+    { key: 'percentage', label: 'Attendance %', align: 'center' as const },
+    {
+        key: 'status',
+        label: 'Status',
+        align: 'center' as const,
+        class: 'print:hidden',
+    },
+];
 const absenceLimit = ref(3);
 
 /*
@@ -475,297 +494,126 @@ onMounted(() => {
             <!-- Empty State -->
             <!-- ======================================================== -->
 
-            <div
-                v-if="rows.length === 0"
-                class="rounded-xl border border-dashed p-10 text-center text-muted-foreground"
-            >
-                No student data yet. Open
-                attendance sessions to start
-                recording.
+            <!-- Print Header -->
+            <div class="hidden text-center print:block">
+                <h2 class="font-bold">
+                    ATTENDANCE SUMMARY —
+                    {{ section.subject?.code ?? '' }}
+                    {{ section.name }}
+                </h2>
+
+                <p class="text-sm">
+                    {{ section.semester?.name ?? '' }}
+                    · Total Sessions:
+                    {{ totalSessions }}
+                </p>
             </div>
 
-            <!-- ======================================================== -->
-            <!-- Table -->
-            <!-- ======================================================== -->
-
-            <div
-                v-else
-                class="overflow-x-auto rounded-xl border print:overflow-visible"
+            <BaseTable
+                :columns="summaryColumns"
+                :data="rows"
+                :show-page-size="false"
+                :show-pagination="false"
+                caption="Attendance summary per student"
+                table-class="min-w-[760px]"
+                :row-key="(row: Row) => row.student.id"
+                :row-class="
+                    (row: Row) =>
+                        row.absent >= absenceLimit
+                            ? 'bg-red-50/40 dark:bg-red-950/10'
+                            : ''
+                "
             >
-                <!-- Print Header -->
+                <template #empty>
+                    <EmptyState
+                        inset
+                        :icon="Users"
+                        title="No student data yet."
+                        description="Open attendance sessions to start recording."
+                    />
+                </template>
 
-                <div
-                    class="hidden border-b p-3 text-center print:block"
-                >
-                    <h2 class="font-bold">
-                        ATTENDANCE SUMMARY —
-                        {{
-                            section.subject?.code ?? ''
-                        }}
-                        {{ section.name }}
-                    </h2>
+                <template #cell-number="{ index }">
+                    <span class="text-xs text-muted-foreground">{{
+                        index + 1
+                    }}</span>
+                </template>
 
-                    <p class="text-sm">
-                        {{
-                            section.semester?.name ??
-                            ''
-                        }}
-
-                        · Total Sessions:
-                        {{ totalSessions }}
+                <template #cell-student="{ row }">
+                    <p class="font-medium">
+                        {{ row.student.last_name }},
+                        {{ row.student.first_name }}
+                        <span v-if="row.student.middle_name">{{
+                            row.student.middle_name
+                        }}</span>
                     </p>
-                </div>
 
-                <table
-                    class="w-full text-sm"
-                >
-                    <!-- Table Header -->
+                    <p class="font-mono text-xs text-muted-foreground">
+                        Student No:
+                        {{ row.student.student_no ?? 'No student number' }}
+                    </p>
+                </template>
 
-                    <thead
-                        class="border-b bg-muted/50"
+                <template #cell-present="{ row }">
+                    <span class="font-medium text-green-600">{{
+                        row.present
+                    }}</span>
+                </template>
+
+                <template #cell-late="{ row }">
+                    <span class="font-medium text-orange-500">{{
+                        row.late
+                    }}</span>
+                </template>
+
+                <template #cell-absent="{ row }">
+                    <span
+                        class="font-bold"
+                        :class="row.absent >= absenceLimit ? 'text-red-600' : ''"
+                        >{{ row.absent }}</span
                     >
-                        <tr>
-                            <th
-                                class="px-4 py-3 text-left font-medium text-muted-foreground"
-                            >
-                                #
-                            </th>
+                </template>
 
-                            <th
-                                class="px-4 py-3 text-left font-medium text-muted-foreground"
-                            >
-                                Student
-                            </th>
+                <template #cell-excused="{ row }">
+                    <span class="text-blue-500">{{ row.excused }}</span>
+                </template>
 
-                            <th
-                                class="px-4 py-3 text-center font-medium text-green-600"
-                            >
-                                Present
-                            </th>
+                <template #cell-percentage="{ row }">
+                    <div
+                        v-if="row.percentage !== null"
+                        class="flex flex-col items-center gap-0.5"
+                        :class="percentageColor(row.percentage)"
+                    >
+                        <span>{{ row.percentage.toFixed(1) }}%</span>
 
-                            <th
-                                class="px-4 py-3 text-center font-medium text-orange-500"
-                            >
-                                Late
-                            </th>
-
-                            <th
-                                class="px-4 py-3 text-center font-medium text-red-600"
-                            >
-                                Absent
-                            </th>
-
-                            <th
-                                class="px-4 py-3 text-center font-medium text-blue-500"
-                            >
-                                Excused
-                            </th>
-
-                            <th
-                                class="px-4 py-3 text-center font-medium text-muted-foreground"
-                            >
-                                Attendance %
-                            </th>
-
-                            <th
-                                class="px-4 py-3 text-center font-medium text-muted-foreground print:hidden"
-                            >
-                                Status
-                            </th>
-                        </tr>
-                    </thead>
-
-                    <!-- Table Body -->
-
-                    <tbody class="divide-y">
-                        <tr
-                            v-for="(
-                                row, index
-                            ) in rows"
-                            :key="
-                                row.student.id
-                            "
-                            class="transition-colors hover:bg-muted/20"
-                            :class="
-                                row.absent >=
-                                absenceLimit
-                                    ? 'bg-red-50/40'
-                                    : ''
-                            "
+                        <div
+                            class="h-1 w-20 overflow-hidden rounded-full bg-muted"
                         >
-                            <!-- Number -->
-
-                            <td
-                                class="px-4 py-2.5 text-center text-xs text-muted-foreground"
-                            >
-                                {{ index + 1 }}
-                            </td>
-
-                            <!-- Student -->
-
-                            <td
-                                class="px-4 py-2.5"
-                            >
-                                <p
-                                    class="font-medium"
-                                >
-                                    {{
-                                        row
-                                            .student
-                                            .last_name
-                                    }},
-                                    {{
-                                        row
-                                            .student
-                                            .first_name
-                                    }}
-
-                                    <span
-                                        v-if="
-                                            row
-                                                .student
-                                                .middle_name
-                                        "
-                                    >
-                                        {{
-                                            row
-                                                .student
-                                                .middle_name
-                                        }}
-                                    </span>
-                                </p>
-
-                                <p
-                                    class="font-mono text-xs text-muted-foreground"
-                                >
-                                    Student No:
-                                    {{
-                                        row
-                                            .student
-                                            .student_no ??
-                                        'No student number'
-                                    }}
-                                </p>
-                            </td>
-
-                            <!-- Present -->
-
-                            <td
-                                class="px-4 py-2.5 text-center font-medium text-green-600"
-                            >
-                                {{ row.present }}
-                            </td>
-
-                            <!-- Late -->
-
-                            <td
-                                class="px-4 py-2.5 text-center font-medium text-orange-500"
-                            >
-                                {{ row.late }}
-                            </td>
-
-                            <!-- Absent -->
-
-                            <td
-                                class="px-4 py-2.5 text-center font-bold"
+                            <div
+                                class="h-full rounded-full"
                                 :class="
-                                    row.absent >=
-                                    absenceLimit
-                                        ? 'text-red-600'
-                                        : ''
+                                    row.percentage >= 80
+                                        ? 'bg-green-500'
+                                        : row.percentage >= 60
+                                          ? 'bg-orange-400'
+                                          : 'bg-red-500'
                                 "
-                            >
-                                {{ row.absent }}
-                            </td>
+                                :style="{
+                                    width: `${Math.min(row.percentage, 100)}%`,
+                                }"
+                            ></div>
+                        </div>
+                    </div>
 
-                            <!-- Excused -->
+                    <span v-else class="text-muted-foreground">—</span>
+                </template>
 
-                            <td
-                                class="px-4 py-2.5 text-center text-blue-500"
-                            >
-                                {{ row.excused }}
-                            </td>
-
-                            <!-- Attendance Percentage -->
-
-                            <td
-                                class="px-4 py-2.5 text-center"
-                                :class="
-                                    percentageColor(
-                                        row.percentage,
-                                    )
-                                "
-                            >
-                                <div
-                                    v-if="
-                                        row.percentage !==
-                                        null
-                                    "
-                                    class="flex flex-col items-center gap-0.5"
-                                >
-                                    <span>
-                                        {{
-                                            row.percentage.toFixed(
-                                                1,
-                                            )
-                                        }}%
-                                    </span>
-
-                                    <div
-                                        class="h-1 w-20 overflow-hidden rounded-full bg-muted"
-                                    >
-                                        <div
-                                            class="h-full rounded-full"
-                                            :class="
-                                                row.percentage >=
-                                                80
-                                                    ? 'bg-green-500'
-                                                    : row.percentage >=
-                                                        60
-                                                      ? 'bg-orange-400'
-                                                      : 'bg-red-500'
-                                            "
-                                            :style="{
-                                                width: `${Math.min(
-                                                    row.percentage,
-                                                    100,
-                                                )}%`,
-                                            }"
-                                        ></div>
-                                    </div>
-                                </div>
-
-                                <span
-                                    v-else
-                                    class="text-muted-foreground"
-                                >
-                                    —
-                                </span>
-                            </td>
-
-                            <!-- Status -->
-
-                            <td
-                                class="px-4 py-2.5 text-center print:hidden"
-                            >
-                                <Badge
-                                    :variant="
-                                        statusBadge(
-                                            row,
-                                        ).variant
-                                    "
-                                >
-                                    {{
-                                        statusBadge(
-                                            row,
-                                        ).label
-                                    }}
-                                </Badge>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                <template #cell-status="{ row }">
+                    <Badge :variant="statusBadge(row).variant">
+                        {{ statusBadge(row).label }}
+                    </Badge>
+                </template>
+            </BaseTable>
 
             <!-- ======================================================== -->
             <!-- Footer Note -->

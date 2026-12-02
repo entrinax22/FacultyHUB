@@ -6,9 +6,14 @@ import EmptyState from '@/components/EmptyState.vue';
 type Column = {
     key: string;
     label: string;
+    /** Applied to the header and every cell of the column. */
     class?: string;
     headerClass?: string;
+    /** 'left' (default), 'center', or 'right'. */
+    align?: string;
 };
+
+type RowClass = string | string[] | Record<string, boolean> | undefined;
 
 type Pagination = {
     current_page: number;
@@ -30,6 +35,12 @@ const props = withDefaults(
         showPageSize?: boolean;
         showPagination?: boolean;
         loading?: boolean;
+        /** Accessible table name, read by screen readers only. */
+        caption?: string;
+        /** Extra classes for the <table>, e.g. a min-width for wide data. */
+        tableClass?: string;
+        rowKey?: string | ((row: any, index: number) => string | number);
+        rowClass?: (row: any, index: number) => RowClass;
     }>(),
     {
         emptyText: 'No records found.',
@@ -39,6 +50,35 @@ const props = withDefaults(
         loading: false,
     },
 );
+
+const alignClass: Record<string, string> = {
+    left: 'text-left',
+    center: 'text-center',
+    right: 'text-right',
+};
+
+/**
+ * Header alignment follows the column: an explicit `align`, otherwise the
+ * text alignment already in its classes, otherwise left. Only one alignment
+ * class is ever applied, so headers line up with their cells.
+ */
+function headerAlign(column: Column): string {
+    if (column.align && alignClass[column.align]) {
+        return alignClass[column.align];
+    }
+
+    const classes = `${column.class ?? ''} ${column.headerClass ?? ''}`;
+
+    return /\btext-(left|center|right)\b/.test(classes) ? '' : 'text-left';
+}
+
+function keyFor(row: any, index: number): string | number {
+    if (typeof props.rowKey === 'function') {
+        return props.rowKey(row, index);
+    }
+
+    return (props.rowKey ? row[props.rowKey] : row.id) ?? index;
+}
 
 const emit = defineEmits<{
     'update:page': [page: number];
@@ -264,9 +304,54 @@ function changePerPage(value: string) {
         </div>
 
         <!-- =========================================================
+             MOBILE CARDS (optional): replaces the table below 640px
+        ========================================================== -->
+        <div
+            v-if="$slots['mobile-card']"
+            class="relative sm:hidden print:hidden"
+            :aria-busy="loading"
+        >
+            <div
+                v-if="loading"
+                class="absolute inset-0 z-10 flex items-center justify-center bg-background/60"
+                role="status"
+                aria-live="polite"
+            >
+                <div
+                    class="flex items-center gap-2 text-sm text-muted-foreground"
+                >
+                    <div
+                        class="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary"
+                    />
+                    Loading...
+                </div>
+            </div>
+
+            <ul v-if="data.length" class="divide-y">
+                <li
+                    v-for="(row, rowIndex) in data"
+                    :key="keyFor(row, rowIndex)"
+                    class="px-4 py-3"
+                    :class="rowClass?.(row, rowIndex)"
+                >
+                    <slot name="mobile-card" :row="row" :index="rowIndex" />
+                </li>
+            </ul>
+
+            <slot v-else-if="!loading" name="empty">
+                <EmptyState inset :icon="Inbox" :title="emptyText" />
+            </slot>
+
+            <div v-else class="h-32" aria-hidden="true" />
+        </div>
+
+        <!-- =========================================================
              TABLE
         ========================================================== -->
-        <div class="relative overflow-x-auto">
+        <div
+            class="relative overflow-x-auto print:block print:overflow-visible"
+            :class="{ 'hidden sm:block': $slots['mobile-card'] }"
+        >
             <!-- Loading overlay -->
             <div
                 v-if="loading"
@@ -285,15 +370,30 @@ function changePerPage(value: string) {
                 </div>
             </div>
 
-            <table class="w-full text-sm">
+            <table
+                class="w-full text-sm"
+                :class="tableClass"
+                :aria-busy="loading"
+            >
+                <caption v-if="caption" class="sr-only">
+                    {{
+                        caption
+                    }}
+                </caption>
+
                 <!-- Header -->
                 <thead class="border-b bg-muted/40">
                     <tr>
                         <th
                             v-for="column in columns"
                             :key="column.key"
-                            class="px-4 py-3 text-left font-medium"
-                            :class="[column.class, column.headerClass]"
+                            scope="col"
+                            class="px-4 py-3 font-medium"
+                            :class="[
+                                headerAlign(column),
+                                column.class,
+                                column.headerClass,
+                            ]"
                         >
                             <slot
                                 :name="`header-${column.key}`"
@@ -320,17 +420,26 @@ function changePerPage(value: string) {
                         </td>
                     </tr>
 
+                    <!-- First load: keep room for the loading overlay -->
+                    <tr v-if="data.length === 0 && loading" aria-hidden="true">
+                        <td :colspan="columns.length" class="h-32" />
+                    </tr>
+
                     <!-- Rows -->
                     <tr
                         v-for="(row, rowIndex) in data"
-                        :key="row.id ?? rowIndex"
+                        :key="keyFor(row, rowIndex)"
                         class="hover:bg-muted/20"
+                        :class="rowClass?.(row, rowIndex)"
                     >
                         <td
                             v-for="column in columns"
                             :key="column.key"
                             class="px-4 py-3"
-                            :class="column.class"
+                            :class="[
+                                column.align && alignClass[column.align],
+                                column.class,
+                            ]"
                         >
                             <slot
                                 :name="`cell-${column.key}`"

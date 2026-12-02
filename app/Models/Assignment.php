@@ -82,8 +82,32 @@ class Assignment extends Model
         return $this->answer_release_at && now()->isAfter($this->answer_release_at);
     }
 
-    public function isMonitoredExam(): bool
+    /**
+     * Runs as a timed exam attempt (start, server timer, autosave, one
+     * attempt). Exams are always timed; question-based quizzes are timed when
+     * monitoring is on. Same rule as validation and the wizard (isTimed).
+     * Monitoring itself (event recording) follows proctoring_enabled.
+     */
+    public function isTimedExam(): bool
     {
-        return $this->proctoring_enabled && ($this->category === 'exam' || $this->type === 'mcq');
+        return $this->category === 'exam'
+            || ($this->isQuestionBased() && (bool) $this->proctoring_enabled);
+    }
+
+    /** The time limit the server enforces; null when the assignment is not timed. */
+    public function enforcedDurationMinutes(): ?int
+    {
+        return $this->isTimedExam() ? $this->duration_minutes : null;
+    }
+
+    /** Assignments whose content is a list of questions (legacy MCQ or mixed). */
+    public function isQuestionBased(): bool
+    {
+        return in_array($this->type, ['mcq', 'mixed'], true);
+    }
+
+    public function isMixed(): bool
+    {
+        return $this->type === 'mixed';
     }
 }

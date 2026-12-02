@@ -548,6 +548,7 @@ const typeLabel: Record<string, string> = {
     essay: 'Essay',
     mcq: 'MCQ',
     code: 'Code',
+    mixed: 'Mixed',
 };
 
 function getItemAverage(itemId: string): string {

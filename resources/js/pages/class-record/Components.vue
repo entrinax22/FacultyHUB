@@ -19,6 +19,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 
 import { confirmAction } from '@/composables/useConfirmDialog';
 import {
@@ -108,6 +115,26 @@ const editForm = ref({
     max_score: '100',
     period: '',
 });
+
+/*
+| The forms keep '' for "no period" (submitted as null). Select items cannot
+| use an empty value, so 'none' stands in for it at the control only.
+*/
+const NO_PERIOD = 'none';
+
+const periodOptions = [
+    { value: NO_PERIOD, label: 'None' },
+    { value: 'midterm', label: 'Midterm' },
+    { value: 'finals', label: 'Finals' },
+];
+
+function toPeriodOption(period: string): string {
+    return period || NO_PERIOD;
+}
+
+function fromPeriodOption(value: unknown): string {
+    return value === NO_PERIOD || value == null ? '' : String(value);
+}
 
 const addErrors = ref<FormErrors>({});
 const editErrors = ref<FormErrors>({});
@@ -943,11 +970,15 @@ function applyPreset(
                         <div
                             class="grid min-w-32 flex-1 gap-1.5"
                         >
-                            <Label class="text-xs">
+                            <Label
+                                :for="`edit-name-${comp.id}`"
+                                class="text-xs"
+                            >
                                 Name
                             </Label>
 
                             <Input
+                                :id="`edit-name-${comp.id}`"
                                 v-model="editForm.name"
                                 placeholder="e.g. Quizzes"
                             />
@@ -958,11 +989,15 @@ function applyPreset(
                         </div>
 
                         <div class="grid w-28 gap-1.5">
-                            <Label class="text-xs">
+                            <Label
+                                :for="`edit-weight-${comp.id}`"
+                                class="text-xs"
+                            >
                                 Weight %
                             </Label>
 
                             <Input
+                                :id="`edit-weight-${comp.id}`"
                                 type="number"
                                 v-model="
                                     editForm.weight_percentage
@@ -980,11 +1015,12 @@ function applyPreset(
                         </div>
 
                         <div class="grid w-28 gap-1.5">
-                            <Label class="text-xs">
+                            <Label :for="`edit-max-${comp.id}`" class="text-xs">
                                 Max Score
                             </Label>
 
                             <Input
+                                :id="`edit-max-${comp.id}`"
                                 type="number"
                                 v-model="editForm.max_score"
                                 min="1"
@@ -999,26 +1035,38 @@ function applyPreset(
                         </div>
 
                         <div class="grid w-28 gap-1.5">
-                            <Label class="text-xs">
+                            <Label
+                                :for="`edit-period-${comp.id}`"
+                                class="text-xs"
+                            >
                                 Period
                             </Label>
 
-                            <select
-                                v-model="editForm.period"
-                                class="h-9 rounded-md border border-input bg-transparent px-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                            <Select
+                                :model-value="toPeriodOption(editForm.period)"
+                                @update:model-value="
+                                    editForm.period = fromPeriodOption($event)
+                                "
                             >
-                                <option value="">
-                                    None
-                                </option>
+                                <SelectTrigger
+                                    :id="`edit-period-${comp.id}`"
+                                    :aria-invalid="
+                                        editErrors.period ? true : undefined
+                                    "
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
 
-                                <option value="midterm">
-                                    Midterm
-                                </option>
-
-                                <option value="finals">
-                                    Finals
-                                </option>
-                            </select>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="option in periodOptions"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
+                                        {{ option.label }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
 
                             <InputError
                                 :message="editErrors.period"
@@ -1250,35 +1298,33 @@ function applyPreset(
                     </div>
 
                     <div class="grid w-28 gap-1.5">
-                        <Label class="text-xs">
-                            Period
-                        </Label>
+                        <Label for="period" class="text-xs"> Period </Label>
 
-                        <select
-                            v-model="addForm.period"
-                            class="h-9 rounded-md border border-input bg-transparent px-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                        <Select
+                            :model-value="toPeriodOption(addForm.period)"
+                            @update:model-value="
+                                addForm.period = fromPeriodOption($event)
+                            "
                         >
-                            <option
-                                value=""
-                                class="bg-white text-black"
+                            <SelectTrigger
+                                id="period"
+                                :aria-invalid="
+                                    addErrors.period ? true : undefined
+                                "
                             >
-                                None
-                            </option>
+                                <SelectValue />
+                            </SelectTrigger>
 
-                            <option
-                                value="midterm"
-                                class="bg-white text-black"
-                            >
-                                Midterm
-                            </option>
-
-                            <option
-                                value="finals"
-                                class="bg-white text-black"
-                            >
-                                Finals
-                            </option>
-                        </select>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="option in periodOptions"
+                                    :key="option.value"
+                                    :value="option.value"
+                                >
+                                    {{ option.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
 
                         <InputError
                             :message="addErrors.period"

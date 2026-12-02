@@ -56,6 +56,12 @@ Verified from representative controllers, requests, middleware, models, jobs, ro
 - **Medium query risk:** Several report/notification/plagiarism paths use unbounded `get()` and nested relationship transforms. Add pagination, limits, or chunking as data volume grows.
 - **Low maintainability risk:** Large controllers duplicate identifier resolution and serialization. Prefer small private helpers or an existing service only when modifying the affected workflow; avoid a repository/DTO rewrite.
 
+## Assessment attempts, release, and scheduling
+
+- **Attempts:** a started exam attempt closes at the earlier of its `expires_at` (start + duration, capped at the due date when started) and the assignment's current due date, plus a 20-second network grace (`ExamAttemptService`). Once an attempt is finalized it is closed: drafts get 409, mixed assessments and timed exams (`Assignment::isTimedExam()`: every Exam, monitored or not, plus multiple-choice/mixed quizzes with monitoring on) refuse a second submission, and approved or graded results are never overwritten. Untimed essay/code assignments can still be resubmitted until graded.
+- **Release policy (students):** the score (raw score, percentage, remarks) is sent only after the grade is released. The answer key, correctness, per-question scores, and per-question feedback additionally wait for the assignment's `answer_release_at` when one is set; without a date they follow the grade release. AI feedback for essay/code is intentionally shown as a provisional score. Faculty views are unaffected.
+- **Scheduler:** `routes/console.php` schedules `assessments:finalize-expired` every minute (`withoutOverlapping`, `onOneServer`). Production runs it through the `scheduler` program in `docker/supervisord.conf` (`php artisan schedule:work`), so no Render cron job is needed. Pages also finalize lazily, which covers periods when the service is asleep.
+
 ## Future change checklist
 
 1. Read this document and the relevant controller/request/model/job/migration.

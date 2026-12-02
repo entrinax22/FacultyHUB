@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 
 import {
     showApiToast,
@@ -1061,7 +1062,7 @@ onMounted(() => {
                                 class="flex cursor-pointer items-start gap-3 rounded-md border p-3"
                             >
                                 <Checkbox
-                                    v-model:checked="
+                                    v-model="
                                         selectedDraft.clear_api_key
                                     "
                                 />
@@ -1215,7 +1216,7 @@ onMounted(() => {
                                 class="flex cursor-pointer items-start gap-3 rounded-md border p-3"
                             >
                                 <Checkbox
-                                    v-model:checked="
+                                    v-model="
                                         contextForm.enabled
                                     "
                                 />
@@ -1292,7 +1293,7 @@ onMounted(() => {
                                 class="flex cursor-pointer items-center gap-2 text-sm font-medium"
                             >
                                 <Checkbox
-                                    v-model:checked="
+                                    v-model="
                                         contextForm.context_enabled
                                     "
                                 />
@@ -1312,7 +1313,7 @@ onMounted(() => {
                                     class="flex cursor-pointer items-start gap-3 rounded-md border p-3"
                                 >
                                     <Checkbox
-                                        v-model:checked="
+                                        v-model="
                                             contextForm.include_assignment_instructions
                                         "
                                     />
@@ -1329,7 +1330,7 @@ onMounted(() => {
                                     class="flex cursor-pointer items-start gap-3 rounded-md border p-3"
                                 >
                                     <Checkbox
-                                        v-model:checked="
+                                        v-model="
                                             contextForm.include_rubric
                                         "
                                     />
@@ -1352,15 +1353,15 @@ onMounted(() => {
                                     Global Context
                                 </Label>
 
-                                <textarea
+                                <Textarea
                                     id="global_context"
                                     v-model="
                                         contextForm.global_context
                                     "
                                     rows="5"
-                                    class="min-h-28 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    class="min-h-28"
                                     placeholder="School policies, grading tone, academic standards"
-                                ></textarea>
+                                />
                             </div>
 
                             <!-- Essay Context -->
@@ -1373,15 +1374,15 @@ onMounted(() => {
                                     Essay Context
                                 </Label>
 
-                                <textarea
+                                <Textarea
                                     id="essay_context"
                                     v-model="
                                         contextForm.essay_context
                                     "
                                     rows="5"
-                                    class="min-h-28 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    class="min-h-28"
                                     placeholder="Essay-specific scoring preferences"
-                                ></textarea>
+                                />
                             </div>
 
                             <!-- Code Context -->
@@ -1394,15 +1395,15 @@ onMounted(() => {
                                     Code Context
                                 </Label>
 
-                                <textarea
+                                <Textarea
                                     id="code_context"
                                     v-model="
                                         contextForm.code_context
                                     "
                                     rows="5"
-                                    class="min-h-28 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    class="min-h-28"
                                     placeholder="Programming conventions, partial-credit rules"
-                                ></textarea>
+                                />
                             </div>
 
                             <!-- Plagiarism Context -->
@@ -1415,15 +1416,15 @@ onMounted(() => {
                                     Plagiarism Context
                                 </Label>
 
-                                <textarea
+                                <Textarea
                                     id="plagiarism_context"
                                     v-model="
                                         contextForm.plagiarism_context
                                     "
                                     rows="5"
-                                    class="min-h-28 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    class="min-h-28"
                                     placeholder="Similarity thresholds and review standards"
-                                ></textarea>
+                                />
                             </div>
                         </div>
                     </section>
@@ -1516,7 +1517,7 @@ onMounted(() => {
                     </div>
                 </div>
                 <label class="mt-5 flex cursor-pointer items-start gap-3 rounded-md border p-3">
-                    <Checkbox v-model:checked="gradingBudgetForm.grading_auto_continue" />
+                    <Checkbox v-model="gradingBudgetForm.grading_auto_continue" />
                     <span>
                         <span class="block text-sm font-medium">Automatically continue budget-paused grading</span>
                         <span class="mt-0.5 block text-xs text-muted-foreground">

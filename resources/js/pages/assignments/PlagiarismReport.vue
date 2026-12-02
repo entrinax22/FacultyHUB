@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import axios from 'axios';
-import { AlertTriangle, BarChart2, CheckCircle2, Play, RefreshCw, XCircle } from 'lucide-vue-next';
+import { AlertTriangle, BarChart2, CheckCircle2, Play, RefreshCw, ShieldCheck, XCircle } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 
+import BaseTable from '@/components/BaseTable.vue';
+import EmptyState from '@/components/EmptyState.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +25,13 @@ const reports = ref<Report[]>([]);
 const processing = ref<ProcessingRun | null>(null);
 const loading = ref(true);
 const busy = ref(false);
+const reportColumns = [
+    { key: 'student_a', label: 'Student A' },
+    { key: 'student_b', label: 'Student B' },
+    { key: 'similarity_score', label: 'Similarity', align: 'center' as const },
+    { key: 'flagged', label: 'Flag', align: 'center' as const },
+    { key: 'explanation', label: 'Explanation', class: 'max-w-xs' },
+];
 const canStartNewAnalysis = computed(() => !processing.value || (processing.value.status === 'failed' && ['cancelled', 'provider_unavailable', 'provider_rate_limited', 'provider_request_failed'].includes(processing.value.error_code ?? '')));
 const canRetry = computed(() => processing.value?.status === 'pending'
     && !processing.value.can_continue
@@ -154,22 +163,70 @@ onMounted(refresh);
         </div>
 
         <div class="flex flex-wrap gap-4 text-xs text-muted-foreground"><span class="flex items-center gap-1.5"><span class="inline-block h-2.5 w-2.5 rounded-full bg-red-500" /> ≥70% Flagged</span><span class="flex items-center gap-1.5"><span class="inline-block h-2.5 w-2.5 rounded-full bg-orange-400" /> 40–69% Review</span><span class="flex items-center gap-1.5"><span class="inline-block h-2.5 w-2.5 rounded-full bg-green-500" /> &lt;40% OK</span></div>
-        <div v-if="loading" class="rounded-xl border border-dashed p-12 text-center text-sm text-muted-foreground">Loading plagiarism reports…</div>
-        <div v-else-if="reports.length === 0" class="rounded-xl border border-dashed p-12 text-center text-sm text-muted-foreground">No published plagiarism reports yet. Staged comparisons remain private until you publish a completed run.</div>
-        <div v-else class="space-y-3">
-            <div v-if="reports.some((report) => report.flagged)" class="flex items-center gap-2 text-sm font-semibold text-red-600"><AlertTriangle class="h-4 w-4" />{{ reports.filter((report) => report.flagged).length }} flagged pair(s) above 70% similarity</div>
-            <div class="overflow-x-auto rounded-xl border">
-                <table class="min-w-[680px] w-full text-sm">
-                    <thead class="border-b bg-muted/50"><tr><th class="px-4 py-3 text-left font-medium text-muted-foreground">Student A</th><th class="px-4 py-3 text-left font-medium text-muted-foreground">Student B</th><th class="px-4 py-3 text-center font-medium text-muted-foreground">Similarity</th><th class="px-4 py-3 text-center font-medium text-muted-foreground">Flag</th><th class="px-4 py-3 text-left font-medium text-muted-foreground">Explanation</th></tr></thead>
-                    <tbody class="divide-y"><tr v-for="report in reports" :key="report.id" :class="report.flagged ? 'bg-red-50/40 dark:bg-red-950/10' : 'hover:bg-muted/30'">
-                        <td class="px-4 py-3"><p class="font-medium">{{ report.student_a?.last_name }}, {{ report.student_a?.first_name }}</p><p class="font-mono text-xs text-muted-foreground">{{ report.student_a?.student_number }}</p></td>
-                        <td class="px-4 py-3"><p class="font-medium">{{ report.student_b?.last_name }}, {{ report.student_b?.first_name }}</p><p class="font-mono text-xs text-muted-foreground">{{ report.student_b?.student_number }}</p></td>
-                        <td class="px-4 py-3 text-center"><span class="text-lg font-bold" :class="scoreColor(report.similarity_score)">{{ report.similarity_score.toFixed(1) }}%</span></td>
-                        <td class="px-4 py-3 text-center"><Badge v-if="report.flagged" variant="destructive">Flagged</Badge><span v-else class="text-xs text-muted-foreground">—</span></td>
-                        <td class="max-w-xs px-4 py-3 text-xs text-muted-foreground">{{ report.explanation || '—' }}</td>
-                    </tr></tbody>
-                </table>
-            </div>
+        <div
+            v-if="!loading && reports.some((report) => report.flagged)"
+            class="flex items-center gap-2 text-sm font-semibold text-red-600"
+        >
+            <AlertTriangle class="h-4 w-4" />{{
+                reports.filter((report) => report.flagged).length
+            }}
+            flagged pair(s) above 70% similarity
         </div>
+        <BaseTable
+            :columns="reportColumns"
+            :data="loading ? [] : reports"
+            :loading="loading"
+            :show-page-size="false"
+            :show-pagination="false"
+            caption="Published plagiarism comparisons"
+            table-class="min-w-[680px]"
+            :row-class="
+                (report: Report) =>
+                    report.flagged ? 'bg-red-50/40 dark:bg-red-950/10' : ''
+            "
+        >
+            <template #empty>
+                <EmptyState
+                    inset
+                    :icon="ShieldCheck"
+                    title="No published plagiarism reports yet."
+                    description="Staged comparisons remain private until you publish a completed run."
+                />
+            </template>
+            <template #cell-student_a="{ row }">
+                <p class="font-medium">
+                    {{ row.student_a?.last_name }},
+                    {{ row.student_a?.first_name }}
+                </p>
+                <p class="font-mono text-xs text-muted-foreground">
+                    {{ row.student_a?.student_number }}
+                </p>
+            </template>
+            <template #cell-student_b="{ row }">
+                <p class="font-medium">
+                    {{ row.student_b?.last_name }},
+                    {{ row.student_b?.first_name }}
+                </p>
+                <p class="font-mono text-xs text-muted-foreground">
+                    {{ row.student_b?.student_number }}
+                </p>
+            </template>
+            <template #cell-similarity_score="{ row }">
+                <span
+                    class="text-lg font-bold"
+                    :class="scoreColor(row.similarity_score)"
+                    >{{ row.similarity_score.toFixed(1) }}%</span
+                >
+            </template>
+            <template #cell-flagged="{ row }">
+                <Badge v-if="row.flagged" variant="destructive">Flagged</Badge>
+                <span v-else class="text-xs text-muted-foreground">—</span>
+            </template>
+            <template #cell-explanation="{ row }">
+                <span class="text-xs text-muted-foreground">{{
+                    row.explanation || '—'
+                }}</span>
+            </template>
+        </BaseTable>
     </div>
 </template>
