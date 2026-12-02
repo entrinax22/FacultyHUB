@@ -11,6 +11,7 @@ import {
 } from 'lucide-vue-next';
 import { onMounted, ref } from 'vue';
 
+import BaseTable from '@/components/BaseTable.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
@@ -78,6 +79,17 @@ const sessions = ref<Session[]>([]);
 const studentCount = ref(0);
 
 const loading = ref(true);
+
+const sessionColumns = [
+    { key: 'date', label: 'Date' },
+    { key: 'topic', label: 'Topic' },
+    { key: 'present_count', label: 'Present', align: 'center' as const },
+    { key: 'late_count', label: 'Late', align: 'center' as const },
+    { key: 'absent_count', label: 'Absent', align: 'center' as const },
+    { key: 'rate', label: 'Rate', align: 'center' as const },
+    { key: 'status', label: 'Status', align: 'center' as const },
+    { key: 'actions', label: 'Actions', align: 'right' as const },
+];
 const submitting = ref(false);
 const showForm = ref(false);
 
@@ -489,204 +501,110 @@ onMounted(() => {
                 </div>
             </div>
 
-            <!-- Empty State -->
-            <EmptyState
-                v-if="sessions.length === 0"
-                :icon="ClipboardList"
-                title="No attendance sessions yet."
-                description="Open your first session above."
-            />
-
             <!-- Session List -->
-            <div
-                v-else
-                class="overflow-x-auto rounded-xl border"
+            <BaseTable
+                :columns="sessionColumns"
+                :data="sessions"
+                :show-page-size="false"
+                :show-pagination="false"
+                caption="Attendance sessions"
+                table-class="min-w-[720px]"
             >
-                <table class="w-full text-sm">
-                    <thead class="border-b bg-muted/50">
-                        <tr>
-                            <th
-                                class="px-4 py-3 text-left font-medium text-muted-foreground"
-                            >
-                                Date
-                            </th>
+                <template #empty>
+                    <EmptyState
+                        inset
+                        :icon="ClipboardList"
+                        title="No attendance sessions yet."
+                        description="Open your first session above."
+                    />
+                </template>
 
-                            <th
-                                class="px-4 py-3 text-left font-medium text-muted-foreground"
-                            >
-                                Topic
-                            </th>
+                <template #cell-date="{ row }">
+                    <span class="font-medium">{{ formatDate(row.date) }}</span>
+                </template>
 
-                            <th
-                                class="px-4 py-3 text-center font-medium text-muted-foreground"
-                            >
-                                Present
-                            </th>
+                <template #cell-topic="{ row }">
+                    <span class="text-muted-foreground">{{
+                        row.topic || '—'
+                    }}</span>
+                </template>
 
-                            <th
-                                class="px-4 py-3 text-center font-medium text-muted-foreground"
-                            >
-                                Late
-                            </th>
+                <template #cell-present_count="{ row }">
+                    <span class="font-medium text-green-600">{{
+                        row.present_count
+                    }}</span>
+                </template>
 
-                            <th
-                                class="px-4 py-3 text-center font-medium text-muted-foreground"
-                            >
-                                Absent
-                            </th>
+                <template #cell-late_count="{ row }">
+                    <span class="font-medium text-orange-500">{{
+                        row.late_count
+                    }}</span>
+                </template>
 
-                            <th
-                                class="px-4 py-3 text-center font-medium text-muted-foreground"
-                            >
-                                Rate
-                            </th>
+                <template #cell-absent_count="{ row }">
+                    <span class="font-medium text-red-600">{{
+                        row.absent_count
+                    }}</span>
+                </template>
 
-                            <th
-                                class="px-4 py-3 text-center font-medium text-muted-foreground"
-                            >
-                                Status
-                            </th>
-
-                            <th
-                                class="px-4 py-3 text-right font-medium text-muted-foreground"
-                            >
-                                Actions
-                            </th>
-                        </tr>
-                    </thead>
-
-                    <tbody class="divide-y">
-                        <tr
-                            v-for="session in sessions"
-                            :key="session.id"
-                            class="hover:bg-muted/30"
+                <template #cell-rate="{ row }">
+                    <div class="flex items-center justify-center gap-1.5">
+                        <div
+                            class="h-1.5 w-16 overflow-hidden rounded-full bg-muted"
                         >
-                            <!-- Date -->
-                            <td class="px-4 py-3 font-medium">
-                                {{ formatDate(session.date) }}
-                            </td>
+                            <div
+                                class="h-full rounded-full bg-green-500"
+                                :style="{
+                                    width: `${Math.min(attendanceRate(row), 100)}%`,
+                                }"
+                            />
+                        </div>
 
-                            <!-- Topic -->
-                            <td class="px-4 py-3 text-muted-foreground">
-                                {{ session.topic || '—' }}
-                            </td>
+                        <span class="text-xs">{{ attendanceRate(row) }}%</span>
+                    </div>
+                </template>
 
-                            <!-- Present -->
-                            <td
-                                class="px-4 py-3 text-center font-medium text-green-600"
+                <template #cell-status="{ row }">
+                    <Badge :variant="row.is_closed ? 'secondary' : 'default'">
+                        {{ row.is_closed ? 'Closed' : 'Open' }}
+                    </Badge>
+                </template>
+
+                <template #cell-actions="{ row }">
+                    <div class="flex justify-end gap-1">
+                        <!-- Goes to the Inertia page, not the /data endpoint. -->
+                        <Button variant="outline" size="sm" as-child>
+                            <Link
+                                :href="`/sections/${section.id}/attendance/${row.id}`"
                             >
-                                {{ session.present_count }}
-                            </td>
+                                {{ row.is_closed ? 'View' : 'Take Attendance' }}
+                            </Link>
+                        </Button>
 
-                            <!-- Late -->
-                            <td
-                                class="px-4 py-3 text-center font-medium text-orange-500"
-                            >
-                                {{ session.late_count }}
-                            </td>
+                        <Button
+                            v-if="!row.is_closed"
+                            variant="ghost"
+                            size="sm"
+                            title="Close session"
+                            :aria-label="`Close session on ${formatDate(row.date)}`"
+                            @click="closeSession(row.id)"
+                        >
+                            <Lock class="h-4 w-4" />
+                        </Button>
 
-                            <!-- Absent -->
-                            <td
-                                class="px-4 py-3 text-center font-medium text-red-600"
-                            >
-                                {{ session.absent_count }}
-                            </td>
-
-                            <!-- Attendance Rate -->
-                            <td class="px-4 py-3 text-center">
-                                <div
-                                    class="flex items-center justify-center gap-1.5"
-                                >
-                                    <div
-                                        class="h-1.5 w-16 overflow-hidden rounded-full bg-muted"
-                                    >
-                                        <div
-                                            class="h-full rounded-full bg-green-500"
-                                            :style="{
-                                                width: `${Math.min(
-                                                    attendanceRate(session),
-                                                    100,
-                                                )}%`,
-                                            }"
-                                        />
-                                    </div>
-
-                                    <span class="text-xs">
-                                        {{ attendanceRate(session) }}%
-                                    </span>
-                                </div>
-                            </td>
-
-                            <!-- Status -->
-                            <td class="px-4 py-3 text-center">
-                                <Badge
-                                    :variant="
-                                        session.is_closed
-                                            ? 'secondary'
-                                            : 'default'
-                                    "
-                                >
-                                    {{
-                                        session.is_closed
-                                            ? 'Closed'
-                                            : 'Open'
-                                    }}
-                                </Badge>
-                            </td>
-
-                            <!-- Actions -->
-                            <td class="px-4 py-3 text-right">
-                                <div class="flex justify-end gap-1">
-
-                                    <!-- IMPORTANT:
-                                         This goes to the Inertia page,
-                                         NOT the /data endpoint.
-                                    -->
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        as-child
-                                    >
-                                        <Link
-                                            :href="
-                                                `/sections/${section.id}/attendance/${session.id}`
-                                            "
-                                        >
-                                            {{
-                                                session.is_closed
-                                                    ? 'View'
-                                                    : 'Take Attendance'
-                                            }}
-                                        </Link>
-                                    </Button>
-
-                                    <!-- Close -->
-                                    <Button
-                                        v-if="!session.is_closed"
-                                        variant="ghost"
-                                        size="sm"
-                                        title="Close session"
-                                        @click="closeSession(session.id)"
-                                    >
-                                        <Lock class="h-4 w-4" />
-                                    </Button>
-
-                                    <!-- Delete -->
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        class="text-destructive hover:text-destructive"
-                                        title="Delete session"
-                                        @click="deleteSession(session.id)"
-                                    >
-                                        <Trash2 class="h-4 w-4" />
-                                    </Button>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            class="text-destructive hover:text-destructive"
+                            title="Delete session"
+                            :aria-label="`Delete session on ${formatDate(row.date)}`"
+                            @click="deleteSession(row.id)"
+                        >
+                            <Trash2 class="h-4 w-4" />
+                        </Button>
+                    </div>
+                </template>
+            </BaseTable>
         </template>
     </div>
 </template>
