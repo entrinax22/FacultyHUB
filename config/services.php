@@ -38,6 +38,10 @@ return [
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3-flash-preview'),
+        // Optional relay for servers whose location Google does not support
+        // (see relay/gemini). Empty means requests go straight to Google.
+        'base_url' => env('GEMINI_BASE_URL'),
+        'relay_secret' => env('GEMINI_RELAY_SECRET'),
     ],
 
 ];

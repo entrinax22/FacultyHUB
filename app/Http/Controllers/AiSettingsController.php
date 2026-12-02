@@ -6,13 +6,13 @@ use App\Models\AiProcessingBudgetWindow;
 use App\Models\AiProviderConfig;
 use App\Models\AiSetting;
 use App\Services\AiProcessingRunService;
+use App\Services\GeminiRequest;
 use Illuminate\Http\Client\Response as ProviderResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -607,10 +607,9 @@ class AiSettingsController extends Controller
         }
 
         try {
-            $response = Http::timeout(15)
-                ->withHeaders(['x-goog-api-key' => $apiKey])
+            $response = GeminiRequest::client($apiKey, 15)
                 ->get(
-                    'https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($provider->selected_model)
+                    GeminiRequest::url('v1beta/models/'.rawurlencode($provider->selected_model))
                 );
 
             if ($response->successful()) {
