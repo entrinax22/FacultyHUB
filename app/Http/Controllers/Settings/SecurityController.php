@@ -107,6 +107,10 @@ class SecurityController extends Controller implements HasMiddleware
     {
         $otps->changePassword($request->user(), $request->validated('password'));
 
+        // Issue a new session ID and destroy the old session record, so a
+        // previously captured session ID stops working; the user stays signed in.
+        $request->session()->regenerate(true);
+
         $this->logoutOtherSessions($request);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);

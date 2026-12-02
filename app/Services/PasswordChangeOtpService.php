@@ -88,6 +88,10 @@ class PasswordChangeOtpService
         // Attempt increments must be committed even when verification fails,
         // so the outcome is resolved inside the transaction and thrown after it.
         $outcome = DB::transaction(function () use ($user, $code): string {
+            // Same lock order as issue() and changePassword() (user row, then OTP
+            // rows) so verify, resend and change for one user fully serialize.
+            User::query()->whereKey($user->id)->lockForUpdate()->first();
+
             $otp = $this->query($user)
                 ->whereNull('used_at')
                 ->whereNull('verified_at')

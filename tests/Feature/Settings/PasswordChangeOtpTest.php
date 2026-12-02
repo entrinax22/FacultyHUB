@@ -4,10 +4,12 @@ use App\Models\User;
 use App\Models\UserOtp;
 use App\Notifications\PasswordChangedNotification;
 use App\Notifications\PasswordChangeOtpNotification;
+use App\Services\PasswordChangeOtpService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -386,4 +388,165 @@ test('security page exposes workflow state without code data', function () {
             ->where('passwordChange.status', 'code_sent')
             ->where('passwordChange.resend_available_in', 60)
             ->missing('passwordChange.code_hash'));
+});
+
+// ---------------------------------------------------------------------------
+// Current password combined with OTP
+// ---------------------------------------------------------------------------
+
+test('correct current password with an incorrect otp cannot change the password', function () {
+    $user = User::factory()->create();
+    $code = requestPasswordOtp($user);
+    $wrong = $code === '000000' ? '111111' : '000000';
+
+    verifyPasswordOtp($user, $wrong)->assertUnprocessable();
+
+    changePassword($user)
+        ->assertSessionDoesntHaveErrors('current_password')
+        ->assertSessionHasErrors('otp');
+
+    expect(Hash::check('password', $user->refresh()->password))->toBeTrue();
+    Notification::assertNotSentTo($user, PasswordChangedNotification::class);
+});
+
+test('correct current password with an expired otp code cannot change the password', function () {
+    $user = User::factory()->create();
+    $code = requestPasswordOtp($user);
+
+    $this->travel(11)->minutes();
+
+    verifyPasswordOtp($user, $code)->assertJsonValidationErrors(['code' => 'expired']);
+
+    changePassword($user)
+        ->assertSessionDoesntHaveErrors('current_password')
+        ->assertSessionHasErrors('otp');
+
+    expect(Hash::check('password', $user->refresh()->password))->toBeTrue();
+});
+
+test('a locked otp cannot authorize a password change', function () {
+    $user = User::factory()->create();
+    $code = requestPasswordOtp($user);
+    $wrong = $code === '000000' ? '111111' : '000000';
+
+    for ($i = 0; $i < PasswordChangeOtpService::MAX_ATTEMPTS; $i++) {
+        verifyPasswordOtp($user, $wrong)->assertUnprocessable();
+    }
+
+    verifyPasswordOtp($user, $code)->assertJsonValidationErrors(['code' => 'Too many']);
+    changePassword($user)->assertSessionHasErrors('otp');
+
+    expect(otpRows($user)->sole()->attempt_count)->toBe(PasswordChangeOtpService::MAX_ATTEMPTS)
+        ->and(Hash::check('password', $user->refresh()->password))->toBeTrue();
+});
+
+// ---------------------------------------------------------------------------
+// Resend and verification interleaving
+// ---------------------------------------------------------------------------
+
+test('resending after verification revokes the pending authorization', function () {
+    $user = User::factory()->create();
+    verifyPasswordOtp($user, requestPasswordOtp($user))->assertOk();
+
+    $this->travel(61)->seconds();
+    $newCode = requestPasswordOtp($user);
+
+    changePassword($user)->assertSessionHasErrors('otp');
+    expect(Hash::check('password', $user->refresh()->password))->toBeTrue();
+
+    // Only the newly issued code can establish a fresh authorization.
+    verifyPasswordOtp($user, $newCode)->assertOk();
+    changePassword($user)->assertSessionHasNoErrors();
+    expect(Hash::check('new-password', $user->refresh()->password))->toBeTrue();
+});
+
+test('verify, resend and password change lock the user row before otp rows', function () {
+    $user = User::factory()->create();
+    $code = requestPasswordOtp($user);
+    $service = app(PasswordChangeOtpService::class);
+
+    $locksUserFirst = function (callable $action): bool {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $action();
+        } catch (ValidationException) {
+            // The outcome is irrelevant here; only the statement order matters.
+        }
+
+        $queries = collect(DB::getQueryLog())->pluck('query');
+        DB::disableQueryLog();
+
+        $userLock = $queries->search(fn (string $q) => str_contains($q, 'from "users"'));
+        $otpAccess = $queries->search(fn (string $q) => str_contains($q, '"user_otps"'));
+
+        return $userLock !== false && $otpAccess !== false && $userLock < $otpAccess;
+    };
+
+    $wrong = $code === '000000' ? '111111' : '000000';
+
+    expect($locksUserFirst(fn () => $service->verify($user, $wrong)))->toBeTrue()
+        ->and($locksUserFirst(fn () => $service->issue($user)))->toBeTrue();
+
+    $this->travel(61)->seconds();
+    $fresh = requestPasswordOtp($user);
+    $service->verify($user, $fresh);
+
+    expect($locksUserFirst(fn () => $service->changePassword($user, 'new-password')))->toBeTrue()
+        ->and(Hash::check('new-password', $user->refresh()->password))->toBeTrue();
+});
+
+// ---------------------------------------------------------------------------
+// Session behavior
+// ---------------------------------------------------------------------------
+
+test('password change rotates the current session id and destroys the old session record', function () {
+    config(['session.driver' => 'database']);
+
+    $user = User::factory()->create();
+    verifyPasswordOtp($user, requestPasswordOtp($user))->assertOk();
+
+    $oldId = str_repeat('a', 40);
+    DB::table('sessions')->insert([
+        'id' => $oldId,
+        'user_id' => $user->id,
+        'ip_address' => null,
+        'user_agent' => null,
+        'payload' => base64_encode('[]'),
+        'last_activity' => time(),
+    ]);
+
+    $this->actingAs($user)
+        ->withCookie(config('session.cookie'), $oldId)
+        ->from(route('security.edit'))
+        ->put(route('user-password.update'), [
+            'current_password' => 'password',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('security.edit'));
+
+    $newId = session()->getId();
+
+    expect($newId)->not->toBe($oldId)
+        ->and(DB::table('sessions')->where('id', $oldId)->exists())->toBeFalse()
+        ->and(DB::table('sessions')->where('id', $newId)->value('user_id'))->toBe($user->id);
+});
+
+test('failed password change keeps the current session and other sessions', function () {
+    config(['session.driver' => 'database']);
+
+    $user = User::factory()->create();
+    DB::table('sessions')->insert([
+        'id' => 'other-device', 'user_id' => $user->id, 'ip_address' => null,
+        'user_agent' => null, 'payload' => '', 'last_activity' => time(),
+    ]);
+
+    verifyPasswordOtp($user, requestPasswordOtp($user))->assertOk();
+    changePassword($user, 'new-password', null, 'wrong-password')->assertSessionHasErrors('current_password');
+
+    expect(DB::table('sessions')->where('id', 'other-device')->exists())->toBeTrue()
+        ->and(otpRows($user)->sole()->used_at)->toBeNull();
 });
