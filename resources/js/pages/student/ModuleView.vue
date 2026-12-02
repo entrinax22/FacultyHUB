@@ -89,9 +89,7 @@ async function markAsRead() {
 <template>
     <Head :title="module.title" />
 
-    <div
-        class="flex min-h-full w-full flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6"
-    >
+    <div class="flex min-h-full w-full flex-1 flex-col gap-5 sm:gap-6">
         <div class="w-full max-w-3xl space-y-5 sm:space-y-6">
 
             <!-- HEADER -->

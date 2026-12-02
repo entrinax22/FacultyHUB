@@ -4,11 +4,11 @@ import axios from 'axios';
 import { Layers } from 'lucide-vue-next';
 import { reactive, ref } from 'vue';
 
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/FormField.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 import {
     Select,
@@ -136,28 +136,15 @@ async function submit() {
             :href="sectionBackHref"
             :label="backToSection ? 'Back to Section' : 'Back to Sections'"
         />
-        <div class="flex min-w-0 flex-wrap items-center gap-3">
-
-            <div
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"
-            >
-                <Layers class="h-5 w-5 text-primary" />
-            </div>
-
-            <div class="min-w-0">
-                <h1 class="text-xl font-semibold sm:text-2xl">
-                    {{ section ? 'Edit Section' : 'New Section' }}
-                </h1>
-
-                <p class="mt-1 text-xs text-muted-foreground sm:text-sm">
-                    {{
-                        section
-                            ? 'Update section details'
-                            : 'Create a new class section'
-                    }}
-                </p>
-            </div>
-        </div>
+        <PageHeader
+            :title="section ? 'Edit Section' : 'New Section'"
+            :description="
+                section
+                    ? 'Update section details'
+                    : 'Create a new class section'
+            "
+            :icon="Layers"
+        />
 
         <!-- FORM -->
         <form
@@ -165,26 +152,39 @@ async function submit() {
             class="w-full max-w-xl space-y-5 rounded-xl border bg-card p-4 shadow-sm sm:p-6"
         >
             <!-- SECTION NAME -->
-            <div class="grid gap-1.5">
-                <Label for="name"> Section Name </Label>
-
+            <FormField
+                id="name"
+                label="Section Name"
+                :error="errors.name"
+                required
+                v-slot="{ id, describedBy }"
+            >
                 <Input
-                    id="name"
+                    :id="id"
+                    :aria-describedby="describedBy"
+                    :aria-invalid="Boolean(errors.name)"
                     v-model="form.name"
                     class="w-full"
                     placeholder="e.g. BSIT 2-A"
                     required
                 />
-
-                <InputError :message="errors.name" />
-            </div>
+            </FormField>
 
             <!-- SEMESTER -->
-            <div class="grid gap-1.5">
-                <Label> Semester </Label>
-
+            <FormField
+                id="semester-id"
+                label="Semester"
+                :error="errors.semester_id"
+                required
+                v-slot="{ id, describedBy }"
+            >
                 <Select v-model="form.semester_id" required>
-                    <SelectTrigger class="w-full">
+                    <SelectTrigger
+                        class="w-full"
+                        :id="id"
+                        :aria-describedby="describedBy"
+                        :aria-invalid="Boolean(errors.semester_id)"
+                    >
                         <SelectValue placeholder="Select a semester" />
                     </SelectTrigger>
 
@@ -205,16 +205,23 @@ async function submit() {
                         </SelectItem>
                     </SelectContent>
                 </Select>
-
-                <InputError :message="errors.semester_id" />
-            </div>
+            </FormField>
 
             <!-- SUBJECT -->
-            <div class="grid gap-1.5">
-                <Label> Subject </Label>
-
+            <FormField
+                id="subject-id"
+                label="Subject"
+                :error="errors.subject_id"
+                required
+                v-slot="{ id, describedBy }"
+            >
                 <Select v-model="form.subject_id" required>
-                    <SelectTrigger class="w-full">
+                    <SelectTrigger
+                        class="w-full"
+                        :id="id"
+                        :aria-describedby="describedBy"
+                        :aria-invalid="Boolean(errors.subject_id)"
+                    >
                         <SelectValue placeholder="Select a subject" />
                     </SelectTrigger>
 
@@ -228,43 +235,45 @@ async function submit() {
                         </SelectItem>
                     </SelectContent>
                 </Select>
-
-                <InputError :message="errors.subject_id" />
-            </div>
+            </FormField>
 
             <!-- SCHEDULE / ROOM -->
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-4">
-                <div class="grid min-w-0 gap-1.5">
-                    <Label for="schedule">
-                        Schedule
-                        <span class="text-muted-foreground"> (optional) </span>
-                    </Label>
-
+                <FormField
+                    id="schedule"
+                    label="Schedule"
+                    hint="Optional"
+                    :error="errors.schedule"
+                    class="min-w-0"
+                    v-slot="{ id, describedBy }"
+                >
                     <Input
-                        id="schedule"
+                        :id="id"
+                        :aria-describedby="describedBy"
+                        :aria-invalid="Boolean(errors.schedule)"
                         v-model="form.schedule"
                         class="w-full"
                         placeholder="e.g. MWF 1:00–2:30 PM"
                     />
+                </FormField>
 
-                    <InputError :message="errors.schedule" />
-                </div>
-
-                <div class="grid min-w-0 gap-1.5">
-                    <Label for="room">
-                        Room
-                        <span class="text-muted-foreground"> (optional) </span>
-                    </Label>
-
+                <FormField
+                    id="room"
+                    label="Room"
+                    hint="Optional"
+                    :error="errors.room"
+                    class="min-w-0"
+                    v-slot="{ id, describedBy }"
+                >
                     <Input
-                        id="room"
+                        :id="id"
+                        :aria-describedby="describedBy"
+                        :aria-invalid="Boolean(errors.room)"
                         v-model="form.room"
                         class="w-full"
                         placeholder="e.g. Room 301"
                     />
-
-                    <InputError :message="errors.room" />
-                </div>
+                </FormField>
             </div>
 
             <!-- ACTIONS -->

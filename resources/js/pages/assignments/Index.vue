@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+import { confirmAction } from '@/composables/useConfirmDialog';
 import {
     showApiToast,
     showApiError,
@@ -107,6 +108,7 @@ const columns = [
     {
         key: 'type',
         label: 'Type',
+        class: 'hidden md:table-cell',
     },
     {
         key: 'due_date',
@@ -115,12 +117,12 @@ const columns = [
     {
         key: 'max_score',
         label: 'Max Score',
-        class: 'text-center',
+        class: 'hidden text-center lg:table-cell',
     },
     {
         key: 'submissions_count',
         label: 'Submissions',
-        class: 'text-center',
+        class: 'hidden text-center sm:table-cell',
     },
     {
         key: 'is_published',
@@ -300,9 +302,12 @@ async function deleteAssignment(
     assignment: Assignment,
 ) {
     if (
-        !confirm(
-            `Delete "${assignment.title}"? All submissions will be removed.`,
-        )
+        !(await confirmAction({
+            title: 'Delete assignment',
+            message: `Delete "${assignment.title}"? All submissions will be removed.`,
+            confirmText: 'Delete',
+            destructive: true,
+        }))
     ) {
         return;
     }
@@ -364,7 +369,7 @@ onMounted(() => {
     />
 
     <div
-        class="flex h-full flex-1 flex-col gap-6 p-4"
+        class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6"
     >
 
         <!-- Header -->
@@ -616,6 +621,7 @@ onMounted(() => {
                     >
                         <Link
                             :href="`/assignments/${row.id}/edit?back=assignments`"
+                            aria-label="Edit assignment"
                         >
                             <Pencil
                                 class="h-4 w-4"
@@ -629,6 +635,7 @@ onMounted(() => {
                         size="sm"
                         class="text-destructive hover:text-destructive"
                         :disabled="loading"
+                        aria-label="Delete assignment"
                         @click="
                             deleteAssignment(row)
                         "

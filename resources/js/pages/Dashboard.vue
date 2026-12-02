@@ -11,6 +11,7 @@ import {
     Users,
 } from 'lucide-vue-next';
 
+import EmptyState from '@/components/EmptyState.vue';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -300,27 +301,15 @@ withDefaults(
             </div>
 
             <!-- Empty State -->
-            <div
+            <EmptyState
                 v-if="mySections.length === 0"
-                class="rounded-xl border border-dashed p-6 text-center text-muted-foreground sm:p-10"
+                :icon="Layers"
+                title="No sections yet for this semester."
             >
-                <Layers class="mx-auto mb-2 h-8 w-8 opacity-30" />
-
-                <p class="text-sm">
-                    No sections yet for this semester.
-                </p>
-
-                <Button
-                    variant="outline"
-                    size="sm"
-                    class="mt-3 w-full sm:w-auto"
-                    as-child
-                >
-                    <Link href="/sections/create">
-                        Create a Section
-                    </Link>
+                <Button variant="outline" size="sm" as-child>
+                    <Link href="/sections/create">Create a Section</Link>
                 </Button>
-            </div>
+            </EmptyState>
 
             <!-- Section Cards -->
             <div

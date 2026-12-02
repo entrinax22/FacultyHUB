@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+import { confirmAction } from '@/composables/useConfirmDialog';
 import {
     showApiToast,
     showApiError,
@@ -302,9 +303,12 @@ function changePerPage(perPage: number) {
 
 async function releaseAll() {
     if (
-        !confirm(
-            'Release all grades to students?',
-        )
+        !(await confirmAction({
+            title: 'Release grades',
+            message: 'Release all grades to students?',
+            confirmText: 'Release',
+            initialFocus: 'cancel',
+        }))
     ) {
         return;
     }
@@ -441,7 +445,7 @@ onMounted(async () => {
     <Head :title="assignment.title" />
 
     <div
-        class="flex h-full flex-1 flex-col gap-6 p-4"
+        class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6"
     >
 
         <!-- Header -->

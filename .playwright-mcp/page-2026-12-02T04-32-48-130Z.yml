@@ -1,0 +1,63 @@
+- generic [ref=f13e3]:
+  - banner [ref=f13e4]:
+    - generic [ref=f13e5]:
+      - link "Faculty LMS Student learning portal" [ref=f13e6] [cursor=pointer]:
+        - /url: /my-sections
+        - generic [ref=f13e11]:
+          - generic [ref=f13e12]: Faculty LMS
+          - generic [ref=f13e13]: Student learning portal
+      - generic [ref=f13e14]:
+        - button "Notifications" [ref=f13e15]
+        - button "Open account menu" [ref=f13e19]:
+          - generic [ref=f13e20]: J
+          - generic [ref=f13e21]:
+            - generic [ref=f13e22]: Juan Dela Cruz
+            - generic [ref=f13e23]: Student
+  - navigation "Student navigation" [ref=f13e26]:
+    - generic [ref=f13e27]:
+      - link "My classes" [ref=f13e28] [cursor=pointer]:
+        - /url: /my-sections
+      - link "Browse classes" [ref=f13e31] [cursor=pointer]:
+        - /url: /my-sections/browse
+  - main [ref=f13e35]:
+    - navigation "Breadcrumb" [ref=f13e36]:
+      - list [ref=f13e37]:
+        - listitem [ref=f13e38]:
+          - link "My Classes" [ref=f13e39] [cursor=pointer]:
+            - /url: /my-sections
+        - listitem [ref=f13e40]:
+          - generic [ref=f13e43]: Modules
+    - generic [ref=f13e44]:
+      - generic [ref=f13e45]:
+        - link "Back to My Classes" [ref=f13e46] [cursor=pointer]:
+          - /url: /my-sections
+        - generic [ref=f13e49]:
+          - generic [ref=f13e50]:
+            - heading "Application Development & Emerging Technologies" [level=1] [ref=f13e51]
+            - paragraph [ref=f13e52]: ITE 325 · BSIS 3A · 1st Semester 2026-2027
+            - generic [ref=f13e53]: Admin User
+          - generic [ref=f13e55]:
+            - link "Assignments" [ref=f13e56] [cursor=pointer]:
+              - /url: /my-sections/eyJpdiI6IlpvazlmUElWc2krY2ptMFBMeEpEY1E9PSIsInZhbHVlIjoiSUQzcWNKYXYxUWlFMERJWWl2RkNHUT09IiwibWFjIjoiNjAwMzlkOGI2ZjM4NGY3YzY2NmUwYTQ3MDIxMjI0MDlmMWVhNTU5MWU2OTM0Nzk2YTA3ZmQ5MjhlYTNlMDg2OCIsInRhZyI6IiJ9/assignments
+            - link "My Grades" [ref=f13e57] [cursor=pointer]:
+              - /url: /my-sections/eyJpdiI6IlpvazlmUElWc2krY2ptMFBMeEpEY1E9PSIsInZhbHVlIjoiSUQzcWNKYXYxUWlFMERJWWl2RkNHUT09IiwibWFjIjoiNjAwMzlkOGI2ZjM4NGY3YzY2NmUwYTQ3MDIxMjI0MDlmMWVhNTU5MWU2OTM0Nzk2YTA3ZmQ5MjhlYTNlMDg2OCIsInRhZyI6IiJ9/grades
+      - generic [ref=f13e59]:
+        - generic [ref=f13e60]: Your progress
+        - generic [ref=f13e61]: 0 / 2 modules read
+      - generic [ref=f13e63]:
+        - link "Week 16 Amet sint iste quod Ea ex lorem mollitia 1 file" [ref=f13e64] [cursor=pointer]:
+          - /url: /my-sections/eyJpdiI6IlpvazlmUElWc2krY2ptMFBMeEpEY1E9PSIsInZhbHVlIjoiSUQzcWNKYXYxUWlFMERJWWl2RkNHUT09IiwibWFjIjoiNjAwMzlkOGI2ZjM4NGY3YzY2NmUwYTQ3MDIxMjI0MDlmMWVhNTU5MWU2OTM0Nzk2YTA3ZmQ5MjhlYTNlMDg2OCIsInRhZyI6IiJ9/modules/eyJpdiI6IjA0NWhOSmxIL3JBUWlQSVd6UUpQdGc9PSIsInZhbHVlIjoiSWdVbi9HalJ4NWMvLzY0S2R6Mjdtdz09IiwibWFjIjoiY2M3MTMzMWM1OTNlZDIwMDIyOTRiMmY0MzA4ZjNlNDU4ZWMwOWI0Y2YwMGExMDAzYzQyYmExMjEzMjdiN2VlMCIsInRhZyI6IiJ9
+          - generic [ref=f13e65]: Week 16
+          - generic [ref=f13e70]:
+            - paragraph [ref=f13e71]: Amet sint iste quod
+            - paragraph [ref=f13e72]: Ea ex lorem mollitia
+            - generic [ref=f13e73]: 1 file
+        - link "Week 22 Soluta ut ut aliquam Esse quas est ea e 1 file" [ref=f13e78] [cursor=pointer]:
+          - /url: /my-sections/eyJpdiI6IlpvazlmUElWc2krY2ptMFBMeEpEY1E9PSIsInZhbHVlIjoiSUQzcWNKYXYxUWlFMERJWWl2RkNHUT09IiwibWFjIjoiNjAwMzlkOGI2ZjM4NGY3YzY2NmUwYTQ3MDIxMjI0MDlmMWVhNTU5MWU2OTM0Nzk2YTA3ZmQ5MjhlYTNlMDg2OCIsInRhZyI6IiJ9/modules/eyJpdiI6IkR4MEFlQ1hLclNoaWJLbTk3L1JNWmc9PSIsInZhbHVlIjoiSFUrZzY4Zjh0cFBQazdyanBNUWdEQT09IiwibWFjIjoiYTFhNjQ4NDk5N2EyMGI1ZTBjNDE1NjE4NGE2ZjI1MmM0MGE4ZGM0Yzk1ZGY0OTlkZTNkODk0OWEwZmY4YmU4YiIsInRhZyI6IiJ9
+          - generic [ref=f13e79]: Week 22
+          - generic [ref=f13e84]:
+            - paragraph [ref=f13e85]: Soluta ut ut aliquam
+            - paragraph [ref=f13e86]: Esse quas est ea e
+            - generic [ref=f13e87]: 1 file
+  - region "Notifications alt+T":
+    - list

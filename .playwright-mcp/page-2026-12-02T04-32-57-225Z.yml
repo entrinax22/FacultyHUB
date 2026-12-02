@@ -1,0 +1,141 @@
+- generic [ref=f13e3]:
+  - banner [ref=f13e4]:
+    - generic [ref=f13e5]:
+      - link "Faculty LMS Student learning portal" [ref=f13e6] [cursor=pointer]:
+        - /url: /my-sections
+        - generic [ref=f13e11]:
+          - generic [ref=f13e12]: Faculty LMS
+          - generic [ref=f13e13]: Student learning portal
+      - generic [ref=f13e14]:
+        - button "Notifications, 5 unread" [ref=f13e92]:
+          - generic [ref=f13e93]: "5"
+        - button "Open account menu" [ref=f13e19]:
+          - generic [ref=f13e20]: J
+          - generic [ref=f13e21]:
+            - generic [ref=f13e22]: Juan Dela Cruz
+            - generic [ref=f13e23]: Student
+  - navigation "Student navigation" [ref=f13e26]:
+    - generic [ref=f13e27]:
+      - link "My classes" [ref=f13e28] [cursor=pointer]:
+        - /url: /my-sections
+      - link "Browse classes" [ref=f13e31] [cursor=pointer]:
+        - /url: /my-sections/browse
+  - main [ref=f13e35]:
+    - navigation "Breadcrumb" [ref=f13e36]:
+      - list [ref=f13e37]:
+        - listitem [ref=f13e38]:
+          - link "My Classes" [ref=f13e39] [cursor=pointer]:
+            - /url: /my-sections
+        - listitem [ref=f13e94]:
+          - generic [ref=f13e97]: Assignments
+    - generic [ref=f13e98]:
+      - generic [ref=f13e99]:
+        - link "Back to class" [ref=f13e100] [cursor=pointer]:
+          - /url: /my-sections/eyJpdiI6IllsNzVQdWF3Z0tKNEFTR0RwWFZBM2c9PSIsInZhbHVlIjoiNHpNT080aktvV2F5NmczbHV6RUhNUT09IiwibWFjIjoiNDNkOTE3YmQ5YzQ1OTFhMGRlNzJlZjdhYzM4MTE2MWVkZmEyYjcyM2YxMWZlZmQ0NWUwMDQ3OGY5ZDI4Y2NmOSIsInRhZyI6IiJ9
+        - generic [ref=f13e101]:
+          - heading "Assignments" [level=1] [ref=f13e102]
+          - paragraph [ref=f13e103]: ITE 325 · BSIS 3A · 1st Semester
+      - generic [ref=f13e104]:
+        - generic [ref=f13e105]:
+          - generic [ref=f13e106]:
+            - generic [ref=f13e107]:
+              - heading "Quantitative Methods Module 1 Quiz" [level=3] [ref=f13e108]
+              - generic [ref=f13e109]:
+                - generic [ref=f13e110]: Multiple Choice
+                - generic [ref=f13e111]: "Max: 100 pts"
+            - generic [ref=f13e113]:
+              - generic [ref=f13e114]: approved
+              - generic [ref=f13e115]: 100 / 100
+          - link "View Result" [ref=f13e117] [cursor=pointer]:
+            - /url: /submissions/eyJpdiI6Im1CR3NiaWJYMWY5SnBocW91SndrK0E9PSIsInZhbHVlIjoibzFUb2lBZGZzekUzUnkzbjhiNS9ndz09IiwibWFjIjoiOTNlMGM4NDllMTNjN2NmZWY0OWVkZGRlYWFiNTRkNjIzNWRiMTc4ZGUzYjZlYWJjY2M0M2U3MTgzOGY0ZGVhZCIsInRhZyI6IiJ9
+        - generic [ref=f13e118]:
+          - generic [ref=f13e119]:
+            - generic [ref=f13e120]:
+              - heading "Quantitative Methods Midterm Examination" [level=3] [ref=f13e121]
+              - generic [ref=f13e122]:
+                - generic [ref=f13e123]: Multiple Choice
+                - generic [ref=f13e124]: "Max: 100 pts"
+            - generic [ref=f13e126]:
+              - generic [ref=f13e127]: approved
+              - generic [ref=f13e128]: 26.92 / 100
+          - link "View Result" [ref=f13e130] [cursor=pointer]:
+            - /url: /submissions/eyJpdiI6InBYSHdpNjZCc3VheXNWM1lhK2phUmc9PSIsInZhbHVlIjoiTG5YZUxCTkx2dzgxWHA1dU9QK3UxUT09IiwibWFjIjoiYmMxMGViNTNkZjQ1NTVhOGU1ZGMwMTlhZmNmYmYzMDJmYzBkNjU5MDMwNmNjZGY0MDI0NTVjMWRjNDgxMWE4NSIsInRhZyI6IiJ9
+        - generic [ref=f13e131]:
+          - generic [ref=f13e132]:
+            - generic [ref=f13e133]:
+              - heading "Sample Essay" [level=3] [ref=f13e134]
+              - generic [ref=f13e135]:
+                - generic [ref=f13e136]: Essay
+                - generic [ref=f13e137]: "Max: 50 pts"
+            - generic [ref=f13e138]: pending
+          - generic [ref=f13e141]:
+            - link "Edit Submission" [ref=f13e142] [cursor=pointer]:
+              - /url: /assignments/eyJpdiI6IkxRMENpUnNqdUI4cXVyREZadndQcFE9PSIsInZhbHVlIjoiU29YVUtVVGlOekQ5SGZtSTRJNEx6dz09IiwibWFjIjoiZDIyNGViNjEzYWFkYTY0MDk1MjBjMTEwNDMzMmQyYWZmODQ5NDU2MmIyY2EyMGY3ZWVkYmQwMDdlMTE5ZDgzOSIsInRhZyI6IiJ9/submit
+            - link "View Result" [ref=f13e143] [cursor=pointer]:
+              - /url: /submissions/eyJpdiI6IlN3M3VuSnk1bkZYT1crR0ppdnAwVUE9PSIsInZhbHVlIjoiYWZtek5zOEpGOHhsWDExekhwNVhMdz09IiwibWFjIjoiMzYyOWYzNzA5NGNmODEzNjI3MDVkYzY4Y2FkODU3MjYyZmNhMTcyZmNlNWUyNmU0Y2U2M2RlYmI4MjI3YmU2YSIsInRhZyI6IiJ9
+        - generic [ref=f13e144]:
+          - generic [ref=f13e145]:
+            - generic [ref=f13e146]:
+              - heading "Minima dolorem velit" [level=3] [ref=f13e147]
+              - generic [ref=f13e148]:
+                - generic [ref=f13e149]: Code
+                - generic [ref=f13e150]: "Max: 4 pts"
+                - generic [ref=f13e151]:
+                  - generic [ref=f13e155]: Due was
+                  - generic [ref=f13e156]: 10/6/2026, 10:00:00 PM
+            - generic [ref=f13e157]: graded
+          - generic [ref=f13e160]:
+            - link "Edit Submission" [ref=f13e161] [cursor=pointer]:
+              - /url: /assignments/eyJpdiI6IjFBNk5PbmVGQ2NpcjdDUXM2dndyTGc9PSIsInZhbHVlIjoiWEZIUlpKVy9WN0lianFZVCtmQlJ6UT09IiwibWFjIjoiNDVlMWVkZWFlMmFmYjc3MTUxODU5Y2UwYzJkNjA2ZDQ2NTYyZmEyMTkwNTEwNDg3ZWMyYzU1NzNmZWQ3OWIwYiIsInRhZyI6IiJ9/submit
+            - link "View Result" [ref=f13e162] [cursor=pointer]:
+              - /url: /submissions/eyJpdiI6IkVaM2pBc3M2ZzBmRjczN2NLN1pHS3c9PSIsInZhbHVlIjoiaXNlcE1SWkRvNzQvNUUzU0dyM3NyQT09IiwibWFjIjoiNDVhZmUyOWU4MWEwMzkzZGVlYzk5MjQ2ODJlYTA3N2Y3NTgxNzk5YmZmMTg0ZTdiZjljM2Y3ZTQxMTJmNmVkNSIsInRhZyI6IiJ9
+        - generic [ref=f13e163]:
+          - generic [ref=f13e164]:
+            - generic [ref=f13e165]:
+              - heading "Sample Hands On" [level=3] [ref=f13e166]
+              - generic [ref=f13e167]:
+                - generic [ref=f13e168]: Code
+                - generic [ref=f13e169]: "Max: 100 pts"
+            - generic [ref=f13e171]:
+              - generic [ref=f13e172]: approved
+              - generic [ref=f13e173]: 100 / 100
+          - link "View Result" [ref=f13e175] [cursor=pointer]:
+            - /url: /submissions/eyJpdiI6IkhhcVU0eWJEZ1locUlxT3lRb3VzRlE9PSIsInZhbHVlIjoicGFuenZVRnFMT3doQS9rRzVTeWQ1dz09IiwibWFjIjoiODRiYjA5ZTI0OThiZjE3OTcyZjhiMWNhZWQyN2QyODU5ZGRlY2Y1ZGRiNWZkZjlhMWMwZWYxY2MwYWRhYzc3NyIsInRhZyI6IiJ9
+        - generic [ref=f13e176]:
+          - generic [ref=f13e177]:
+            - generic [ref=f13e178]:
+              - heading "Quiz Sample 2" [level=3] [ref=f13e179]
+              - generic [ref=f13e180]:
+                - generic [ref=f13e181]: Multiple Choice
+                - generic [ref=f13e182]: "Max: 100 pts"
+            - generic [ref=f13e184]:
+              - generic [ref=f13e185]: approved
+              - generic [ref=f13e186]: 100 / 100
+          - link "View Result" [ref=f13e188] [cursor=pointer]:
+            - /url: /submissions/eyJpdiI6Ilhha2dHTHlxQ2tXakpnOUI5WlFtbVE9PSIsInZhbHVlIjoicGpRTDlpb241cDlFL0NMa2V6UHFEdz09IiwibWFjIjoiOWI5NzViMzFhOTA5YjA1MzkxN2E3Njc0N2FmNDQ4NTljZGUzMzYzYjE2ZjI2YWQ4MmY3NDdmYmI3Zjc0MmQyMCIsInRhZyI6IiJ9
+        - generic [ref=f13e189]:
+          - generic [ref=f13e190]:
+            - generic [ref=f13e191]:
+              - heading "Quiz Sample" [level=3] [ref=f13e192]
+              - generic [ref=f13e193]:
+                - generic [ref=f13e194]: Multiple Choice
+                - generic [ref=f13e195]: "Max: 100 pts"
+            - generic [ref=f13e197]:
+              - generic [ref=f13e198]: approved
+              - generic [ref=f13e199]: 100 / 100
+          - link "View Result" [ref=f13e201] [cursor=pointer]:
+            - /url: /submissions/eyJpdiI6IlhBSmZIWm41MnRTQ2Q3Yk9tQncwSmc9PSIsInZhbHVlIjoiem9kM0FhZUNvNkR3UjBQekVVRERQZz09IiwibWFjIjoiMmJlZGQwMzFhMGZmNWQ3ZDdkZDE4ZDE0OWJlMDE2ZjEyY2ZlMDIwYWQ4ZjlhM2I4YmRkOWQ1OTVmMjM5MjZkYiIsInRhZyI6IiJ9
+        - generic [ref=f13e202]:
+          - generic [ref=f13e203]:
+            - generic [ref=f13e204]:
+              - heading "Quantitative Methods and Simulation Quiz" [level=3] [ref=f13e205]
+              - generic [ref=f13e206]:
+                - generic [ref=f13e207]: Multiple Choice
+                - generic [ref=f13e208]: "Max: 100 pts"
+            - generic [ref=f13e210]:
+              - generic [ref=f13e211]: approved
+              - generic [ref=f13e212]: 38 / 100
+          - link "View Result" [ref=f13e214] [cursor=pointer]:
+            - /url: /submissions/eyJpdiI6InpzWTZFanBycHZaRzlzTnpUYmR4dkE9PSIsInZhbHVlIjoiOHJvRUs3RE43c0pwZ0VoOGwrK0pidz09IiwibWFjIjoiN2JiZTJlODQ0ZTc1ZjAxMDA3ODNiM2Y0NTI5ODg1M2NkYWZjZDJlMWM1YzcyMDZlYWQyZTQ3NWVkNjgzODMzMCIsInRhZyI6IiJ9
+  - region "Notifications alt+T":
+    - list

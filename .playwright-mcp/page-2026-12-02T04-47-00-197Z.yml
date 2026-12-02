@@ -1,0 +1,127 @@
+- generic:
+  - generic:
+    - generic:
+      - banner [aria-hidden]:
+        - generic:
+          - link:
+            - /url: /my-sections
+            - generic:
+              - generic: Faculty LMS
+              - generic: Student learning portal
+          - generic:
+            - button:
+              - generic: "5"
+            - button [expanded]:
+              - generic: J
+              - generic:
+                - generic: Juan Dela Cruz
+                - generic: Student
+      - navigation [aria-hidden]:
+        - generic:
+          - link:
+            - /url: /my-sections
+            - text: My classes
+          - link:
+            - /url: /my-sections/browse
+            - text: Browse classes
+      - main:
+        - navigation [aria-hidden]:
+          - list:
+            - listitem:
+              - link:
+                - /url: /my-sections
+                - text: My Classes
+            - listitem:
+              - generic: Submission Result
+        - generic:
+          - generic:
+            - generic [aria-hidden]:
+              - link:
+                - /url: /my-sections/eyJpdiI6ImdvaHk0NnFaZXR1Qk9uSytGL1pTYXc9PSIsInZhbHVlIjoiVzZWQUJUaEZWVHNJOHgzQjBQNXVVdz09IiwibWFjIjoiOWI2MjVmNTRhZjMyNjY3YTJmN2U2YTVmNmUwMWVjY2FjOTU5NzYwYjRiN2M5ZGM5YWVmOTI5NzkxMGQ1MTMzNSIsInRhZyI6IiJ9/assignments
+                - generic: Back to assignments
+              - generic:
+                - heading [level=1]: Quantitative Methods Midterm Examination
+                - paragraph: ITE 325 · BSIS 3A
+                - paragraph: Submitted 10/30/2026, 3:02:22 PM
+            - generic [aria-hidden]:
+              - generic:
+                - generic:
+                  - paragraph: Your Grade
+                  - generic:
+                    - generic: "26.92"
+                    - generic: / 100
+                    - generic: 26.9%
+                - generic: approved
+              - paragraph: 7/26 correct answers
+            - generic:
+              - generic [aria-hidden]:
+                - paragraph: Your Answers
+                - paragraph: The correct answers are shown.
+              - generic:
+                - generic "Question 1 of 26":
+                  - generic:
+                    - heading "Question 1 of 26" [level=3]
+                    - generic [aria-hidden]: 1.00 pts
+                  - generic [aria-hidden]:
+                    - paragraph: 1. What is a model in the context of quantitative methods?
+                    - generic:
+                      - generic: A. A scaled object
+                      - generic:
+                        - generic [aria-hidden]: ►
+                        - generic: B. A simplified system representation
+                        - generic: Your answer
+                        - generic: Correct
+                      - generic: C. A replacement computer system
+                      - generic: D. An engineering equation
+                    - generic:
+                      - button [disabled]: Previous
+                      - generic [aria-hidden]: 1 / 26
+                      - button: Next
+                - generic:
+                  - generic:
+                    - heading [level=3] [aria-hidden]: Questions
+                    - paragraph: 1 of 26 selected
+                  - generic [aria-hidden]:
+                    - navigation:
+                      - generic:
+                        - button: "1"
+                        - button: "2"
+                        - button: "3"
+                        - button: "4"
+                        - button: "5"
+                        - button: "6"
+                        - button: "7"
+                        - button: "8"
+                        - button: "9"
+                        - button: "10"
+                        - button: "11"
+                        - button: "12"
+                        - button: "13"
+                        - button: "14"
+                        - button: "15"
+                        - button: "16"
+                        - button: "17"
+                        - button: "18"
+                        - button: "19"
+                        - button: "20"
+                        - button: "21"
+                        - button: "22"
+                        - button: "23"
+                        - button: "24"
+                        - button: "25"
+                        - button: "26"
+                    - paragraph: Correctness is shown because the answer key has been released.
+      - region "Notifications alt+T":
+        - list
+  - menu "Open account menu" [active] [ref=f17e246]:
+    - generic [ref=f17e248]:
+      - generic [ref=f17e249]: JC
+      - generic [ref=f17e251]:
+        - generic [ref=f17e252]: Juan Dela Cruz
+        - generic [ref=f17e253]: student@lms.test
+    - separator [ref=f17e254]
+    - group [ref=f17e255]:
+      - menuitem "My profile" [ref=f17e256] [cursor=pointer]
+      - menuitem "Settings" [ref=f17e257] [cursor=pointer]
+    - separator [ref=f17e258]
+    - menuitem "Log out" [ref=f17e259] [cursor=pointer]

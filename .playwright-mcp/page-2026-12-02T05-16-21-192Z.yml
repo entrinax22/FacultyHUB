@@ -1,0 +1,85 @@
+- generic [ref=f68e3]:
+  - generic [ref=f68e6]:
+    - list [ref=f68e8]:
+      - listitem [ref=f68e9]:
+        - link "Go to dashboard" [ref=f68e10] [cursor=pointer]:
+          - /url: /dashboard
+          - img "FacultyHUB LMS" [ref=f68e11]
+    - generic [ref=f68e13]:
+      - generic [ref=f68e14]: Administration
+      - list [ref=f68e15]:
+        - listitem [ref=f68e16]:
+          - link "Home" [ref=f68e17] [cursor=pointer]:
+            - /url: /
+        - listitem [ref=f68e22]:
+          - link "Dashboard" [ref=f68e23] [cursor=pointer]:
+            - /url: /admin/dashboard
+        - listitem [ref=f68e30]:
+          - link "Users" [ref=f68e31] [cursor=pointer]:
+            - /url: /admin/users
+        - listitem [ref=f68e38]:
+          - link "Reports" [ref=f68e39] [cursor=pointer]:
+            - /url: /admin/reports
+        - listitem [ref=f68e43]:
+          - link "AI Settings" [ref=f68e44] [cursor=pointer]:
+            - /url: /admin/ai-settings
+        - listitem [ref=f68e49]:
+          - link "Semesters" [ref=f68e50] [cursor=pointer]:
+            - /url: /admin/semesters
+    - list [ref=f68e55]:
+      - listitem [ref=f68e56]:
+        - button "AU Admin User admin" [ref=f68e57]:
+          - generic [ref=f68e58]: AU
+          - generic [ref=f68e60]:
+            - generic [ref=f68e61]: Admin User
+            - generic [ref=f68e62]: admin
+  - main [ref=f68e66]:
+    - generic [ref=f68e67]:
+      - generic [ref=f68e68]:
+        - button "Toggle sidebar" [ref=f68e69]
+        - button "Switch workspace" [ref=f68e71]:
+          - generic [ref=f68e74]: Administration
+        - navigation "breadcrumb" [ref=f68e79]:
+          - list [ref=f68e80]:
+            - listitem [ref=f68e81]:
+              - link "Dashboard" [ref=f68e82] [cursor=pointer]:
+                - /url: /dashboard
+            - listitem [aria-hidden] [ref=f68e83]
+            - listitem [ref=f68e86]:
+              - link "Semesters" [disabled] [ref=f68e87]
+      - button "Notifications" [ref=f68e89]
+    - generic [ref=f68e93]:
+      - generic [ref=f68e94]:
+        - generic [ref=f68e95]:
+          - heading "Semesters" [level=1] [ref=f68e96]
+          - paragraph [ref=f68e97]: 0 total semesters
+        - link "New Semester" [ref=f68e98] [cursor=pointer]:
+          - /url: /admin/semesters/create
+      - generic [ref=f68e99]:
+        - generic [ref=f68e100]:
+          - generic [ref=f68e102]:
+            - textbox "Search semester or school year…" [ref=f68e107]
+            - button "Search" [disabled]
+          - generic [ref=f68e108]:
+            - generic [ref=f68e109]: Show
+            - combobox [disabled] [ref=f68e110]:
+              - option "10"
+              - option "20"
+              - option "25"
+              - option "50"
+              - option "100"
+            - generic [ref=f68e111]: entries
+        - generic [ref=f68e112]:
+          - generic [ref=f68e113]: Loading...
+          - table [ref=f68e116]:
+            - rowgroup [ref=f68e117]:
+              - row [ref=f68e118]:
+                - columnheader "Semester" [ref=f68e119]
+                - columnheader "School Year" [ref=f68e120]
+                - columnheader "Start Date" [ref=f68e121]
+                - columnheader "End Date" [ref=f68e122]
+                - columnheader "Status" [ref=f68e123]
+                - columnheader "Actions" [ref=f68e124]
+            - rowgroup
+  - region "Notifications alt+T":
+    - list

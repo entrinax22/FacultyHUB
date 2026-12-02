@@ -2,18 +2,23 @@
 import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
-    Plus,
+    AlertCircle,
+    BookMarked,
     Pencil,
-    Trash2,
+    Plus,
     Search,
+    Trash2,
 } from 'lucide-vue-next';
 import { onMounted, ref } from 'vue';
 
 import BaseTable from '@/components/BaseTable.vue';
 
+import PageHeader from '@/components/PageHeader.vue';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { confirmAction } from '@/composables/useConfirmDialog';
 
 import {
     showApiToast,
@@ -65,13 +70,13 @@ const columns = [
     {
         key: 'units',
         label: 'Units',
-        class: 'text-center',
+        class: 'hidden text-center sm:table-cell',
         headerClass: 'text-center',
     },
     {
         key: 'sections_count',
         label: 'Sections',
-        class: 'text-center',
+        class: 'hidden text-center sm:table-cell',
         headerClass: 'text-center',
     },
     {
@@ -190,7 +195,14 @@ function changePerPage(perPage: number) {
  * Delete subject
  */
 async function deleteSubject(id: string) {
-    if (!confirm('Delete this subject?')) {
+    if (
+        !(await confirmAction({
+            title: 'Delete subject',
+            message: 'Delete this subject?',
+            confirmText: 'Delete',
+            destructive: true,
+        }))
+    ) {
         return;
     }
 
@@ -232,36 +244,28 @@ onMounted(() => {
 <template>
     <Head title="Subjects" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
-        <!-- Header -->
-        <div class="flex items-center justify-between">
-            <div>
-                <h1 class="text-xl font-semibold">
-                    Subjects
-                </h1>
-
-                <p class="text-sm text-muted-foreground">
-                    {{ pagination?.total ?? 0 }}
-                    total subjects
-                </p>
-            </div>
-
-            <Button as-child>
-                <Link href="/subjects/create">
-                    <Plus class="mr-2 h-4 w-4" />
-                    New Subject
-                </Link>
-            </Button>
-        </div>
+        <PageHeader
+            title="Subjects"
+            :description="`${pagination?.total ?? 0} total subjects`"
+            :icon="BookMarked"
+        >
+            <template #actions>
+                <Button as-child>
+                    <Link href="/subjects/create">
+                        <Plus class="mr-2 h-4 w-4" />
+                        New Subject
+                    </Link>
+                </Button>
+            </template>
+        </PageHeader>
 
         <!-- Error -->
-        <div
-            v-if="error"
-            class="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-            {{ error }}
-        </div>
+        <Alert v-if="error" variant="destructive">
+            <AlertCircle />
+            <AlertDescription>{{ error }}</AlertDescription>
+        </Alert>
 
         <!-- Table -->
         <BaseTable
@@ -288,6 +292,7 @@ onMounted(() => {
                         <Input
                             v-model="search"
                             placeholder="Search code, name, or description…"
+                            aria-label="Search subjects"
                             class="pl-9"
                             @keydown.enter="applyFilters"
                         />
@@ -354,6 +359,7 @@ onMounted(() => {
                     >
                         <Link
                             :href="`/subjects/edit/${row.id}`"
+                            aria-label="Edit subject"
                         >
                             <Pencil class="h-4 w-4" />
                         </Link>
@@ -365,6 +371,7 @@ onMounted(() => {
                         size="sm"
                         class="text-destructive hover:text-destructive"
                         :disabled="deleting === row.id"
+                        aria-label="Delete subject"
                         @click="deleteSubject(row.id)"
                     >
                         <Trash2 class="h-4 w-4" />

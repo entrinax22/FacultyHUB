@@ -1,0 +1,80 @@
+- generic [ref=f11e3]:
+  - generic [ref=f11e6]:
+    - list [ref=f11e8]:
+      - listitem [ref=f11e9]:
+        - link "Go to dashboard" [ref=f11e10] [cursor=pointer]:
+          - /url: /dashboard
+          - img "FacultyHUB LMS" [ref=f11e11]
+    - generic [ref=f11e13]:
+      - generic [ref=f11e14]: Teaching
+      - list [ref=f11e15]:
+        - listitem [ref=f11e16]:
+          - link "Home" [ref=f11e17] [cursor=pointer]:
+            - /url: /
+        - listitem [ref=f11e22]:
+          - link "Subjects" [ref=f11e23] [cursor=pointer]:
+            - /url: /subjects
+        - listitem [ref=f11e28]:
+          - link "Sections" [ref=f11e29] [cursor=pointer]:
+            - /url: /sections
+        - listitem [ref=f11e35]:
+          - link "Students" [ref=f11e36] [cursor=pointer]:
+            - /url: /students
+    - list [ref=f11e42]:
+      - listitem [ref=f11e43]:
+        - button "FU Faculty User faculty" [ref=f11e44]:
+          - generic [ref=f11e45]: FU
+          - generic [ref=f11e47]:
+            - generic [ref=f11e48]: Faculty User
+            - generic [ref=f11e49]: faculty
+  - main [ref=f11e53]:
+    - generic [ref=f11e54]:
+      - generic [ref=f11e55]:
+        - button "Toggle sidebar" [ref=f11e56]
+        - navigation "breadcrumb" [ref=f11e59]:
+          - list [ref=f11e60]:
+            - listitem [ref=f11e61]:
+              - link "Dashboard" [ref=f11e62] [cursor=pointer]:
+                - /url: /dashboard
+            - listitem [aria-hidden] [ref=f11e63]
+            - listitem [ref=f11e66]:
+              - link "Sections" [disabled] [ref=f11e67]
+      - button "Notifications" [ref=f11e69]
+    - generic [ref=f11e73]:
+      - link "Back to Sections" [ref=f11e74] [cursor=pointer]:
+        - /url: /sections
+      - generic [ref=f11e81]:
+        - heading "New Section" [level=1] [ref=f11e82]
+        - paragraph [ref=f11e83]: Create a new class section
+      - generic [ref=f11e84]:
+        - generic [ref=f11e85]:
+          - generic [ref=f11e86]: Section Name
+          - textbox "Section Name" [ref=f11e87]:
+            - /placeholder: e.g. BSIT 2-A
+        - generic [ref=f11e88]:
+          - generic [ref=f11e89]: Semester
+          - combobox [ref=f11e90]:
+            - generic: Select a semester
+        - generic [ref=f11e91]:
+          - generic [ref=f11e92]: Subject
+          - combobox [ref=f11e93]:
+            - generic: Select a subject
+        - generic [ref=f11e94]:
+          - generic [ref=f11e95]:
+            - generic [ref=f11e96]:
+              - text: Schedule
+              - generic [ref=f11e97]: (optional)
+            - textbox "Schedule (optional)" [ref=f11e98]:
+              - /placeholder: e.g. MWF 1:00–2:30 PM
+          - generic [ref=f11e99]:
+            - generic [ref=f11e100]:
+              - text: Room
+              - generic [ref=f11e101]: (optional)
+            - textbox "Room (optional)" [ref=f11e102]:
+              - /placeholder: e.g. Room 301
+        - generic [ref=f11e103]:
+          - button "Create Section" [ref=f11e104]
+          - link "Cancel" [ref=f11e105] [cursor=pointer]:
+            - /url: /sections
+  - region "Notifications alt+T":
+    - list

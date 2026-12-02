@@ -31,7 +31,10 @@ const showAvatar = computed(
 
     <div class="grid flex-1 text-left text-sm leading-tight">
         <span class="truncate font-medium">{{ user.name }}</span>
-        <span class="truncate text-xs capitalize text-muted-foreground">
+        <span
+            class="truncate text-xs text-muted-foreground in-data-[sidebar=menu-button]:text-sidebar-foreground/70"
+            :class="{ capitalize: !showEmail }"
+        >
             {{ showEmail ? user.email : user.role }}
         </span>
     </div>

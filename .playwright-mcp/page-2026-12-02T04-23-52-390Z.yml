@@ -1,0 +1,76 @@
+- generic [ref=f7e3]:
+  - generic [ref=f7e6]:
+    - list [ref=f7e8]:
+      - listitem [ref=f7e9]:
+        - link "Go to dashboard" [ref=f7e10] [cursor=pointer]:
+          - /url: /dashboard
+          - img "FacultyHUB LMS" [ref=f7e11]
+    - generic [ref=f7e13]:
+      - generic [ref=f7e14]: Administration
+      - list [ref=f7e15]:
+        - listitem [ref=f7e16]:
+          - link "Home" [ref=f7e17] [cursor=pointer]:
+            - /url: /
+        - listitem [ref=f7e22]:
+          - link "Dashboard" [ref=f7e23] [cursor=pointer]:
+            - /url: /admin/dashboard
+        - listitem [ref=f7e30]:
+          - link "Users" [ref=f7e31] [cursor=pointer]:
+            - /url: /admin/users
+        - listitem [ref=f7e38]:
+          - link "Reports" [ref=f7e39] [cursor=pointer]:
+            - /url: /admin/reports
+        - listitem [ref=f7e43]:
+          - link "AI Settings" [ref=f7e44] [cursor=pointer]:
+            - /url: /admin/ai-settings
+        - listitem [ref=f7e49]:
+          - link "Semesters" [ref=f7e50] [cursor=pointer]:
+            - /url: /admin/semesters
+    - list [ref=f7e55]:
+      - listitem [ref=f7e56]:
+        - button "AU Admin User admin" [ref=f7e57]:
+          - generic [ref=f7e58]: AU
+          - generic [ref=f7e60]:
+            - generic [ref=f7e61]: Admin User
+            - generic [ref=f7e62]: admin
+  - main [ref=f7e66]:
+    - generic [ref=f7e67]:
+      - generic [ref=f7e68]:
+        - button "Toggle sidebar" [ref=f7e69]
+        - button "Switch workspace" [ref=f7e71]:
+          - generic [ref=f7e74]: Administration
+        - navigation "breadcrumb" [ref=f7e79]:
+          - list [ref=f7e80]:
+            - listitem [ref=f7e81]:
+              - link "Admin Panel" [disabled] [ref=f7e82]
+      - button "Notifications" [ref=f7e84]
+    - generic [ref=f7e88]:
+      - generic [ref=f7e89]:
+        - generic [ref=f7e94]:
+          - heading "Admin Dashboard" [level=1] [ref=f7e95]
+          - paragraph [ref=f7e96]: Analytics and system monitoring · All semesters
+        - generic [ref=f7e97]:
+          - link "Manage Users" [ref=f7e98] [cursor=pointer]:
+            - /url: /admin/users
+          - link "View Reports" [ref=f7e99] [cursor=pointer]:
+            - /url: /admin/reports
+      - generic [ref=f7e101]:
+        - generic [ref=f7e102]:
+          - generic [ref=f7e103]:
+            - generic [ref=f7e104]: Semester
+            - combobox "Semester" [ref=f7e105]:
+              - option "All semesters" [selected]
+          - generic [ref=f7e106]:
+            - generic [ref=f7e107]: From date
+            - textbox "From date" [ref=f7e108]
+          - generic [ref=f7e109]:
+            - generic [ref=f7e110]: Through date
+            - textbox "Through date" [ref=f7e111]
+          - generic [ref=f7e112]:
+            - button "Apply filters" [disabled]
+            - button "Reset" [disabled]
+        - paragraph [ref=f7e113]: Date ranges use creation dates for users, sections, enrollments, assignments, and AI runs; submission dates for submissions; and update dates for released grades.
+      - status [ref=f7e114]:
+        - generic [ref=f7e115]: Loading admin dashboard metrics and charts.
+  - region "Notifications alt+T":
+    - list

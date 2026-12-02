@@ -1,0 +1,113 @@
+- generic:
+  - generic:
+    - generic:
+      - banner [aria-hidden]:
+        - generic:
+          - link:
+            - /url: /my-sections
+            - generic:
+              - generic: Faculty LMS
+              - generic: Student learning portal
+          - generic:
+            - button:
+              - generic: "5"
+            - button [expanded]:
+              - generic: J
+              - generic:
+                - generic: Juan Dela Cruz
+                - generic: Student
+      - navigation [aria-hidden]:
+        - generic:
+          - link:
+            - /url: /my-sections
+            - text: My classes
+          - link:
+            - /url: /my-sections/browse
+            - text: Browse classes
+      - main [aria-hidden]:
+        - generic:
+          - generic:
+            - generic: JD
+            - generic:
+              - heading [level=1]: Juan Dela Cruz
+              - paragraph: · BSIT · Year 2
+          - generic:
+            - heading [level=2]: My Enrolled Sections
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - heading [level=3]: ITE 325
+                    - generic: 2025-2026
+                  - paragraph: Application Development & Emerging Technologies
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic: Section
+                      - generic: BSIS 3A1
+                    - generic:
+                      - generic: Semester
+                      - generic: 2nd Semester 2025-2026
+                  - generic:
+                    - link:
+                      - /url: /my-sections/eyJpdiI6ImxDRmVrRGk1M3VIMlpZejIvWC9TTHc9PSIsInZhbHVlIjoiVFF6amtreE1sUm1QcXhYQXRJQ0ZXdz09IiwibWFjIjoiZjIwZGVmNzMxNDdkYjBiYTg0MThiODk0NjlkZTkzYjY4NmZjZDNmNzM5MGEyZWQ1NmY5ODk0NWQyYzRhY2IyNCIsInRhZyI6IiJ9
+                      - text: Modules
+                    - link:
+                      - /url: /my-sections/eyJpdiI6ImxDRmVrRGk1M3VIMlpZejIvWC9TTHc9PSIsInZhbHVlIjoiVFF6amtreE1sUm1QcXhYQXRJQ0ZXdz09IiwibWFjIjoiZjIwZGVmNzMxNDdkYjBiYTg0MThiODk0NjlkZTkzYjY4NmZjZDNmNzM5MGEyZWQ1NmY5ODk0NWQyYzRhY2IyNCIsInRhZyI6IiJ9/grades
+                      - text: Grades
+              - generic:
+                - generic:
+                  - generic:
+                    - heading [level=3]: ITE 325
+                    - generic: 2026-2027
+                  - paragraph: Application Development & Emerging Technologies
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic: Section
+                      - generic: BSIS 3A
+                    - generic:
+                      - generic: Semester
+                      - generic: 1st Semester 2026-2027
+                  - generic:
+                    - link:
+                      - /url: /my-sections/eyJpdiI6IlFlekpKOXBQQ1lyS0xHbXdTZXJ0d2c9PSIsInZhbHVlIjoibDJsaUdSdy9weFdwREFiT09aYjZ6UT09IiwibWFjIjoiOWU2NzM5YTIwYzAxNmZjZGZiM2NhMDE4NzU2YzcwMzhhYzg0MGZiZGRiZWNjNjFiZTJmZTY0MDg3NTE5YTczYiIsInRhZyI6IiJ9
+                      - text: Modules
+                    - link:
+                      - /url: /my-sections/eyJpdiI6IlFlekpKOXBQQ1lyS0xHbXdTZXJ0d2c9PSIsInZhbHVlIjoibDJsaUdSdy9weFdwREFiT09aYjZ6UT09IiwibWFjIjoiOWU2NzM5YTIwYzAxNmZjZGZiM2NhMDE4NzU2YzcwMzhhYzg0MGZiZGRiZWNjNjFiZTJmZTY0MDg3NTE5YTczYiIsInRhZyI6IiJ9/grades
+                      - text: Grades
+              - generic:
+                - generic:
+                  - generic:
+                    - heading [level=3]: ITE 215
+                    - generic: 2026-2027
+                  - paragraph: INSTALLATION OF HARDWARE AND SOFTWARE
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic: Section
+                      - generic: BSIS 2A
+                    - generic:
+                      - generic: Semester
+                      - generic: 1st Semester 2026-2027
+                  - generic:
+                    - link:
+                      - /url: /my-sections/eyJpdiI6IjZOZXMwZzkxWXFtZkoyRUJ4aStKeGc9PSIsInZhbHVlIjoiaUt2QzdwS2RVekJBZ3dKdm1RcXNBQT09IiwibWFjIjoiNzdkY2IxNmQxNTUxOWMzNjFkY2I3NTE5MDg4MTliZjc2NDk4YWYzNjBiMWNiMzEwODRmMTJlNDQ1MzcyNzNiMCIsInRhZyI6IiJ9
+                      - text: Modules
+                    - link:
+                      - /url: /my-sections/eyJpdiI6IjZOZXMwZzkxWXFtZkoyRUJ4aStKeGc9PSIsInZhbHVlIjoiaUt2QzdwS2RVekJBZ3dKdm1RcXNBQT09IiwibWFjIjoiNzdkY2IxNmQxNTUxOWMzNjFkY2I3NTE5MDg4MTliZjc2NDk4YWYzNjBiMWNiMzEwODRmMTJlNDQ1MzcyNzNiMCIsInRhZyI6IiJ9/grades
+                      - text: Grades
+      - region "Notifications alt+T":
+        - list
+  - menu "Open account menu" [active] [ref=f12e55]:
+    - generic [ref=f12e57]:
+      - generic [ref=f12e58]: JC
+      - generic [ref=f12e60]:
+        - generic [ref=f12e61]: Juan Dela Cruz
+        - generic [ref=f12e62]: student@lms.test
+    - separator [ref=f12e63]
+    - group [ref=f12e64]:
+      - menuitem "My profile" [ref=f12e65] [cursor=pointer]
+      - menuitem "Settings" [ref=f12e66] [cursor=pointer]
+    - separator [ref=f12e67]
+    - menuitem "Log out" [ref=f12e68] [cursor=pointer]

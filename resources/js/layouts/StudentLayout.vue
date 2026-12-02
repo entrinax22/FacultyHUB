@@ -5,10 +5,10 @@ import {
     ChevronDown,
     ChevronRight,
     Compass,
-    GraduationCap,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 
+import AppLogo from '@/components/AppLogo.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import {
     DropdownMenu,
@@ -44,28 +44,20 @@ const inBrowse = computed(() =>
 
 <template>
     <div class="min-h-screen bg-background text-foreground">
-        <header class="bg-[#153d34] text-white dark:bg-[#102b23]">
+        <header class="bg-sidebar text-sidebar-foreground">
             <div
                 class="mx-auto flex h-[72px] max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
             >
                 <Link
                     href="/my-sections"
-                    class="flex min-w-0 items-center gap-3"
+                    class="flex min-w-0 items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-primary"
+                    aria-label="FacultyHUB student portal, my classes"
                 >
+                    <AppLogo />
                     <span
-                        class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#d8e7b2] text-[#153d34]"
+                        class="hidden border-l border-sidebar-border pl-3 text-xs font-medium text-sidebar-foreground/75 sm:block"
+                        >Student portal</span
                     >
-                        <GraduationCap class="size-5" />
-                    </span>
-                    <span class="min-w-0">
-                        <span
-                            class="block truncate text-sm font-semibold tracking-wide sm:text-base"
-                            >Faculty LMS</span
-                        >
-                        <span class="hidden text-xs text-[#c4d5cc] sm:block"
-                            >Student learning portal</span
-                        >
-                    </span>
                 </Link>
 
                 <div class="flex shrink-0 items-center gap-1">
@@ -78,17 +70,17 @@ const inBrowse = computed(() =>
                         <DropdownMenuTrigger as-child>
                             <button
                                 type="button"
-                                class="flex max-w-[220px] items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-[#d8e7b2]"
+                                class="flex max-w-[220px] items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-primary"
                                 aria-label="Open account menu"
                             >
-                                <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#45685c] text-sm font-semibold">
+                                <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-sm font-semibold text-sidebar-accent-foreground">
                                     {{ user.name.slice(0, 1).toUpperCase() }}
                                 </span>
                                 <span class="hidden min-w-0 sm:block">
                                     <span class="block truncate text-sm font-medium">{{ user.name }}</span>
-                                    <span class="block text-xs text-[#c4d5cc]">Student</span>
+                                    <span class="block text-xs text-sidebar-foreground/75">Student</span>
                                 </span>
-                                <ChevronDown class="hidden size-4 text-[#c4d5cc] sm:block" />
+                                <ChevronDown class="hidden size-4 text-sidebar-foreground/75 sm:block" />
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" class="w-64">

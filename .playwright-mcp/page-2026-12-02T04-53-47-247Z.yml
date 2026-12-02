@@ -1,0 +1,153 @@
+- generic:
+  - generic:
+    - generic:
+      - generic [aria-hidden]:
+        - generic:
+          - generic:
+            - generic:
+              - list:
+                - listitem:
+                  - link:
+                    - /url: /dashboard
+            - generic:
+              - generic:
+                - generic: Administration
+                - list:
+                  - listitem:
+                    - link:
+                      - /url: /
+                      - generic: Home
+                  - listitem:
+                    - link:
+                      - /url: /admin/dashboard
+                      - generic: Dashboard
+                  - listitem:
+                    - link:
+                      - /url: /admin/users
+                      - generic: Users
+                  - listitem:
+                    - link:
+                      - /url: /admin/reports
+                      - generic: Reports
+                  - listitem:
+                    - link:
+                      - /url: /admin/ai-settings
+                      - generic: AI Settings
+                  - listitem:
+                    - link:
+                      - /url: /admin/semesters
+                      - generic: Semesters
+            - generic:
+              - list:
+                - listitem:
+                  - button:
+                    - generic: AU
+                    - generic:
+                      - generic: Admin User
+                      - generic: admin
+      - main [aria-hidden]:
+        - generic:
+          - generic:
+            - button:
+              - generic: Toggle sidebar
+            - button:
+              - generic: Administration
+            - generic:
+              - navigation:
+                - list:
+                  - listitem:
+                    - link:
+                      - /url: /dashboard
+                      - text: Dashboard
+                  - listitem [aria-hidden]
+                  - listitem:
+                    - link [disabled]: Semesters
+          - generic:
+            - button:
+              - generic: "1"
+        - generic:
+          - generic:
+            - generic:
+              - heading [level=1]: Semesters
+              - paragraph: 3 total semesters
+            - link:
+              - /url: /admin/semesters/create
+              - text: New Semester
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - textbox:
+                      - /placeholder: Search semester or school year…
+                  - button: Search
+              - generic:
+                - generic: Show
+                - combobox
+                - generic: entries
+            - generic:
+              - table:
+                - rowgroup:
+                  - row:
+                    - columnheader: Semester
+                    - columnheader: School Year
+                    - columnheader: Start Date
+                    - columnheader: End Date
+                    - columnheader: Status
+                    - columnheader: Actions
+                - rowgroup:
+                  - row:
+                    - cell:
+                      - generic:
+                        - paragraph: Summer
+                    - cell: 2026-2027
+                    - cell: Apr 30, 2027
+                    - cell: Jun 30, 2027
+                    - cell:
+                      - generic: Inactive
+                    - cell:
+                      - generic:
+                        - button
+                        - link:
+                          - /url: /admin/semesters/edit/eyJpdiI6ImpNdlZLWFNVSlVGcTA4WWloVGxrbWc9PSIsInZhbHVlIjoiUmFJeEl6YXhJbzYyUHN1ODZWUDV1QT09IiwibWFjIjoiZDRjNDEzZWEyYzA3ZmFhMjI3MTI2YjkyOWM5NDg1YzY0YzQwMmZkZDVmNDQ1NjQwOWVjNjcwNjJhOWY4OWQxYyIsInRhZyI6IiJ9
+                        - button
+                  - row:
+                    - cell:
+                      - generic:
+                        - paragraph: 1st Semester
+                    - cell: 2026-2027
+                    - cell: Aug 10, 2026
+                    - cell: Dec 18, 2026
+                    - cell:
+                      - generic: Active
+                    - cell:
+                      - generic:
+                        - link:
+                          - /url: /admin/semesters/edit/eyJpdiI6Ik4yZUxha3hiYUV0T3NFeW5va0lMdVE9PSIsInZhbHVlIjoiQWMvSUQwZXlpUGNKM3d2Rzd5anczUT09IiwibWFjIjoiYzI4NTI4YzQzYjQ2NzYxMGM3ZDQxNTVhMWMzOTgzZDdkMjg5NjU5YmEwYzY4MzhlOGI3MTk2MjA2ZWY5NzE1NSIsInRhZyI6IiJ9
+                  - row:
+                    - cell:
+                      - generic:
+                        - paragraph: 2nd Semester
+                    - cell: 2025-2026
+                    - cell: Jan 26, 2026
+                    - cell: May 31, 2026
+                    - cell:
+                      - generic: Inactive
+                    - cell:
+                      - generic:
+                        - button
+                        - link:
+                          - /url: /admin/semesters/edit/eyJpdiI6ImdiY0FMVnp6WjBvOGdGWUFES2p5M0E9PSIsInZhbHVlIjoiTXRIcnNpdDY3Y1F6ZzhhekdIbW5xUT09IiwibWFjIjoiMzNmYjRiOTRkYTg1NzQwODdlODYzMDdkZjUyNjkwY2M4NzUzZWNjNzM0Njg3MjRmNjU1OTgzYTM2NmZmMTUzYiIsInRhZyI6IiJ9
+                        - button
+            - generic:
+              - paragraph: Showing 1 to 3 of 3 results
+      - region "Notifications alt+T":
+        - list
+  - dialog "Delete semester" [ref=f19e126]:
+    - generic [ref=f19e127]:
+      - heading "Delete semester" [level=2] [ref=f19e128]
+      - paragraph [ref=f19e129]: Delete this semester? This cannot be undone.
+    - generic [ref=f19e130]:
+      - button "Cancel" [active] [ref=f19e131]
+      - button "Delete" [ref=f19e132]
+    - button "Close" [ref=f19e133]

@@ -4,10 +4,10 @@ import axios from 'axios';
 import { CalendarDays } from 'lucide-vue-next';
 import { ref } from 'vue';
 
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/FormField.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 
 import {
@@ -130,39 +130,16 @@ async function submit() {
         "
     />
 
-    <div
-        class="flex h-full flex-1 flex-col gap-6 p-4"
-    >
-        <!-- Page header -->
-        <div class="flex items-center gap-3">
-            <div
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"
-            >
-                <CalendarDays
-                    class="h-5 w-5 text-primary"
-                />
-            </div>
-
-            <div>
-                <h1 class="text-xl font-semibold">
-                    {{
-                        semester
-                            ? 'Edit Semester'
-                            : 'New Semester'
-                    }}
-                </h1>
-
-                <p
-                    class="text-sm text-muted-foreground"
-                >
-                    {{
-                        semester
-                            ? 'Update semester details'
-                            : 'Create a new academic semester'
-                    }}
-                </p>
-            </div>
-        </div>
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
+        <PageHeader
+            :title="semester ? 'Edit Semester' : 'New Semester'"
+            :description="
+                semester
+                    ? 'Update semester details'
+                    : 'Create a new academic semester'
+            "
+            :icon="CalendarDays"
+        />
 
         <!-- Form card -->
         <form
@@ -170,16 +147,22 @@ async function submit() {
             @submit.prevent="submit"
         >
             <!-- Semester Name -->
-            <div class="grid gap-1.5">
-                <Label>
-                    Semester Name
-                </Label>
-
+            <FormField
+                id="name"
+                label="Semester Name"
+                :error="errors.name"
+                required
+                v-slot="{ id, describedBy }"
+            >
                 <Select
                     v-model="form.name"
                     required
                 >
-                    <SelectTrigger>
+                    <SelectTrigger
+                        :id="id"
+                        :aria-describedby="describedBy"
+                        :aria-invalid="Boolean(errors.name)"
+                    >
                         <SelectValue
                             placeholder="Select semester"
                         />
@@ -195,66 +178,62 @@ async function submit() {
                         </SelectItem>
                     </SelectContent>
                 </Select>
-
-                <InputError
-                    :message="errors.name"
-                />
-            </div>
+            </FormField>
 
             <!-- School Year -->
-            <div class="grid gap-1.5">
-                <Label for="school_year">
-                    School Year
-                </Label>
-
+            <FormField
+                id="school_year"
+                label="School Year"
+                :error="errors.school_year"
+                required
+                v-slot="{ id, describedBy }"
+            >
                 <Input
-                    id="school_year"
+                    :id="id"
+                    :aria-describedby="describedBy"
+                    :aria-invalid="Boolean(errors.school_year)"
                     v-model="form.school_year"
                     placeholder="e.g. 2025-2026"
                     maxlength="20"
                     required
                 />
-
-                <InputError
-                    :message="errors.school_year"
-                />
-            </div>
+            </FormField>
 
             <!-- Dates -->
             <div class="grid grid-cols-2 gap-4">
-                <div class="grid gap-1.5">
-                    <Label for="start_date">
-                        Start Date
-                    </Label>
-
+                <FormField
+                    id="start_date"
+                    label="Start Date"
+                    :error="errors.start_date"
+                    required
+                    v-slot="{ id, describedBy }"
+                >
                     <Input
-                        id="start_date"
+                        :id="id"
+                        :aria-describedby="describedBy"
+                        :aria-invalid="Boolean(errors.start_date)"
                         v-model="form.start_date"
                         type="date"
                         required
                     />
+                </FormField>
 
-                    <InputError
-                        :message="errors.start_date"
-                    />
-                </div>
-
-                <div class="grid gap-1.5">
-                    <Label for="end_date">
-                        End Date
-                    </Label>
-
+                <FormField
+                    id="end_date"
+                    label="End Date"
+                    :error="errors.end_date"
+                    required
+                    v-slot="{ id, describedBy }"
+                >
                     <Input
-                        id="end_date"
+                        :id="id"
+                        :aria-describedby="describedBy"
+                        :aria-invalid="Boolean(errors.end_date)"
                         v-model="form.end_date"
                         type="date"
                         required
                     />
-
-                    <InputError
-                        :message="errors.end_date"
-                    />
-                </div>
+                </FormField>
             </div>
 
             <!-- Actions -->

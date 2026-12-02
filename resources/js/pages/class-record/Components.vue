@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+import { confirmAction } from '@/composables/useConfirmDialog';
 import {
     showApiToast,
     showApiError,
@@ -350,9 +351,12 @@ async function deleteComponent(
     name: string,
 ) {
     if (
-        !confirm(
-            `Remove "${name}"? All grades for this component will be deleted.`,
-        )
+        !(await confirmAction({
+            title: 'Remove component',
+            message: `Remove "${name}"? All grades for this component will be deleted.`,
+            confirmText: 'Remove',
+            destructive: true,
+        }))
     ) {
         return;
     }
@@ -1133,6 +1137,7 @@ function applyPreset(
                                 v-if="!comp.is_locked"
                                 variant="ghost"
                                 size="sm"
+                                aria-label="Edit component"
                                 @click="startEdit(comp)"
                             >
                                 <Pencil
@@ -1148,6 +1153,7 @@ function applyPreset(
                                 :disabled="
                                     deletingId === comp.id
                                 "
+                                aria-label="Delete component"
                                 @click="
                                     deleteComponent(
                                         comp.id,

@@ -112,7 +112,7 @@ onMounted(refresh);
 
 <template>
     <Head :title="'Plagiarism Report — ' + (assignment?.title ?? 'Assignment')" />
-    <div class="flex h-full flex-1 flex-col gap-6 p-4 sm:p-6">
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
         <SectionBackLink
             class="-mb-3"
             :href="`/assignments/${props.assignmentId}`"

@@ -3,17 +3,20 @@ import { Head, useForm } from '@inertiajs/vue3';
 import axios from 'axios';
 
 import {
-    Users,
-    Search,
-    Shield,
-    GraduationCap,
+    AlertCircle,
     BookOpen,
     CheckCircle,
+    GraduationCap,
+    Search,
+    Shield,
+    Users,
 } from 'lucide-vue-next';
 import { ref, onMounted } from 'vue';
 
 import BaseTable from '@/components/BaseTable.vue';
 
+import PageHeader from '@/components/PageHeader.vue';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -291,34 +294,19 @@ onMounted(() => {
 <template>
     <Head title="User Management" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
-        <!-- Header -->
-        <div class="flex items-center gap-3">
-            <div
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"
-            >
-                <Users class="h-5 w-5 text-primary" />
-            </div>
-
-            <div>
-                <h1 class="text-xl font-semibold">
-                    User Management
-                </h1>
-
-                <p class="text-sm text-muted-foreground">
-                    {{ pagination?.total ?? 0 }} total users
-                </p>
-            </div>
-        </div>
+        <PageHeader
+            title="User Management"
+            :description="`${pagination?.total ?? 0} total users`"
+            :icon="Users"
+        />
 
         <!-- Error -->
-        <div
-            v-if="error"
-            class="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-            {{ error }}
-        </div>
+        <Alert v-if="error" variant="destructive">
+            <AlertCircle />
+            <AlertDescription>{{ error }}</AlertDescription>
+        </Alert>
 
         <!-- Table -->
         <BaseTable
@@ -344,6 +332,7 @@ onMounted(() => {
                         <Input
                             v-model="search"
                             placeholder="Search name or email…"
+                            aria-label="Search users"
                             class="pl-9"
                             @keydown.enter="applyFilters"
                         />
@@ -354,7 +343,7 @@ onMounted(() => {
                         v-model="roleFilter"
                         @update:model-value="applyFilters"
                     >
-                        <SelectTrigger class="w-40">
+                        <SelectTrigger class="w-40" aria-label="Filter by role">
                             <SelectValue placeholder="All roles" />
                         </SelectTrigger>
 
@@ -430,6 +419,7 @@ onMounted(() => {
                         size="sm"
                         class="h-7 px-2 text-xs"
                         :disabled="roleForm.processing"
+                        aria-label="Save role"
                         @click="saveRole(row.id)"
                     >
                         <CheckCircle class="h-3.5 w-3.5" />
@@ -439,6 +429,7 @@ onMounted(() => {
                         size="sm"
                         variant="ghost"
                         class="h-7 px-2 text-xs"
+                        aria-label="Cancel role change"
                         @click="editingId = null"
                     >
                         ✕
@@ -468,16 +459,13 @@ onMounted(() => {
 
             <!-- Verified -->
             <template #cell-email_verified_at="{ row }">
-                <span
-                    v-if="row.email_verified_at"
-                    class="text-xs text-green-600"
-                >
+                <span v-if="row.email_verified_at" class="text-xs text-success">
                     Verified
                 </span>
 
                 <span
                     v-else
-                    class="text-xs text-orange-500"
+                    class="text-xs text-warning"
                 >
                     Unverified
                 </span>
@@ -486,7 +474,7 @@ onMounted(() => {
             <!-- Actions -->
             <template #cell-actions="{ row }">
                 <template v-if="profileEditingId === row.id">
-                    <Button size="sm" class="h-7 text-xs" :disabled="profileForm.processing" @click="saveProfile(row.id)">
+                    <Button size="sm" class="h-7 text-xs" :disabled="profileForm.processing" aria-label="Save profile" @click="saveProfile(row.id)">
                         <CheckCircle class="h-3.5 w-3.5" />
                     </Button>
                     <Button size="sm" variant="ghost" class="h-7 text-xs" @click="profileEditingId = null">Cancel</Button>

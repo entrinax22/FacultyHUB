@@ -139,7 +139,7 @@ async function showQuestion(index: number) {
                             class="w-4 shrink-0 text-xs font-semibold"
                             aria-hidden="true"
                         >
-                            {{ choice.is_selected ? 'â–º' : '' }}
+                            {{ choice.is_selected ? '►' : '' }}
                         </span>
                         <span class="min-w-0 flex-1 break-words">
                             {{ choice.choice_text }}

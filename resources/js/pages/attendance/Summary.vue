@@ -269,7 +269,7 @@ onMounted(() => {
     />
 
     <div
-        class="flex h-full flex-1 flex-col gap-6 p-4"
+        class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6"
     >
         <!-- ============================================================ -->
         <!-- Header -->
@@ -490,7 +490,7 @@ onMounted(() => {
 
             <div
                 v-else
-                class="overflow-hidden rounded-xl border"
+                class="overflow-x-auto rounded-xl border print:overflow-visible"
             >
                 <!-- Print Header -->
 

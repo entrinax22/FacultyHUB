@@ -1,0 +1,27 @@
+[  113731ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/appearance/index.ts?t=1796185545198:1
+[  113733ms] [ERROR] [vite] Failed to reload /resources/js/layouts/settings/Layout.vue. This could be due to syntax errors or importing non-existent modules. (see errors above) @ http://[::1]:5173/@vite/client:929
+[  113741ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/profile/index.ts?t=1796185545223:1
+[  113741ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/security/index.ts?t=1796185545234:1
+[  113764ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/index.ts?t=1796185545214:1
+[  113765ms] [ERROR] [vite] Failed to reload /resources/js/components/UserMenuContent.vue. This could be due to syntax errors or importing non-existent modules. (see errors above) @ http://[::1]:5173/@vite/client:929
+[  113772ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/security/index.ts?t=1796185545234:1
+[  113775ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/profile/index.ts?t=1796185545223:1
+[  113801ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/appearance/index.ts?t=1796185545198:1
+[  113801ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/profile/index.ts?t=1796185545223:1
+[  113802ms] [ERROR] [vite] Failed to reload /resources/js/layouts/settings/Layout.vue. This could be due to syntax errors or importing non-existent modules. (see errors above) @ http://[::1]:5173/@vite/client:929
+[  113802ms] [ERROR] [vite] Failed to reload /resources/js/components/UserMenuContent.vue. This could be due to syntax errors or importing non-existent modules. (see errors above) @ http://[::1]:5173/@vite/client:929
+[  113807ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/security/index.ts?t=1796185545234:1
+[  113810ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/index.ts?t=1796185545214:1
+[  113827ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/index.ts?t=1796185545214:1
+[  113827ms] [ERROR] [vite] Failed to reload /resources/js/components/UserMenuContent.vue. This could be due to syntax errors or importing non-existent modules. (see errors above) @ http://[::1]:5173/@vite/client:929
+[  113831ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/profile/index.ts?t=1796185545223:1
+[  113832ms] [ERROR] [vite] Failed to reload /resources/js/layouts/settings/Layout.vue. This could be due to syntax errors or importing non-existent modules. (see errors above) @ http://[::1]:5173/@vite/client:929
+[  113836ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/security/index.ts?t=1796185545234:1
+[  113837ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/appearance/index.ts?t=1796185545198:1
+[  114364ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/profile/index.ts?t=1796185545223:1
+[  114365ms] [ERROR] [vite] Failed to reload /resources/js/components/UserMenuContent.vue. This could be due to syntax errors or importing non-existent modules. (see errors above) @ http://[::1]:5173/@vite/client:929
+[  114374ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/security/index.ts?t=1796185545234:1
+[  114427ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/profile/index.ts?t=1796185545223:1
+[  114427ms] [ERROR] [vite] Failed to reload /resources/js/components/UserMenuContent.vue. This could be due to syntax errors or importing non-existent modules. (see errors above) @ http://[::1]:5173/@vite/client:929
+[  114429ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://[::1]:5173/resources/js/routes/security/index.ts?t=1796185545234:1
+[  178479ms] [ERROR] Failed to load resource: the server responded with a status of 409 (Conflict) @ http://127.0.0.1:8000/:1

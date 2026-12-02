@@ -4,10 +4,10 @@ import axios from 'axios';
 import { BookMarked } from 'lucide-vue-next';
 import { ref } from 'vue';
 
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/FormField.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 import {
     showApiToast,
@@ -154,30 +154,17 @@ async function submit() {
 <template>
     <Head :title="subject ? 'Edit Subject' : 'New Subject'" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
-        <!-- Header -->
-        <div class="flex items-center gap-3">
-            <div
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"
-            >
-                <BookMarked class="h-5 w-5 text-primary" />
-            </div>
-
-            <div>
-                <h1 class="text-xl font-semibold">
-                    {{ subject ? 'Edit Subject' : 'New Subject' }}
-                </h1>
-
-                <p class="text-sm text-muted-foreground">
-                    {{
-                        subject
-                            ? 'Update subject details'
-                            : 'Add a new subject to the system'
-                    }}
-                </p>
-            </div>
-        </div>
+        <PageHeader
+            :title="subject ? 'Edit Subject' : 'New Subject'"
+            :description="
+                subject
+                    ? 'Update subject details'
+                    : 'Add a new subject to the system'
+            "
+            :icon="BookMarked"
+        />
 
         <!-- Form -->
         <form
@@ -186,65 +173,73 @@ async function submit() {
         >
 
             <!-- Subject Code -->
-            <div class="grid gap-1.5">
-                <Label for="code">
-                    Subject Code
-                </Label>
-
+            <FormField
+                id="code"
+                label="Subject Code"
+                :error="errors.code"
+                required
+                v-slot="{ id, describedBy }"
+            >
                 <Input
-                    id="code"
+                    :id="id"
+                    :aria-describedby="describedBy"
+                    :aria-invalid="Boolean(errors.code)"
                     v-model="form.code"
                     placeholder="e.g. IT 224"
                     required
                 />
-
-                <InputError :message="errors.code" />
-            </div>
+            </FormField>
 
             <!-- Subject Name -->
-            <div class="grid gap-1.5">
-                <Label for="name">
-                    Subject Name
-                </Label>
-
+            <FormField
+                id="name"
+                label="Subject Name"
+                :error="errors.name"
+                required
+                v-slot="{ id, describedBy }"
+            >
                 <Input
-                    id="name"
+                    :id="id"
+                    :aria-describedby="describedBy"
+                    :aria-invalid="Boolean(errors.name)"
                     v-model="form.name"
                     placeholder="e.g. Web Development"
                     required
                 />
-
-                <InputError :message="errors.name" />
-            </div>
+            </FormField>
 
             <!-- Description -->
-            <div class="grid gap-1.5">
-                <Label for="description">
-                    Description
-                    <span class="text-muted-foreground">
-                        (optional)
-                    </span>
-                </Label>
-
+            <FormField
+                id="description"
+                label="Description"
+                hint="Optional"
+                :error="errors.description"
+                v-slot="{ id, describedBy }"
+            >
                 <textarea
-                    id="description"
+                    :id="id"
+                    :aria-describedby="describedBy"
+                    :aria-invalid="Boolean(errors.description)"
                     v-model="form.description"
                     rows="3"
                     placeholder="Brief description of this subject"
                     class="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 ></textarea>
-
-                <InputError :message="errors.description" />
-            </div>
+            </FormField>
 
             <!-- Units -->
-            <div class="grid max-w-[140px] gap-1.5">
-                <Label for="units">
-                    Units
-                </Label>
-
+            <FormField
+                id="units"
+                label="Units"
+                :error="errors.units"
+                required
+                class="max-w-[140px]"
+                v-slot="{ id, describedBy }"
+            >
                 <Input
-                    id="units"
+                    :id="id"
+                    :aria-describedby="describedBy"
+                    :aria-invalid="Boolean(errors.units)"
                     type="number"
                     v-model.number="form.units"
                     min="0.5"
@@ -252,9 +247,7 @@ async function submit() {
                     step="0.5"
                     required
                 />
-
-                <InputError :message="errors.units" />
-            </div>
+            </FormField>
 
             <!-- Buttons -->
             <div class="flex gap-3 border-t pt-5">

@@ -6,6 +6,7 @@ import { ref, computed, onMounted } from 'vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { confirmAction } from '@/composables/useConfirmDialog';
 import { showApiToast, showApiError } from '@/lib/flashToast';
 
 /*
@@ -486,7 +487,14 @@ const hasPeriods = computed(() =>
 async function releaseAll() {
     console.log('1. releaseAll() called');
 
-    if (!confirm('Release all component grades to students?')) {
+    if (
+        !(await confirmAction({
+            title: 'Release grades',
+            message: 'Release all component grades to students?',
+            confirmText: 'Release',
+            initialFocus: 'cancel',
+        }))
+    ) {
         console.log('2. User cancelled');
 
         return;
@@ -616,7 +624,7 @@ const passingCount = computed(
 <template>
     <Head :title="`Class Record — ${section.name}`" />
 
-    <div class="flex h-full flex-1 flex-col gap-4 p-4">
+    <div class="flex h-full flex-1 flex-col gap-4 p-3 sm:p-4 lg:p-6">
         <!-- Header -->
         <SectionBackLink
             class="-mb-3 print:hidden"

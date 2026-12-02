@@ -4,11 +4,11 @@ import axios from 'axios';
 import { GraduationCap } from 'lucide-vue-next';
 import { ref } from 'vue';
 
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/FormField.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 import {
     Select,
@@ -124,7 +124,7 @@ async function submit() {
         "
     />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
         <!-- Header -->
         <SectionBackLink
@@ -132,32 +132,13 @@ async function submit() {
             :href="studentBackHref"
             :label="sectionContextId ? 'Back to Student' : 'Back to Students'"
         />
-        <div class="flex flex-wrap items-center gap-3">
-
-            <div
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"
-            >
-                <GraduationCap class="h-5 w-5 text-primary" />
-            </div>
-
-            <div>
-                <h1 class="text-xl font-semibold">
-                    {{
-                        isEdit
-                            ? 'Edit Student'
-                            : 'Add Student'
-                    }}
-                </h1>
-
-                <p class="text-sm text-muted-foreground">
-                    {{
-                        isEdit
-                            ? 'Update student information'
-                            : 'Register a new student'
-                    }}
-                </p>
-            </div>
-        </div>
+        <PageHeader
+            :title="isEdit ? 'Edit Student' : 'Add Student'"
+            :description="
+                isEdit ? 'Update student information' : 'Register a new student'
+            "
+            :icon="GraduationCap"
+        />
 
         <!-- Form -->
         <form
@@ -166,76 +147,80 @@ async function submit() {
         >
 
             <!-- Student Number -->
-            <div class="grid gap-1.5">
-                <Label for="student_no">
-                    Student Number
-                </Label>
-
+            <FormField
+                id="student_no"
+                label="Student Number"
+                :error="errors.student_no"
+                required
+                v-slot="{ id, describedBy }"
+            >
                 <Input
-                    id="student_no"
+                    :id="id"
+                    :aria-describedby="describedBy"
+                    :aria-invalid="Boolean(errors.student_no)"
                     v-model="form.student_no"
                     placeholder="e.g. 2023-00001"
                     required
                     :disabled="processing"
                     @input="clearError('student_no')"
                 />
-
-                <InputError
-                    :message="errors.student_no"
-                />
-            </div>
+            </FormField>
 
             <!-- First Name + Last Name -->
             <div class="grid grid-cols-2 gap-4">
 
-                <div class="grid gap-1.5">
-                    <Label for="first_name">
-                        First Name
-                    </Label>
-
+                <FormField
+                    id="first_name"
+                    label="First Name"
+                    :error="errors.first_name"
+                    required
+                    v-slot="{ id, describedBy }"
+                >
                     <Input
-                        id="first_name"
+                        :id="id"
+                        :aria-describedby="describedBy"
+                        :aria-invalid="Boolean(errors.first_name)"
                         v-model="form.first_name"
                         placeholder="Juan"
                         required
                         :disabled="processing"
                         @input="clearError('first_name')"
                     />
+                </FormField>
 
-                    <InputError
-                        :message="errors.first_name"
-                    />
-                </div>
-
-                <div class="grid gap-1.5">
-                    <Label for="last_name">
-                        Last Name
-                    </Label>
-
+                <FormField
+                    id="last_name"
+                    label="Last Name"
+                    :error="errors.last_name"
+                    required
+                    v-slot="{ id, describedBy }"
+                >
                     <Input
-                        id="last_name"
+                        :id="id"
+                        :aria-describedby="describedBy"
+                        :aria-invalid="Boolean(errors.last_name)"
                         v-model="form.last_name"
                         placeholder="Dela Cruz"
                         required
                         :disabled="processing"
                         @input="clearError('last_name')"
                     />
-
-                    <InputError
-                        :message="errors.last_name"
-                    />
-                </div>
+                </FormField>
 
             </div>
 
             <!-- Email -->
-            <div class="grid gap-1.5">
-                <Label for="email">
-                    Email Address
-                </Label>
-
+            <FormField
+                id="email"
+                label="Email Address"
+                :error="errors.email"
+                required
+                v-slot="{ id, describedBy }"
+            >
                 <Input
-                    id="email"
+                    :id="id"
+                    :aria-describedby="describedBy"
+                    :aria-invalid="Boolean(errors.email)"
                     type="email"
                     v-model="form.email"
                     placeholder="juan@school.edu.ph"
@@ -243,47 +228,48 @@ async function submit() {
                     :disabled="processing"
                     @input="clearError('email')"
                 />
-
-                <InputError
-                    :message="errors.email"
-                />
-            </div>
+            </FormField>
 
             <!-- Course + Year Level -->
             <div class="grid grid-cols-2 gap-4">
 
                 <!-- Course -->
-                <div class="grid gap-1.5">
-                    <Label for="course">
-                        Course / Program
-                    </Label>
-
+                <FormField
+                    id="course"
+                    label="Course / Program"
+                    :error="errors.course"
+                    required
+                    v-slot="{ id, describedBy }"
+                >
                     <Input
-                        id="course"
+                        :id="id"
+                        :aria-describedby="describedBy"
+                        :aria-invalid="Boolean(errors.course)"
                         v-model="form.course"
                         placeholder="e.g. BSIT"
                         required
                         :disabled="processing"
                         @input="clearError('course')"
                     />
-
-                    <InputError
-                        :message="errors.course"
-                    />
-                </div>
+                </FormField>
 
                 <!-- Year Level -->
-                <div class="grid gap-1.5">
-                    <Label>
-                        Year Level
-                    </Label>
-
+                <FormField
+                    id="year-level"
+                    label="Year Level"
+                    :error="errors.year_level"
+                    v-slot="{ id, describedBy }"
+                >
                     <Select
                         v-model="form.year_level"
                         :disabled="processing"
                         @update:model-value="clearError('year_level')"
                     >
-                        <SelectTrigger>
+                        <SelectTrigger
+                            :id="id"
+                            :aria-describedby="describedBy"
+                            :aria-invalid="Boolean(errors.year_level)"
+                        >
                             <SelectValue
                                 placeholder="Select year"
                             />
@@ -311,11 +297,7 @@ async function submit() {
                             </SelectItem>
                         </SelectContent>
                     </Select>
-
-                    <InputError
-                        :message="errors.year_level"
-                    />
-                </div>
+                </FormField>
 
             </div>
 

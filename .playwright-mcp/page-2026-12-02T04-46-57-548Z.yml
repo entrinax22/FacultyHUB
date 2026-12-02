@@ -1,0 +1,108 @@
+- generic [ref=f17e3]:
+  - banner [ref=f17e4]:
+    - generic [ref=f17e5]:
+      - link "Faculty LMS Student learning portal" [ref=f17e6] [cursor=pointer]:
+        - /url: /my-sections
+        - generic [ref=f17e11]:
+          - generic [ref=f17e12]: Faculty LMS
+          - generic [ref=f17e13]: Student learning portal
+      - generic [ref=f17e14]:
+        - button "Notifications, 5 unread" [ref=f17e161]:
+          - generic [ref=f17e162]: "5"
+        - button "Open account menu" [ref=f17e19]:
+          - generic [ref=f17e20]: J
+          - generic [ref=f17e21]:
+            - generic [ref=f17e22]: Juan Dela Cruz
+            - generic [ref=f17e23]: Student
+  - navigation "Student navigation" [ref=f17e26]:
+    - generic [ref=f17e27]:
+      - link "My classes" [ref=f17e28] [cursor=pointer]:
+        - /url: /my-sections
+      - link "Browse classes" [ref=f17e31] [cursor=pointer]:
+        - /url: /my-sections/browse
+  - main [ref=f17e35]:
+    - navigation "Breadcrumb" [ref=f17e36]:
+      - list [ref=f17e37]:
+        - listitem [ref=f17e38]:
+          - link "My Classes" [ref=f17e39] [cursor=pointer]:
+            - /url: /my-sections
+        - listitem [ref=f17e163]:
+          - generic [ref=f17e166]: Submission Result
+    - generic [ref=f17e168]:
+      - generic [ref=f17e169]:
+        - link "Back to assignments" [ref=f17e170] [cursor=pointer]:
+          - /url: /my-sections/eyJpdiI6ImdvaHk0NnFaZXR1Qk9uSytGL1pTYXc9PSIsInZhbHVlIjoiVzZWQUJUaEZWVHNJOHgzQjBQNXVVdz09IiwibWFjIjoiOWI2MjVmNTRhZjMyNjY3YTJmN2U2YTVmNmUwMWVjY2FjOTU5NzYwYjRiN2M5ZGM5YWVmOTI5NzkxMGQ1MTMzNSIsInRhZyI6IiJ9/assignments
+        - generic [ref=f17e172]:
+          - heading "Quantitative Methods Midterm Examination" [level=1] [ref=f17e173]
+          - paragraph [ref=f17e174]: ITE 325 · BSIS 3A
+          - paragraph [ref=f17e175]: Submitted 10/30/2026, 3:02:22 PM
+      - generic [ref=f17e176]:
+        - generic [ref=f17e177]:
+          - generic [ref=f17e178]:
+            - paragraph [ref=f17e179]: Your Grade
+            - generic [ref=f17e180]:
+              - generic [ref=f17e181]: "26.92"
+              - generic [ref=f17e182]: / 100
+              - generic [ref=f17e183]: 26.9%
+          - generic [ref=f17e184]: approved
+        - paragraph [ref=f17e185]: 7/26 correct answers
+      - generic [ref=f17e186]:
+        - generic [ref=f17e187]:
+          - paragraph [ref=f17e188]: Your Answers
+          - paragraph [ref=f17e189]: The correct answers are shown.
+        - generic [ref=f17e190]:
+          - generic [ref=f17e191]:
+            - generic [ref=f17e192]:
+              - heading "Question 1 of 26" [level=3] [ref=f17e193]
+              - generic [ref=f17e194]: 1.00 pts
+            - generic [ref=f17e195]:
+              - paragraph [ref=f17e196]: 1. What is a model in the context of quantitative methods?
+              - generic [ref=f17e197]:
+                - generic [ref=f17e198]: A. A scaled object
+                - generic [ref=f17e200]:
+                  - generic [aria-hidden] [ref=f17e201]: ►
+                  - generic [ref=f17e202]: B. A simplified system representation
+                  - generic [ref=f17e203]: Your answer
+                  - generic [ref=f17e204]: Correct
+                - generic [ref=f17e205]: C. A replacement computer system
+                - generic [ref=f17e207]: D. An engineering equation
+              - generic [ref=f17e209]:
+                - button "Previous" [disabled]
+                - generic [aria-hidden] [ref=f17e210]: 1 / 26
+                - button "Next" [ref=f17e211]
+          - generic [ref=f17e212]:
+            - generic [ref=f17e213]:
+              - heading "Questions" [level=3] [ref=f17e214]
+              - paragraph [ref=f17e215]: 1 of 26 selected
+            - generic [ref=f17e216]:
+              - navigation "Question navigator" [ref=f17e217]:
+                - generic [ref=f17e218]:
+                  - button "Question 1, Correct, selected" [ref=f17e219]: "1"
+                  - button "Question 2, Correct" [ref=f17e220]: "2"
+                  - button "Question 3, Correct" [ref=f17e221]: "3"
+                  - button "Question 4, Incorrect" [ref=f17e222]: "4"
+                  - button "Question 5, Incorrect" [ref=f17e223]: "5"
+                  - button "Question 6, Incorrect" [ref=f17e224]: "6"
+                  - button "Question 7, Incorrect" [ref=f17e225]: "7"
+                  - button "Question 8, Correct" [ref=f17e226]: "8"
+                  - button "Question 9, Incorrect" [ref=f17e227]: "9"
+                  - button "Question 10, Correct" [ref=f17e228]: "10"
+                  - button "Question 11, Incorrect" [ref=f17e229]: "11"
+                  - button "Question 12, Correct" [ref=f17e230]: "12"
+                  - button "Question 13, Incorrect" [ref=f17e231]: "13"
+                  - button "Question 14, Incorrect" [ref=f17e232]: "14"
+                  - button "Question 15, Incorrect" [ref=f17e233]: "15"
+                  - button "Question 16, Incorrect" [ref=f17e234]: "16"
+                  - button "Question 17, Incorrect" [ref=f17e235]: "17"
+                  - button "Question 18, Incorrect" [ref=f17e236]: "18"
+                  - button "Question 19, Incorrect" [ref=f17e237]: "19"
+                  - button "Question 20, Incorrect" [ref=f17e238]: "20"
+                  - button "Question 21, Incorrect" [ref=f17e239]: "21"
+                  - button "Question 22, Incorrect" [ref=f17e240]: "22"
+                  - button "Question 23, Incorrect" [ref=f17e241]: "23"
+                  - button "Question 24, Correct" [ref=f17e242]: "24"
+                  - button "Question 25, Incorrect" [ref=f17e243]: "25"
+                  - button "Question 26, Incorrect" [ref=f17e244]: "26"
+              - paragraph [ref=f17e245]: Correctness is shown because the answer key has been released.
+  - region "Notifications alt+T":
+    - list

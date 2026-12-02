@@ -3,18 +3,21 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 
 import {
-    Plus,
-    Pencil,
-    Trash2,
-    Users,
     BookOpen,
-    Search,
     ChevronLeft,
     ChevronRight,
+    Layers,
     Loader2,
+    Pencil,
+    Plus,
+    Search,
+    Trash2,
+    Users,
 } from 'lucide-vue-next';
 import { computed, ref, onMounted, watch } from 'vue';
 
+import EmptyState from '@/components/EmptyState.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -26,6 +29,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 
+import { confirmAction } from '@/composables/useConfirmDialog';
 import { showApiToast, showApiError } from '@/lib/flashToast';
 
 /*
@@ -444,9 +448,12 @@ async function deleteSection(section: Section) {
         return;
     }
 
-    const confirmed = confirm(
-        'Delete this section? All enrollments will also be removed.',
-    );
+    const confirmed = await confirmAction({
+        title: 'Delete section',
+        message: 'Delete this section? All enrollments will also be removed.',
+        confirmText: 'Delete',
+        destructive: true,
+    });
 
     if (!confirmed) {
         return;
@@ -534,57 +541,57 @@ onMounted(() => {
         <!-- HEADER -->
         <!-- ========================================================= -->
 
-        <div
-            class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
+        <PageHeader
+            title="Sections"
+            description="Manage class sections per semester"
+            :icon="Layers"
+            class="sm:flex-col sm:items-stretch lg:flex-row lg:items-center"
         >
-            <div class="min-w-0">
-                <h1 class="text-xl font-semibold sm:text-2xl">Sections</h1>
+            <template #actions>
+                <div class="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
+                    <!-- Semester Filter -->
 
-                <p class="mt-1 text-xs text-muted-foreground sm:text-sm">
-                    Manage class sections per semester
-                </p>
-            </div>
-
-            <div class="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
-                <!-- Semester Filter -->
-
-                <Select
-                    :model-value="selectedSemesterId"
-                    @update:model-value="changeSemester"
-                >
-                    <SelectTrigger class="h-9 w-full sm:w-64">
-                        <SelectValue placeholder="Select semester" />
-                    </SelectTrigger>
-
-                    <SelectContent>
-                        <SelectItem
-                            v-for="semester in semesters"
-                            :key="semester.id"
-                            :value="semester.id"
+                    <Select
+                        :model-value="selectedSemesterId"
+                        @update:model-value="changeSemester"
+                    >
+                        <SelectTrigger
+                            class="h-9 w-full sm:w-64"
+                            aria-label="Filter by semester"
                         >
-                            {{ formatSemester(semester) }}
+                            <SelectValue placeholder="Select semester" />
+                        </SelectTrigger>
 
-                            <span
-                                v-if="semester.is_active"
-                                class="ml-1 text-xs text-green-600"
+                        <SelectContent>
+                            <SelectItem
+                                v-for="semester in semesters"
+                                :key="semester.id"
+                                :value="semester.id"
                             >
-                                (Active)
-                            </span>
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
+                                {{ formatSemester(semester) }}
 
-                <!-- New Section -->
+                                <span
+                                    v-if="semester.is_active"
+                                    class="ml-1 text-xs text-success"
+                                >
+                                    (Active)
+                                </span>
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
 
-                <Button as-child class="w-full sm:w-auto">
-                    <Link href="/sections/create">
-                        <Plus class="mr-2 h-4 w-4 shrink-0" />
+                    <!-- New Section -->
 
-                        New Section
-                    </Link>
-                </Button>
-            </div>
-        </div>
+                    <Button as-child class="w-full sm:w-auto">
+                        <Link href="/sections/create">
+                            <Plus class="mr-2 h-4 w-4 shrink-0" />
+
+                            New Section
+                        </Link>
+                    </Button>
+                </div>
+            </template>
+        </PageHeader>
 
         <!-- ========================================================= -->
         <!-- TOOLBAR -->
@@ -602,6 +609,7 @@ onMounted(() => {
                     v-model="search"
                     type="text"
                     placeholder="Search section, subject code or name, or faculty..."
+                    aria-label="Search sections"
                     class="h-10 w-full rounded-md border border-input bg-background pr-3 pl-9 text-sm transition outline-none focus:ring-1 focus:ring-ring"
                 />
             </div>
@@ -615,7 +623,10 @@ onMounted(() => {
                     :model-value="sectionScope"
                     @update:model-value="changeSectionScope"
                 >
-                    <SelectTrigger class="h-10 w-full shrink-0 sm:w-40">
+                    <SelectTrigger
+                        class="h-10 min-w-0 flex-1 sm:w-40 sm:flex-none"
+                        aria-label="Section scope"
+                    >
                         <SelectValue />
                     </SelectTrigger>
 
@@ -667,36 +678,27 @@ onMounted(() => {
         <!-- EMPTY STATE -->
         <!-- ========================================================= -->
 
-        <div
+        <EmptyState
             v-else-if="sections.length === 0"
-            class="flex min-h-48 items-center justify-center rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground sm:min-h-56"
-        >
-            <div>
-                <p>
-                    {{
-                        search || selectedSemesterId
-                            ? 'No sections found.'
-                            : isFaculty
-                              ? 'You do not have any sections yet.'
-                              : sectionScope === 'mine'
-                                ? 'You do not have any sections yet.'
-                                : 'No sections yet.'
-                    }}
-                </p>
-
-                <p
-                    v-if="
-                        !search &&
-                        !selectedSemesterId &&
-                        !isFaculty &&
-                        sectionScope === 'all'
-                    "
-                    class="mt-1"
-                >
-                    Create your first section to get started.
-                </p>
-            </div>
-        </div>
+            :icon="Layers"
+            :title="
+                search || selectedSemesterId
+                    ? 'No sections found.'
+                    : isFaculty
+                      ? 'You do not have any sections yet.'
+                      : sectionScope === 'mine'
+                        ? 'You do not have any sections yet.'
+                        : 'No sections yet.'
+            "
+            :description="
+                !search &&
+                !selectedSemesterId &&
+                !isFaculty &&
+                sectionScope === 'all'
+                    ? 'Create your first section to get started.'
+                    : undefined
+            "
+        />
 
         <!-- ========================================================= -->
         <!-- SECTION CARDS -->
@@ -920,7 +922,10 @@ onMounted(() => {
                         :model-value="String(pagination.per_page)"
                         @update:model-value="changePerPage"
                     >
-                        <SelectTrigger class="h-8 w-20">
+                        <SelectTrigger
+                            class="h-8 w-20"
+                            aria-label="Rows per page"
+                        >
                             <SelectValue />
                         </SelectTrigger>
 

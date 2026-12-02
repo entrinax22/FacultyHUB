@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, Inbox } from 'lucide-vue-next';
 import { computed } from 'vue';
+import EmptyState from '@/components/EmptyState.vue';
 
 type Column = {
     key: string;
@@ -239,6 +240,7 @@ function changePerPage(value: string) {
 
                 <select
                     :value="pagination?.per_page"
+                    aria-label="Rows per page"
                     :disabled="loading"
                     class="h-8 min-w-[70px] appearance-auto rounded-md border border-input bg-background px-2 text-sm font-medium text-foreground focus:ring-1 focus:ring-ring focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                     @change="
@@ -269,6 +271,8 @@ function changePerPage(value: string) {
             <div
                 v-if="loading"
                 class="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px]"
+                role="status"
+                aria-live="polite"
             >
                 <div
                     class="flex items-center gap-2 text-sm text-muted-foreground"
@@ -305,12 +309,13 @@ function changePerPage(value: string) {
                 <tbody class="divide-y">
                     <!-- Empty -->
                     <tr v-if="data.length === 0 && !loading">
-                        <td
-                            :colspan="columns.length"
-                            class="px-4 py-10 text-center text-muted-foreground"
-                        >
+                        <td :colspan="columns.length" class="p-0">
                             <slot name="empty">
-                                {{ emptyText }}
+                                <EmptyState
+                                    inset
+                                    :icon="Inbox"
+                                    :title="emptyText"
+                                />
                             </slot>
                         </td>
                     </tr>
@@ -381,6 +386,7 @@ function changePerPage(value: string) {
                     type="button"
                     class="inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-sm transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
                     :disabled="loading || pagination.current_page === 1"
+                    aria-label="Previous page"
                     @click="previousPage"
                 >
                     <ChevronLeft class="h-4 w-4" />
@@ -423,6 +429,7 @@ function changePerPage(value: string) {
                         loading ||
                         pagination.current_page === pagination.last_page
                     "
+                    aria-label="Next page"
                     @click="nextPage"
                 >
                     <ChevronRight class="h-4 w-4" />

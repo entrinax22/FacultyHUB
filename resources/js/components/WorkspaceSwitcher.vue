@@ -10,16 +10,12 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useCurrentUrl } from '@/composables/useCurrentUrl';
-import type { Auth, Workspace } from '@/types';
+import { useWorkspace } from '@/composables/useWorkspace';
+import type { Auth } from '@/types';
 
 const page = usePage();
 const auth = computed(() => page.props.auth as Auth);
-const { currentUrl } = useCurrentUrl();
-
-const activeWorkspace = computed<Workspace>(() =>
-    currentUrl.value.startsWith('/admin') ? 'administration' : 'teaching',
-);
+const { workspace: activeWorkspace } = useWorkspace();
 
 const workspaceLabel = computed(() =>
     activeWorkspace.value === 'administration' ? 'Administration' : 'My Teaching',

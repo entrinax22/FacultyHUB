@@ -1,0 +1,191 @@
+- generic:
+  - generic:
+    - generic:
+      - main [aria-hidden]:
+        - generic:
+          - generic:
+            - button:
+              - generic: Toggle sidebar
+            - button:
+              - generic: Administration
+            - generic:
+              - navigation:
+                - list:
+                  - listitem:
+                    - link:
+                      - /url: /admin
+                      - text: Admin Panel
+                  - listitem [aria-hidden]
+                  - listitem:
+                    - link [disabled]: Users
+          - generic:
+            - button:
+              - generic: "1"
+        - generic:
+          - generic:
+            - generic:
+              - heading [level=1]: User Management
+              - paragraph: 11 total users
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - textbox:
+                      - /placeholder: Search name or email…
+                  - combobox:
+                    - generic: All roles
+                  - button: Search
+              - generic:
+                - generic: Show
+                - combobox
+                - generic: entries
+            - generic:
+              - table:
+                - rowgroup:
+                  - row:
+                    - columnheader: User
+                    - columnheader: Role
+                    - columnheader: Actions
+                - rowgroup:
+                  - row:
+                    - cell:
+                      - paragraph: Admin User
+                      - paragraph: admin@lms.test
+                    - cell:
+                      - generic: admin
+                    - cell:
+                      - button: Edit
+                      - button: Change Role
+                  - row:
+                    - cell:
+                      - paragraph: Faculty User
+                      - paragraph: faculty@lms.test
+                    - cell:
+                      - generic: faculty
+                    - cell:
+                      - button: Edit
+                      - button: Change Role
+                  - row:
+                    - cell:
+                      - paragraph: Rhey Pantilo
+                      - paragraph: rpantilo@ssct.edu.ph
+                    - cell:
+                      - generic: faculty
+                    - cell:
+                      - button: Edit
+                      - button: Change Role
+                  - row:
+                    - cell:
+                      - paragraph: Darius Mcgee
+                      - paragraph: qyvyfe@mailinator.com
+                    - cell:
+                      - generic: student
+                    - cell:
+                      - button: Edit
+                      - button: Change Role
+                  - row:
+                    - cell:
+                      - paragraph: John Entrina
+                      - paragraph: mark.entrina123@gmail.com
+                    - cell:
+                      - generic: student
+                    - cell:
+                      - button: Edit
+                      - button: Change Role
+                  - row:
+                    - cell:
+                      - paragraph: John Mark Alipoyo Entrina
+                      - paragraph: mark.entrina12@gmail.com
+                    - cell:
+                      - generic: student
+                    - cell:
+                      - button: Edit
+                      - button: Change Role
+                  - row:
+                    - cell:
+                      - paragraph: John Mark Entrina
+                      - paragraph: jentrina@ssct.edu.ph
+                    - cell:
+                      - generic: student
+                    - cell:
+                      - button: Edit
+                      - button: Change Role
+                  - row:
+                    - cell:
+                      - paragraph: John Mark Wallace
+                      - paragraph: walajogaju@mailinator.com
+                    - cell:
+                      - generic: student
+                    - cell:
+                      - button: Edit
+                      - button: Change Role
+                  - row:
+                    - cell:
+                      - paragraph: Juan Dela Cruz
+                      - paragraph: student@lms.test
+                    - cell:
+                      - generic: student
+                    - cell:
+                      - button: Edit
+                      - button: Change Role
+                  - row:
+                    - cell:
+                      - paragraph: Mark Entrina
+                      - paragraph: entrinajohnmark01@gmail.com
+                    - cell:
+                      - generic: student
+                    - cell:
+                      - button: Edit
+                      - button: Change Role
+                  - row:
+                    - cell:
+                      - paragraph: Mark Entrina
+                      - paragraph: entrinajohnmark7@gmail.com
+                    - cell:
+                      - generic: student
+                    - cell:
+                      - button: Edit
+                      - button: Change Role
+            - generic:
+              - paragraph: Showing 1 to 11 of 11 results
+      - region "Notifications alt+T":
+        - list
+  - dialog "Sidebar" [ref=f5e67]:
+    - generic [ref=f5e68]:
+      - heading "Sidebar" [level=2]
+      - paragraph: Displays the mobile sidebar.
+    - generic [ref=f5e69]:
+      - list [ref=f5e71]:
+        - listitem [ref=f5e72]:
+          - link "Go to dashboard" [active] [ref=f5e73] [cursor=pointer]:
+            - /url: /dashboard
+            - img "FacultyHUB LMS" [ref=f5e74]
+      - generic [ref=f5e76]:
+        - generic [ref=f5e77]: Administration
+        - list [ref=f5e78]:
+          - listitem [ref=f5e79]:
+            - link "Home" [ref=f5e80] [cursor=pointer]:
+              - /url: /
+          - listitem [ref=f5e85]:
+            - link "Dashboard" [ref=f5e86] [cursor=pointer]:
+              - /url: /admin/dashboard
+          - listitem [ref=f5e93]:
+            - link "Users" [ref=f5e94] [cursor=pointer]:
+              - /url: /admin/users
+          - listitem [ref=f5e101]:
+            - link "Reports" [ref=f5e102] [cursor=pointer]:
+              - /url: /admin/reports
+          - listitem [ref=f5e106]:
+            - link "AI Settings" [ref=f5e107] [cursor=pointer]:
+              - /url: /admin/ai-settings
+          - listitem [ref=f5e112]:
+            - link "Semesters" [ref=f5e113] [cursor=pointer]:
+              - /url: /admin/semesters
+      - list [ref=f5e118]:
+        - listitem [ref=f5e119]:
+          - button "AU Admin User admin" [ref=f5e120]:
+            - generic [ref=f5e121]: AU
+            - generic [ref=f5e123]:
+              - generic [ref=f5e124]: Admin User
+              - generic [ref=f5e125]: admin

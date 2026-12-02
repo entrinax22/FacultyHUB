@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
                 type="button"
                 class="relative flex size-10 items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-2"
                 :class="variant === 'student'
-                    ? 'text-white hover:bg-white/10 focus-visible:ring-[#d8e7b2]'
+                    ? 'text-sidebar-foreground hover:bg-sidebar-accent focus-visible:ring-sidebar-primary'
                     : 'text-foreground hover:bg-accent focus-visible:ring-ring'"
                 :aria-label="`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`"
             >
@@ -159,7 +159,7 @@ onBeforeUnmount(() => {
                     v-if="unreadCount"
                     class="absolute top-0.5 right-0.5 flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-bold"
                     :class="variant === 'student'
-                        ? 'bg-[#d8e7b2] text-[#153d34]'
+                        ? 'bg-sidebar-primary text-sidebar-primary-foreground'
                         : 'bg-destructive text-destructive-foreground'"
                 >
                     {{ unreadCount > 9 ? '9+' : unreadCount }}

@@ -6,9 +6,9 @@ import {
     GraduationCap,
     Clock,
     Star,
-    AlertCircle,
 } from 'lucide-vue-next';
 
+import EmptyState from '@/components/EmptyState.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -120,9 +120,7 @@ function dueBadgeVariant(
 <template>
     <Head title="My Classes" />
 
-    <div
-        class="flex min-h-full flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6"
-    >
+    <div class="flex min-h-full flex-1 flex-col gap-5 sm:gap-6">
         <!-- ============================================================= -->
         <!-- STUDENT WELCOME -->
         <!-- ============================================================= -->
@@ -148,10 +146,17 @@ function dueBadgeVariant(
                 <p
                     class="mt-0.5 break-words text-xs text-muted-foreground sm:text-sm"
                 >
-                    {{ student.student_no }}
-                    ·
-                    {{ student.course }}
-                    · Year {{ student.year_level }}
+                    {{
+                        [
+                            student.student_no,
+                            student.course,
+                            student.year_level
+                                ? `Year ${student.year_level}`
+                                : null,
+                        ]
+                            .filter(Boolean)
+                            .join(' · ')
+                    }}
                 </p>
             </div>
         </div>
@@ -349,18 +354,15 @@ function dueBadgeVariant(
             </h2>
 
             <!-- Empty -->
-            <div
+            <EmptyState
                 v-if="enrollments.length === 0"
-                class="flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center"
+                :icon="BookOpen"
+                title="You are not enrolled in any sections yet."
             >
-                <AlertCircle
-                    class="mb-2 h-8 w-8 text-muted-foreground/40"
-                />
-
-                <p class="text-sm text-muted-foreground">
-                    You are not enrolled in any sections yet.
-                </p>
-            </div>
+                <Button variant="outline" size="sm" as-child>
+                    <Link href="/my-sections/browse">Browse classes</Link>
+                </Button>
+            </EmptyState>
 
             <!-- Section Cards -->
             <div

@@ -30,6 +30,12 @@
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
@@ -54,7 +60,7 @@
     ::before,
     ::backdrop,
     ::file-selector-button {
-        border-color: var(--color-gray-200, currentColor);
+        border-color: var(--color-border, currentColor);
     }
 }
 
@@ -225,19 +231,25 @@
     --card-foreground: hsl(142 25% 10%);
     --popover: hsl(0 0% 100%);
     --popover-foreground: hsl(142 25% 10%);
-    --primary: hsl(142 19% 57%);
-    --primary-foreground: hsl(0 0% 98%);
+    --primary: hsl(142 30% 32%);
+    --primary-foreground: hsl(0 0% 100%);
     --secondary: hsl(80 20% 92%);
     --secondary-foreground: hsl(142 25% 20%);
     --muted: hsl(80 15% 94%);
-    --muted-foreground: hsl(142 10% 45%);
+    --muted-foreground: hsl(142 10% 36%);
     --accent: hsl(74 74% 85%);
     --accent-foreground: hsl(142 30% 20%);
-    --destructive: hsl(0 84% 60%);
-    --destructive-foreground: hsl(0 0% 98%);
+    --destructive: hsl(0 72% 42%);
+    --destructive-foreground: hsl(0 0% 100%);
+    --success: hsl(142 60% 26%);
+    --success-foreground: hsl(0 0% 100%);
+    --warning: hsl(32 95% 31%);
+    --warning-foreground: hsl(0 0% 100%);
+    --info: hsl(205 80% 34%);
+    --info-foreground: hsl(0 0% 100%);
     --border: hsl(80 15% 88%);
-    --input: hsl(80 15% 88%);
-    --ring: hsl(142 19% 57%);
+    --input: hsl(142 8% 55%);
+    --ring: hsl(142 30% 32%);
     --chart-1: hsl(142 19% 57%);
     --chart-2: hsl(74 74% 65%);
     --chart-3: hsl(142 30% 35%);
@@ -267,14 +279,20 @@
     --secondary: hsl(142 15% 16%);
     --secondary-foreground: hsl(80 20% 90%);
     --muted: hsl(142 15% 14%);
-    --muted-foreground: hsl(80 10% 55%);
+    --muted-foreground: hsl(80 10% 60%);
     --accent: hsl(74 45% 28%);
     --accent-foreground: hsl(74 74% 90%);
-    --destructive: hsl(0 84% 60%);
-    --destructive-foreground: hsl(0 0% 98%);
+    --destructive: hsl(0 75% 68%);
+    --destructive-foreground: hsl(0 40% 10%);
+    --success: hsl(142 45% 58%);
+    --success-foreground: hsl(142 40% 8%);
+    --warning: hsl(38 90% 60%);
+    --warning-foreground: hsl(30 60% 10%);
+    --info: hsl(205 75% 68%);
+    --info-foreground: hsl(210 50% 10%);
     --border: hsl(142 15% 18%);
-    --input: hsl(142 15% 18%);
-    --ring: hsl(142 22% 55%);
+    --input: hsl(142 10% 42%);
+    --ring: hsl(142 32% 66%);
     --chart-1: hsl(142 22% 65%);
     --chart-2: hsl(74 50% 55%);
     --chart-3: hsl(142 30% 45%);
@@ -293,7 +311,7 @@
 
 @layer base {
     * {
-        @apply border-border outline-ring/50;
+        @apply border-border outline-ring;
     }
     body {
         @apply bg-background text-foreground;

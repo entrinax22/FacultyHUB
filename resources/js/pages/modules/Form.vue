@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { confirmAction } from '@/composables/useConfirmDialog';
 
 import {
     showApiToast,
@@ -126,7 +127,14 @@ function removeNewFile(index: number) {
 }
 
 async function removeExistingFile(fileId: string) {
-    if (!confirm('Remove this file?')) {
+    if (
+        !(await confirmAction({
+            title: 'Remove file',
+            message: 'Remove this file?',
+            confirmText: 'Remove',
+            destructive: true,
+        }))
+    ) {
         return;
     }
 
@@ -230,7 +238,7 @@ async function submit() {
 <template>
     <Head :title="module ? 'Edit Module' : 'New Module'" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
         <!-- Header -->
         <SectionBackLink
@@ -357,6 +365,7 @@ async function submit() {
                             type="button"
                             class="ml-3 shrink-0 text-destructive hover:text-destructive/80 disabled:opacity-50"
                             :disabled="processing"
+                            :aria-label="`Remove ${file.file_name}`"
                             @click="removeExistingFile(file.id)"
                         >
                             <X class="h-4 w-4" />
@@ -427,6 +436,7 @@ async function submit() {
                             type="button"
                             class="ml-3 shrink-0 text-muted-foreground hover:text-foreground"
                             :disabled="processing"
+                            :aria-label="`Remove ${name}`"
                             @click="removeNewFile(i)"
                         >
                             <X class="h-4 w-4" />

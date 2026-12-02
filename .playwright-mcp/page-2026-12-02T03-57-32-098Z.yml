@@ -1,0 +1,152 @@
+- generic:
+  - generic:
+    - generic:
+      - generic [aria-hidden]:
+        - generic:
+          - generic:
+            - generic:
+              - list:
+                - listitem:
+                  - link:
+                    - /url: /dashboard
+            - generic:
+              - generic:
+                - generic: Teaching
+                - list:
+                  - listitem:
+                    - link:
+                      - /url: /subjects
+                      - generic: Subjects
+                  - listitem:
+                    - link:
+                      - /url: /sections
+                      - generic: Sections
+                  - listitem:
+                    - link:
+                      - /url: /students
+                      - generic: Students
+            - generic:
+              - list:
+                - listitem:
+                  - button:
+                    - generic: AU
+                    - generic:
+                      - generic: Admin User
+                      - generic: admin
+      - main [aria-hidden]:
+        - generic:
+          - generic:
+            - button:
+              - generic: Toggle sidebar
+            - button:
+              - generic: My Teaching
+            - generic:
+              - navigation:
+                - list:
+                  - listitem:
+                    - link [disabled]: My profile
+          - generic:
+            - button:
+              - generic: "1"
+        - generic:
+          - generic:
+            - heading [level=2]: Settings
+            - paragraph: Manage your profile and account settings
+          - generic:
+            - complementary:
+              - navigation:
+                - link:
+                  - /url: /settings/profile
+                  - text: Profile
+                - link:
+                  - /url: /settings/security
+                  - text: Security
+                - link:
+                  - /url: /settings/appearance
+                  - text: Appearance
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic:
+                        - heading [level=1]: My profile
+                        - paragraph: Review your account details and keep your name up to date.
+                  - region:
+                    - generic: AU
+                    - generic:
+                      - paragraph: Admin User
+                      - paragraph:
+                        - generic: admin@lms.test
+                      - generic:
+                        - generic: Administrator
+                        - generic: Email verified
+                  - generic:
+                    - generic:
+                      - heading [level=2]: Personal information
+                      - paragraph: Your name appears on your classes, submissions, and records.
+                    - generic:
+                      - generic:
+                        - generic:
+                          - generic:
+                            - generic:
+                              - text: First name *
+                              - generic: (required)
+                            - textbox:
+                              - /placeholder: e.g. Maria
+                          - generic:
+                            - generic:
+                              - text: Last name *
+                              - generic: (required)
+                            - textbox:
+                              - /placeholder: e.g. Santos
+                          - generic:
+                            - generic: Middle name
+                            - textbox:
+                              - /placeholder: e.g. Reyes
+                            - paragraph: Optional. Leave blank if not applicable.
+                          - generic:
+                            - generic: Registered email address
+                            - textbox [disabled]: admin@lms.test
+                            - paragraph: Your email address is used to sign in and can't be changed here.
+                        - generic:
+                          - button:
+                            - generic: Save changes
+                          - button: Reset
+                  - generic:
+                    - generic:
+                      - heading [level=2]: Account information
+                      - paragraph: Details managed by FacultyHUB for your account.
+                    - generic:
+                      - generic:
+                        - generic:
+                          - term: Account role
+                          - definition: Administrator
+                        - generic:
+                          - term: Email status
+                          - definition: Verified
+                  - generic:
+                    - generic:
+                      - heading [level=2]: Delete account
+                      - paragraph: Delete your account and all of its resources
+                    - generic:
+                      - generic:
+                        - paragraph: Warning
+                        - paragraph: Please proceed with caution, this cannot be undone.
+                      - button [expanded]: Delete account
+      - region "Notifications alt+T":
+        - list
+  - dialog "Are you sure you want to delete your account?" [ref=f2e153]:
+    - generic [ref=f2e154]:
+      - generic [ref=f2e155]:
+        - heading "Are you sure you want to delete your account?" [level=2] [ref=f2e156]
+        - paragraph [ref=f2e157]: Once your account is deleted, all of its resources and data will also be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.
+      - generic [ref=f2e158]:
+        - generic [ref=f2e159]: Password
+        - generic [ref=f2e160]:
+          - textbox "Password" [active] [ref=f2e161]
+          - button "Show password" [ref=f2e162]
+      - generic [ref=f2e166]:
+        - button "Cancel" [ref=f2e167]
+        - button "Delete account" [ref=f2e168]
+    - button "Close" [ref=f2e169]

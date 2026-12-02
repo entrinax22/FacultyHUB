@@ -1,0 +1,84 @@
+- generic [ref=f14e3]:
+  - banner [ref=f14e4]:
+    - generic [ref=f14e5]:
+      - link "Faculty LMS" [ref=f14e6] [cursor=pointer]:
+        - /url: /my-sections
+      - generic [ref=f14e13]:
+        - button "Notifications" [ref=f14e14]
+        - button "Open account menu" [ref=f14e18]:
+          - generic [ref=f14e19]: J
+  - navigation "Student navigation" [ref=f14e20]:
+    - generic [ref=f14e21]:
+      - link "My classes" [ref=f14e22] [cursor=pointer]:
+        - /url: /my-sections
+      - link "Browse classes" [ref=f14e25] [cursor=pointer]:
+        - /url: /my-sections/browse
+  - main [ref=f14e29]:
+    - generic [ref=f14e30]:
+      - generic [ref=f14e31]:
+        - generic [ref=f14e32]: JD
+        - generic [ref=f14e33]:
+          - heading "Juan Dela Cruz" [level=1] [ref=f14e34]
+          - paragraph [ref=f14e35]: · BSIT · Year 2
+      - generic [ref=f14e36]:
+        - heading "My Enrolled Sections" [level=2] [ref=f14e37]
+        - generic [ref=f14e41]:
+          - generic [ref=f14e42]:
+            - generic [ref=f14e43]:
+              - generic [ref=f14e44]:
+                - heading "ITE 325" [level=3] [ref=f14e45]
+                - generic [ref=f14e46]: 2025-2026
+              - paragraph [ref=f14e47]: Application Development & Emerging Technologies
+            - generic [ref=f14e48]:
+              - generic [ref=f14e49]:
+                - generic [ref=f14e50]:
+                  - generic [ref=f14e51]: Section
+                  - generic [ref=f14e52]: BSIS 3A1
+                - generic [ref=f14e53]:
+                  - generic [ref=f14e54]: Semester
+                  - generic [ref=f14e55]: 2nd Semester 2025-2026
+              - generic [ref=f14e56]:
+                - link "Modules" [ref=f14e57] [cursor=pointer]:
+                  - /url: /my-sections/eyJpdiI6Inh6MDhaVk56OGxURE9yYjd6bUYxRnc9PSIsInZhbHVlIjoiWVZLZlN3QVh5S213VEo2TFpFS1dxdz09IiwibWFjIjoiNzg0YTFmOTEwMzE0ZDM5M2IzNGM4ZmVhZTMyNzEyNGVjNmVmMTVhOWM4NWZkMTA1Yzc3YzhiYmJlMTkzMmZjYiIsInRhZyI6IiJ9
+                - link "Grades" [ref=f14e58] [cursor=pointer]:
+                  - /url: /my-sections/eyJpdiI6Inh6MDhaVk56OGxURE9yYjd6bUYxRnc9PSIsInZhbHVlIjoiWVZLZlN3QVh5S213VEo2TFpFS1dxdz09IiwibWFjIjoiNzg0YTFmOTEwMzE0ZDM5M2IzNGM4ZmVhZTMyNzEyNGVjNmVmMTVhOWM4NWZkMTA1Yzc3YzhiYmJlMTkzMmZjYiIsInRhZyI6IiJ9/grades
+          - generic [ref=f14e59]:
+            - generic [ref=f14e60]:
+              - generic [ref=f14e61]:
+                - heading "ITE 325" [level=3] [ref=f14e62]
+                - generic [ref=f14e63]: 2026-2027
+              - paragraph [ref=f14e64]: Application Development & Emerging Technologies
+            - generic [ref=f14e65]:
+              - generic [ref=f14e66]:
+                - generic [ref=f14e67]:
+                  - generic [ref=f14e68]: Section
+                  - generic [ref=f14e69]: BSIS 3A
+                - generic [ref=f14e70]:
+                  - generic [ref=f14e71]: Semester
+                  - generic [ref=f14e72]: 1st Semester 2026-2027
+              - generic [ref=f14e73]:
+                - link "Modules" [ref=f14e74] [cursor=pointer]:
+                  - /url: /my-sections/eyJpdiI6ImxWV254YkdvL0ZlYmJKZ3F4UmtWTnc9PSIsInZhbHVlIjoiNC9vMkxlbHZOSWJ3SWsvTnJNaDg1QT09IiwibWFjIjoiMTc4NWNiZTQ0OWYxYWIxZDA1MTc1Y2NjZTFkODE3NjM2Y2RlOGU0MDI0ZGU3MzgwNjMyZjRjZjA3YWVjZDA1OCIsInRhZyI6IiJ9
+                - link "Grades" [ref=f14e75] [cursor=pointer]:
+                  - /url: /my-sections/eyJpdiI6ImxWV254YkdvL0ZlYmJKZ3F4UmtWTnc9PSIsInZhbHVlIjoiNC9vMkxlbHZOSWJ3SWsvTnJNaDg1QT09IiwibWFjIjoiMTc4NWNiZTQ0OWYxYWIxZDA1MTc1Y2NjZTFkODE3NjM2Y2RlOGU0MDI0ZGU3MzgwNjMyZjRjZjA3YWVjZDA1OCIsInRhZyI6IiJ9/grades
+          - generic [ref=f14e76]:
+            - generic [ref=f14e77]:
+              - generic [ref=f14e78]:
+                - heading "ITE 215" [level=3] [ref=f14e79]
+                - generic [ref=f14e80]: 2026-2027
+              - paragraph [ref=f14e81]: INSTALLATION OF HARDWARE AND SOFTWARE
+            - generic [ref=f14e82]:
+              - generic [ref=f14e83]:
+                - generic [ref=f14e84]:
+                  - generic [ref=f14e85]: Section
+                  - generic [ref=f14e86]: BSIS 2A
+                - generic [ref=f14e87]:
+                  - generic [ref=f14e88]: Semester
+                  - generic [ref=f14e89]: 1st Semester 2026-2027
+              - generic [ref=f14e90]:
+                - link "Modules" [ref=f14e91] [cursor=pointer]:
+                  - /url: /my-sections/eyJpdiI6InozWUs0K0VWRDdnb0lBZjNKajBSQVE9PSIsInZhbHVlIjoiMEVOdGIzNCs1ZldoU0dzb0tkcmF2dz09IiwibWFjIjoiZWQ0ZDk0M2JjODc2MGIzNTljODgwZGZiMDFhZGE4MzNjYzY0MTA4YWNlOWY5Y2YwMWViMzc2YTgxZTk4ODEyNCIsInRhZyI6IiJ9
+                - link "Grades" [ref=f14e92] [cursor=pointer]:
+                  - /url: /my-sections/eyJpdiI6InozWUs0K0VWRDdnb0lBZjNKajBSQVE9PSIsInZhbHVlIjoiMEVOdGIzNCs1ZldoU0dzb0tkcmF2dz09IiwibWFjIjoiZWQ0ZDk0M2JjODc2MGIzNTljODgwZGZiMDFhZGE4MzNjYzY0MTA4YWNlOWY5Y2YwMWViMzc2YTgxZTk4ODEyNCIsInRhZyI6IiJ9/grades
+  - region "Notifications alt+T":
+    - list

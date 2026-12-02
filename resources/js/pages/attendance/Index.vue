@@ -7,15 +7,18 @@ import {
     Lock,
     BarChart2,
     Loader2,
+    ClipboardList,
 } from 'lucide-vue-next';
 import { onMounted, ref } from 'vue';
 
+import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { confirmAction } from '@/composables/useConfirmDialog';
 import { showApiToast, showApiError } from '@/lib/flashToast';
 
 type Session = {
@@ -173,9 +176,13 @@ async function openSession() {
 
 async function deleteSession(sessionId: string) {
     if (
-        !confirm(
-            'Delete this attendance session? All records will be removed.',
-        )
+        !(await confirmAction({
+            title: 'Delete session',
+            message:
+                'Delete this attendance session? All records will be removed.',
+            confirmText: 'Delete',
+            destructive: true,
+        }))
     ) {
         return;
     }
@@ -201,9 +208,12 @@ async function deleteSession(sessionId: string) {
 
 async function closeSession(sessionId: string) {
     if (
-        !confirm(
-            'Close this session? It will become read-only.',
-        )
+        !(await confirmAction({
+            title: 'Close session',
+            message: 'Close this session? It will become read-only.',
+            confirmText: 'Close session',
+            destructive: true,
+        }))
     ) {
         return;
     }
@@ -294,7 +304,7 @@ onMounted(() => {
 <template>
     <Head :title="`Attendance — ${section.name}`" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
         <!-- Header -->
         <SectionBackLink
@@ -480,18 +490,17 @@ onMounted(() => {
             </div>
 
             <!-- Empty State -->
-            <div
+            <EmptyState
                 v-if="sessions.length === 0"
-                class="rounded-xl border border-dashed p-12 text-center text-muted-foreground"
-            >
-                No attendance sessions yet.
-                Open your first session above.
-            </div>
+                :icon="ClipboardList"
+                title="No attendance sessions yet."
+                description="Open your first session above."
+            />
 
             <!-- Session List -->
             <div
                 v-else
-                class="overflow-hidden rounded-xl border"
+                class="overflow-x-auto rounded-xl border"
             >
                 <table class="w-full text-sm">
                     <thead class="border-b bg-muted/50">

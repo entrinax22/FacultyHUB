@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
-import { Plus, Pencil, Trash2, Eye } from 'lucide-vue-next';
+import { Eye, GraduationCap, Pencil, Plus, Trash2 } from 'lucide-vue-next';
 import { ref, onMounted } from 'vue';
 
 import BaseTable from '@/components/BaseTable.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+import { confirmAction } from '@/composables/useConfirmDialog';
 import { showApiToast, showApiError } from '@/lib/flashToast';
 
 type Student = {
@@ -54,14 +56,17 @@ const columns = [
     {
         key: 'email',
         label: 'Email',
+        class: 'hidden lg:table-cell',
     },
     {
         key: 'course_year',
         label: 'Course / Year',
+        class: 'hidden md:table-cell',
     },
     {
         key: 'enrollments_count',
         label: 'Enrollments',
+        class: 'hidden sm:table-cell',
         align: 'center',
     },
     {
@@ -132,7 +137,14 @@ function handleSearch() {
 }
 
 async function deleteStudent(id: string, name: string) {
-    if (!confirm(`Remove ${name} from the system? This cannot be undone.`)) {
+    if (
+        !(await confirmAction({
+            title: 'Remove student',
+            message: `Remove ${name} from the system? This cannot be undone.`,
+            confirmText: 'Remove',
+            destructive: true,
+        }))
+    ) {
         return;
     }
 
@@ -159,24 +171,23 @@ onMounted(() => {
 <template>
     <Head title="Students" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
-        <!-- Header -->
-        <div class="flex items-center justify-between">
-            <div>
-                <h1 class="text-2xl font-semibold">Students</h1>
-
-                <p v-if="pagination" class="text-sm text-muted-foreground">
-                    {{ pagination.total }} total students
-                </p>
-            </div>
-
-            <Button as-child>
-                <Link href="/students/create">
-                    <Plus class="mr-2 h-4 w-4" />
-                    Add Student
-                </Link>
-            </Button>
-        </div>
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
+        <PageHeader
+            title="Students"
+            :description="
+                pagination ? `${pagination.total} total students` : undefined
+            "
+            :icon="GraduationCap"
+        >
+            <template #actions>
+                <Button as-child>
+                    <Link href="/students/create">
+                        <Plus class="mr-2 h-4 w-4" />
+                        Add Student
+                    </Link>
+                </Button>
+            </template>
+        </PageHeader>
 
         <!-- Table -->
         <BaseTable
@@ -195,6 +206,7 @@ onMounted(() => {
                     <Input
                         v-model="search"
                         placeholder="Search by name, ID, email, course..."
+                        aria-label="Search students"
                         @input="handleSearch"
                     />
                 </div>
@@ -243,14 +255,20 @@ onMounted(() => {
                 <div class="flex justify-end gap-1">
                     <!-- View -->
                     <Button variant="ghost" size="sm" as-child>
-                        <Link :href="`/students/${row.id}`">
+                        <Link
+                            :href="`/students/${row.id}`"
+                            aria-label="View student"
+                        >
                             <Eye class="h-4 w-4" />
                         </Link>
                     </Button>
 
                     <!-- Edit -->
                     <Button variant="ghost" size="sm" as-child>
-                        <Link :href="`/students/edit/${row.id}`">
+                        <Link
+                            :href="`/students/edit/${row.id}`"
+                            aria-label="Edit student"
+                        >
                             <Pencil class="h-4 w-4" />
                         </Link>
                     </Button>
@@ -260,6 +278,7 @@ onMounted(() => {
                         variant="ghost"
                         size="sm"
                         class="text-destructive hover:text-destructive"
+                        aria-label="Delete student"
                         @click="
                             deleteStudent(
                                 row.id,

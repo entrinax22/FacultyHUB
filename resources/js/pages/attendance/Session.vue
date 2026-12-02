@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+import { confirmAction } from '@/composables/useConfirmDialog';
 import {
     showApiToast,
     showApiError,
@@ -305,9 +306,12 @@ async function closeSession() {
     }
 
     if (
-        !confirm(
-            'Close this session? It will become read-only.',
-        )
+        !(await confirmAction({
+            title: 'Close session',
+            message: 'Close this session? It will become read-only.',
+            confirmText: 'Close session',
+            destructive: true,
+        }))
     ) {
         return;
     }
@@ -421,7 +425,7 @@ onMounted(() => {
         :title="`Attendance — ${formatDate(session.date)}`"
     />
 
-    <div class="flex h-full flex-1 flex-col gap-4 p-4">
+    <div class="flex h-full flex-1 flex-col gap-4 p-3 sm:p-4 lg:p-6">
 
         <!-- Header -->
         <SectionBackLink
@@ -610,7 +614,7 @@ onMounted(() => {
             <!-- Attendance table -->
             <div
                 v-else
-                class="overflow-hidden rounded-xl border"
+                class="overflow-x-auto rounded-xl border"
             >
                 <table class="w-full text-sm">
                     <thead

@@ -84,7 +84,7 @@ defineOptions({
         :title="`${props.student.first_name} ${props.student.last_name}`"
     />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
         <!-- Header -->
         <SectionBackLink

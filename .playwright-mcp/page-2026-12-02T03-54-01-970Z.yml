@@ -1,0 +1,38 @@
+- generic [ref=e6]:
+  - generic [ref=e12]:
+    - link [ref=e13] [cursor=pointer]:
+      - /url: /
+      - img "FacultyHUB LMS" [ref=e15]
+    - generic [ref=e16]:
+      - paragraph [ref=e17]: Welcome back
+      - heading "Your learning, all in one place." [level=1] [ref=e18]
+      - paragraph [ref=e19]: Access your classes, assignments, grades, attendance, and other academic resources through FacultyHUB.
+    - paragraph [ref=e20]: FacultyHUB Student Portal
+  - generic [ref=e22]:
+    - generic [ref=e23]:
+      - heading "Sign in to your account" [level=2] [ref=e24]
+      - paragraph [ref=e25]: Enter your email and password to continue to FacultyHUB.
+    - generic [ref=e26]:
+      - generic [ref=e27]:
+        - generic [ref=e28]:
+          - generic [ref=e29]: Email address
+          - textbox "Email address" [active] [ref=e30]:
+            - /placeholder: email@example.com
+        - generic [ref=e31]:
+          - generic [ref=e32]:
+            - generic [ref=e33]: Password
+            - link "Forgot password?" [ref=e34] [cursor=pointer]:
+              - /url: /forgot-password
+          - generic [ref=e35]:
+            - textbox "Password" [ref=e36]:
+              - /placeholder: Enter your password
+            - button "Show password" [ref=e37]
+        - generic [ref=e42] [cursor=pointer]:
+          - checkbox "Remember me" [ref=e43]:
+            - checkbox [ref=e44]
+          - generic [ref=e45]: Remember me
+        - button "Log in" [ref=e46]
+      - generic [ref=e47]:
+        - text: Don't have an account?
+        - link "Create a student account" [ref=e48] [cursor=pointer]:
+          - /url: /register

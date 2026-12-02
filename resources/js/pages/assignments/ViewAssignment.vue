@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 
+import { confirmAction } from '@/composables/useConfirmDialog';
 import { toggleEligibleSelection } from '@/lib/bulkSelection';
 import { showApiError, showApiToast, showApiWarning } from '@/lib/flashToast';
 import { sanitizeRichText } from '@/lib/richText';
@@ -502,7 +503,14 @@ function changePerPage(perPage: number) {
 */
 
 async function releaseAll() {
-    if (!confirm('Release all grades to students?')) {
+    if (
+        !(await confirmAction({
+            title: 'Release grades',
+            message: 'Release all grades to students?',
+            confirmText: 'Release',
+            initialFocus: 'cancel',
+        }))
+    ) {
         return;
     }
 
@@ -757,7 +765,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
 <template>
     <Head :title="`View - ${assignment.title}`" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
         <!-- ============================================================ -->
         <!-- Header -->
         <!-- ============================================================ -->

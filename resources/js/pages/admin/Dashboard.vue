@@ -138,7 +138,7 @@ const metrics = computed(() => [
     {
         title: 'Total users',
         value: data.value.stats.users,
-        description: `${data.value.stats.faculty} faculty Â· ${data.value.stats.students} students; filtered by account creation date.`,
+        description: `${data.value.stats.faculty} faculty · ${data.value.stats.students} students; filtered by account creation date.`,
         icon: Users,
     },
     {
@@ -540,7 +540,7 @@ defineOptions({
                             id="dashboard-semester"
                             v-model="semesterId"
                             aria-describedby="dashboard-filter-help"
-                            class="h-9 min-w-0 rounded-md border bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            class="h-9 min-w-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
                             <option value="">
                                 {{
@@ -574,7 +574,7 @@ defineOptions({
                                     ? 'dashboard-filter-error'
                                     : 'dashboard-filter-help'
                             "
-                            class="h-9 min-w-0 rounded-md border bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            class="h-9 min-w-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         />
                     </div>
                     <div class="grid min-w-0 gap-1.5">
@@ -593,7 +593,7 @@ defineOptions({
                                     ? 'dashboard-filter-error'
                                     : 'dashboard-filter-help'
                             "
-                            class="h-9 min-w-0 rounded-md border bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            class="h-9 min-w-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         />
                     </div>
                     <div

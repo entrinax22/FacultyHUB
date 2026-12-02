@@ -2,6 +2,8 @@
 import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
+    AlertCircle,
+    CalendarDays,
     CheckCircle,
     Pencil,
     Plus,
@@ -12,9 +14,12 @@ import { onMounted, ref } from 'vue';
 
 import BaseTable from '@/components/BaseTable.vue';
 
+import PageHeader from '@/components/PageHeader.vue';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { confirmAction } from '@/composables/useConfirmDialog';
 
 import {
     showApiToast,
@@ -62,14 +67,17 @@ const columns = [
     {
         key: 'school_year',
         label: 'School Year',
+        class: 'hidden sm:table-cell',
     },
     {
         key: 'start_date',
         label: 'Start Date',
+        class: 'hidden md:table-cell',
     },
     {
         key: 'end_date',
         label: 'End Date',
+        class: 'hidden md:table-cell',
     },
     {
         key: 'is_active',
@@ -191,9 +199,11 @@ function changePerPage(perPage: number) {
 
 async function setActive(id: string) {
     if (
-        !confirm(
-            'Set this semester as the active semester?',
-        )
+        !(await confirmAction({
+            title: 'Set active semester',
+            message: 'Set this semester as the active semester?',
+            confirmText: 'Set active',
+        }))
     ) {
         return;
     }
@@ -227,9 +237,12 @@ async function setActive(id: string) {
 
 async function deleteSemester(id: string) {
     if (
-        !confirm(
-            'Delete this semester? This cannot be undone.',
-        )
+        !(await confirmAction({
+            title: 'Delete semester',
+            message: 'Delete this semester? This cannot be undone.',
+            confirmText: 'Delete',
+            destructive: true,
+        }))
     ) {
         return;
     }
@@ -275,33 +288,26 @@ onMounted(() => {
 <template>
     <Head title="Semesters" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
-        <div class="flex items-center justify-between">
-            <div>
-                <h1 class="text-xl font-semibold">
-                    Semesters
-                </h1>
-
-                <p class="text-sm text-muted-foreground">
-                    {{ pagination?.total ?? 0 }}
-                    total semesters
-                </p>
-            </div>
-
-            <Button as-child>
-                <Link href="/admin/semesters/create">
-                    <Plus class="mr-2 h-4 w-4" />
-                    New Semester
-                </Link>
-            </Button>
-        </div>
-
-        <div
-            v-if="error"
-            class="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
+        <PageHeader
+            title="Semesters"
+            :description="`${pagination?.total ?? 0} total semesters`"
+            :icon="CalendarDays"
         >
-            {{ error }}
-        </div>
+            <template #actions>
+                <Button as-child>
+                    <Link href="/admin/semesters/create">
+                        <Plus class="mr-2 h-4 w-4" />
+                        New Semester
+                    </Link>
+                </Button>
+            </template>
+        </PageHeader>
+
+        <Alert v-if="error" variant="destructive">
+            <AlertCircle />
+            <AlertDescription>{{ error }}</AlertDescription>
+        </Alert>
 
         <BaseTable
             :columns="columns"
@@ -323,6 +329,7 @@ onMounted(() => {
                         <Input
                             v-model="search"
                             placeholder="Search semester or school year…"
+                            aria-label="Search semesters"
                             class="pl-9"
                             @keydown.enter="applyFilters"
                         />
@@ -389,6 +396,7 @@ onMounted(() => {
                         :disabled="
                             activating === row.id
                         "
+                        aria-label="Set as active semester"
                         @click="setActive(row.id)"
                     >
                         <CheckCircle
@@ -403,6 +411,7 @@ onMounted(() => {
                     >
                         <Link
                             :href="`/admin/semesters/edit/${row.id}`"
+                            aria-label="Edit semester"
                         >
                             <Pencil
                                 class="h-4 w-4"
@@ -418,6 +427,7 @@ onMounted(() => {
                         :disabled="
                             deleting === row.id
                         "
+                        aria-label="Delete semester"
                         @click="
                             deleteSemester(row.id)
                         "

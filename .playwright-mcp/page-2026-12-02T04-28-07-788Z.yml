@@ -1,0 +1,76 @@
+- generic [ref=f10e3]:
+  - generic [ref=f10e6]:
+    - list [ref=f10e8]:
+      - listitem [ref=f10e9]:
+        - link "Go to dashboard" [ref=f10e10] [cursor=pointer]:
+          - /url: /dashboard
+          - img "FacultyHUB LMS" [ref=f10e11]
+    - generic [ref=f10e13]:
+      - generic [ref=f10e14]: Teaching
+      - list [ref=f10e15]:
+        - listitem [ref=f10e16]:
+          - link "Home" [ref=f10e17] [cursor=pointer]:
+            - /url: /
+        - listitem [ref=f10e22]:
+          - link "Subjects" [ref=f10e23] [cursor=pointer]:
+            - /url: /subjects
+        - listitem [ref=f10e28]:
+          - link "Sections" [ref=f10e29] [cursor=pointer]:
+            - /url: /sections
+        - listitem [ref=f10e35]:
+          - link "Students" [ref=f10e36] [cursor=pointer]:
+            - /url: /students
+    - list [ref=f10e42]:
+      - listitem [ref=f10e43]:
+        - button "FU Faculty User faculty" [ref=f10e44]:
+          - generic [ref=f10e45]: FU
+          - generic [ref=f10e47]:
+            - generic [ref=f10e48]: Faculty User
+            - generic [ref=f10e49]: faculty
+  - main [ref=f10e53]:
+    - generic [ref=f10e54]:
+      - generic [ref=f10e55]:
+        - button "Toggle sidebar" [ref=f10e56]
+        - navigation "breadcrumb" [ref=f10e59]:
+          - list [ref=f10e60]:
+            - listitem [ref=f10e61]:
+              - link "Dashboard" [ref=f10e62] [cursor=pointer]:
+                - /url: /dashboard
+            - listitem [aria-hidden] [ref=f10e63]
+            - listitem [ref=f10e66]:
+              - link "Subjects" [disabled] [ref=f10e67]
+      - button "Notifications" [ref=f10e69]
+    - generic [ref=f10e73]:
+      - generic [ref=f10e74]:
+        - generic [ref=f10e75]:
+          - heading "Subjects" [level=1] [ref=f10e76]
+          - paragraph [ref=f10e77]: 0 total subjects
+        - link "New Subject" [ref=f10e78] [cursor=pointer]:
+          - /url: /subjects/create
+      - generic [ref=f10e79]:
+        - generic [ref=f10e80]:
+          - generic [ref=f10e82]:
+            - textbox "Search code, name, or description…" [ref=f10e87]
+            - button "Search" [disabled]
+          - generic [ref=f10e88]:
+            - generic [ref=f10e89]: Show
+            - combobox [disabled] [ref=f10e90]:
+              - option "10"
+              - option "20"
+              - option "25"
+              - option "50"
+              - option "100"
+            - generic [ref=f10e91]: entries
+        - generic [ref=f10e92]:
+          - generic [ref=f10e93]: Loading...
+          - table [ref=f10e96]:
+            - rowgroup [ref=f10e97]:
+              - row [ref=f10e98]:
+                - columnheader "Code" [ref=f10e99]
+                - columnheader "Name" [ref=f10e100]
+                - columnheader "Units" [ref=f10e101]
+                - columnheader "Sections" [ref=f10e102]
+                - columnheader "Actions" [ref=f10e103]
+            - rowgroup
+  - region "Notifications alt+T":
+    - list

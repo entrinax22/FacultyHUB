@@ -1,0 +1,48 @@
+- generic [ref=f12e3]:
+  - main [ref=f12e4]:
+    - generic [ref=f12e5]:
+      - generic [ref=f12e6]:
+        - button "Toggle sidebar" [ref=f12e7]
+        - navigation "breadcrumb" [ref=f12e10]:
+          - list [ref=f12e11]:
+            - listitem [ref=f12e12]:
+              - link "Dashboard" [ref=f12e13] [cursor=pointer]:
+                - /url: /dashboard
+            - listitem [aria-hidden] [ref=f12e14]
+            - listitem [ref=f12e17]:
+              - link "Subjects" [disabled] [ref=f12e18]
+      - button "Notifications" [ref=f12e20]
+    - generic [ref=f12e24]:
+      - generic [ref=f12e25]:
+        - generic [ref=f12e26]:
+          - heading "Subjects" [level=1] [ref=f12e27]
+          - paragraph [ref=f12e28]: 0 total subjects
+        - link "New Subject" [ref=f12e29] [cursor=pointer]:
+          - /url: /subjects/create
+      - generic [ref=f12e30]:
+        - generic [ref=f12e31]:
+          - generic [ref=f12e33]:
+            - textbox "Search code, name, or description…" [ref=f12e38]
+            - button "Search" [disabled]
+          - generic [ref=f12e39]:
+            - generic [ref=f12e40]: Show
+            - combobox [disabled] [ref=f12e41]:
+              - option "10"
+              - option "20"
+              - option "25"
+              - option "50"
+              - option "100"
+            - generic [ref=f12e42]: entries
+        - generic [ref=f12e43]:
+          - generic [ref=f12e44]: Loading...
+          - table [ref=f12e47]:
+            - rowgroup [ref=f12e48]:
+              - row [ref=f12e49]:
+                - columnheader "Code" [ref=f12e50]
+                - columnheader "Name" [ref=f12e51]
+                - columnheader "Units" [ref=f12e52]
+                - columnheader "Sections" [ref=f12e53]
+                - columnheader "Actions" [ref=f12e54]
+            - rowgroup
+  - region "Notifications alt+T":
+    - list

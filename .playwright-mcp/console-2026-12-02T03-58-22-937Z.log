@@ -1,0 +1,111 @@
+[     625ms] [WARNING] [Vue warn]: Hydration node mismatch:
+- rendered on server: JSHandle@node  
+- expected on client: Symbol(v-fgt) 
+  at <DialogRoot data-slot="sheet" open=false onUpdate:open=fn > 
+  at <Sheet key=1 open=false onUpdate:open=fn<setOpenMobile> > 
+  at <Sidebar collapsible="icon" variant="inset" class="border-sidebar-border/70" > 
+  at <AppSidebar> 
+  at <TooltipProvider delay-duration=0 > 
+  at <SidebarProvider key=1 default-open=true > 
+  at <AppShell variant="sidebar" > 
+  at <AppSidebarLayout breadcrumbs= [Object, Object] > 
+  at <AdminLayout errors= {} name="FacultyHUB-LMS" auth= {user: Object, role: admin}  ... > 
+  at <Inertia initialPage= {component: admin/UsersIndex, props: Object, url: /admin/users, version: c5ad3def6b2d61b47445135abc5fba01, sharedProps: Array(5)} initialComponent= {layout: Object, __name: UsersIndex, setup: , __hmrId: 77435862, render: } resolveComponent=fn<resolveComponent>  ... > 
+  at <App> @ http://[::1]:5173/node_modules/.vite/deps/vue.runtime.esm-bundler-BGvqxMK9.js?v=6eb3860e:1782
+[     627ms] [ERROR] Hydration completed but contains mismatches. @ http://[::1]:5173/node_modules/.vite/deps/vue.runtime.esm-bundler-BGvqxMK9.js?v=6eb3860e:3055
+[     634ms] [WARNING] [Vue warn]: Hydration attribute mismatch on JSHandle@node 
+  - rendered on server: d="m16 15-3-3 3-3"
+  - expected on client: d="m14 9 3 3-3 3"
+  Note: this mismatch is check-only. The DOM will not be rectified in production due to performance overhead.
+  You should fix the source of the mismatch. 
+  at <Icon iconNode= [Array(2), Array(2), Array(2)] name="PanelLeftOpenIcon" > 
+  at <Anonymous key=0 > 
+  at <Primitive data-slot="sidebar-trigger" as="button" as-child=false  ... > 
+  at <Button data-sidebar="trigger" data-slot="sidebar-trigger" variant="ghost"  ... > 
+  at <SidebarTrigger class="-ml-1" > 
+  at <AppSidebarHeader breadcrumbs= [Object, Object] > 
+  at <SidebarInset key=0 class="min-w-0 overflow-x-hidden bg-background" > 
+  at <AppContent variant="sidebar" class="min-w-0 overflow-x-hidden bg-background" > 
+  at <TooltipProvider delay-duration=0 > 
+  at <SidebarProvider key=1 default-open=true > 
+  at <AppShell variant="sidebar" > 
+  at <AppSidebarLayout breadcrumbs= [Object, Object] > 
+  at <AdminLayout errors= {} name="FacultyHUB-LMS" auth= {user: Object, role: admin}  ... > 
+  at <Inertia initialPage= {component: admin/UsersIndex, props: Object, url: /admin/users, version: c5ad3def6b2d61b47445135abc5fba01, sharedProps: Array(5)} initialComponent= {layout: Object, __name: UsersIndex, setup: , __hmrId: 77435862, render: } resolveComponent=fn<resolveComponent>  ... > 
+  at <App> @ http://[::1]:5173/node_modules/.vite/deps/vue.runtime.esm-bundler-BGvqxMK9.js?v=6eb3860e:1782
+[     636ms] [WARNING] [Vue warn]: Hydration class mismatch on JSHandle@node 
+  - rendered on server: class="lucide lucide-panel-left-close-icon"
+  - expected on client: class="lucide lucide-panel-left-open-icon"
+  Note: this mismatch is check-only. The DOM will not be rectified in production due to performance overhead.
+  You should fix the source of the mismatch. 
+  at <Icon iconNode= [Array(2), Array(2), Array(2)] name="PanelLeftOpenIcon" > 
+  at <Anonymous key=0 > 
+  at <Primitive data-slot="sidebar-trigger" as="button" as-child=false  ... > 
+  at <Button data-sidebar="trigger" data-slot="sidebar-trigger" variant="ghost"  ... > 
+  at <SidebarTrigger class="-ml-1" > 
+  at <AppSidebarHeader breadcrumbs= [Object, Object] > 
+  at <SidebarInset key=0 class="min-w-0 overflow-x-hidden bg-background" > 
+  at <AppContent variant="sidebar" class="min-w-0 overflow-x-hidden bg-background" > 
+  at <TooltipProvider delay-duration=0 > 
+  at <SidebarProvider key=1 default-open=true > 
+  at <AppShell variant="sidebar" > 
+  at <AppSidebarLayout breadcrumbs= [Object, Object] > 
+  at <AdminLayout errors= {} name="FacultyHUB-LMS" auth= {user: Object, role: admin}  ... > 
+  at <Inertia initialPage= {component: admin/UsersIndex, props: Object, url: /admin/users, version: c5ad3def6b2d61b47445135abc5fba01, sharedProps: Array(5)} initialComponent= {layout: Object, __name: UsersIndex, setup: , __hmrId: 77435862, render: } resolveComponent=fn<resolveComponent>  ... > 
+  at <App> @ http://[::1]:5173/node_modules/.vite/deps/vue.runtime.esm-bundler-BGvqxMK9.js?v=6eb3860e:1782
+[     641ms] [WARNING] [Vue warn]: Hydration attribute mismatch on JSHandle@node 
+  - rendered on server: id="reka-dropdown-menu-trigger-v-7"
+  - expected on client: id="reka-dropdown-menu-trigger-v-0"
+  Note: this mismatch is check-only. The DOM will not be rectified in production due to performance overhead.
+  You should fix the source of the mismatch. 
+  at <PrimitiveSlot data-slot="dropdown-menu-trigger" id="reka-dropdown-menu-trigger-v-0" type="button"  ... > 
+  at <Primitive data-slot="dropdown-menu-trigger" id="reka-dropdown-menu-trigger-v-0" type="button"  ... > 
+  at <PrimitiveSlot data-slot="dropdown-menu-trigger" > 
+  at <Primitive ref=fn<forwardRef> as=undefined as-child=true  ... > 
+  at <PopperAnchor asChild=true reference=undefined as=undefined  ... > 
+  at <MenuAnchor as-child="" data-slot="dropdown-menu-trigger" > 
+  at <DropdownMenuTrigger data-slot="dropdown-menu-trigger" asChild=true > 
+  at <DropdownMenuTrigger as-child="" > 
+  at <PopperRoot data-slot="dropdown-menu" > 
+  at <MenuRoot open=false onUpdate:open=fn dir="ltr"  ... > 
+  at <DropdownMenuRoot data-slot="dropdown-menu" onUpdate:open=fn > 
+  at <DropdownMenu key=0 > 
+  at <WorkspaceSwitcher> 
+  at <AppSidebarHeader breadcrumbs= [Object, Object] > 
+  at <SidebarInset key=0 class="min-w-0 overflow-x-hidden bg-background" > 
+  at <AppContent variant="sidebar" class="min-w-0 overflow-x-hidden bg-background" > 
+  at <TooltipProvider delay-duration=0 > 
+  at <SidebarProvider key=1 default-open=true > 
+  at <AppShell variant="sidebar" > 
+  at <AppSidebarLayout breadcrumbs= [Object, Object] > 
+  at <AdminLayout errors= {} name="FacultyHUB-LMS" auth= {user: Object, role: admin}  ... > 
+  at <Inertia initialPage= {component: admin/UsersIndex, props: Object, url: /admin/users, version: c5ad3def6b2d61b47445135abc5fba01, sharedProps: Array(5)} initialComponent= {layout: Object, __name: UsersIndex, setup: , __hmrId: 77435862, render: } resolveComponent=fn<resolveComponent>  ... > 
+  at <App> @ http://[::1]:5173/node_modules/.vite/deps/vue.runtime.esm-bundler-BGvqxMK9.js?v=6eb3860e:1782
+[     653ms] [WARNING] [Vue warn]: Hydration attribute mismatch on JSHandle@node 
+  - rendered on server: id="reka-dropdown-menu-trigger-v-8"
+  - expected on client: id="reka-dropdown-menu-trigger-v-1"
+  Note: this mismatch is check-only. The DOM will not be rectified in production due to performance overhead.
+  You should fix the source of the mismatch. 
+  at <PrimitiveSlot data-slot="dropdown-menu-trigger" id="reka-dropdown-menu-trigger-v-1" type="button"  ... > 
+  at <Primitive data-slot="dropdown-menu-trigger" id="reka-dropdown-menu-trigger-v-1" type="button"  ... > 
+  at <PrimitiveSlot data-slot="dropdown-menu-trigger" > 
+  at <Primitive ref=fn<forwardRef> as=undefined as-child=true  ... > 
+  at <PopperAnchor asChild=true reference=undefined as=undefined  ... > 
+  at <MenuAnchor as-child="" data-slot="dropdown-menu-trigger" > 
+  at <DropdownMenuTrigger data-slot="dropdown-menu-trigger" asChild=true > 
+  at <DropdownMenuTrigger as-child="" > 
+  at <PopperRoot data-slot="dropdown-menu" > 
+  at <MenuRoot open=false onUpdate:open=fn dir="ltr"  ... > 
+  at <DropdownMenuRoot data-slot="dropdown-menu" open=false onUpdate:open=fn > 
+  at <DropdownMenu open=false onUpdate:open=fn > 
+  at <NotificationBell endpoint="/staff/notifications" > 
+  at <AppSidebarHeader breadcrumbs= [Object, Object] > 
+  at <SidebarInset key=0 class="min-w-0 overflow-x-hidden bg-background" > 
+  at <AppContent variant="sidebar" class="min-w-0 overflow-x-hidden bg-background" > 
+  at <TooltipProvider delay-duration=0 > 
+  at <SidebarProvider key=1 default-open=true > 
+  at <AppShell variant="sidebar" > 
+  at <AppSidebarLayout breadcrumbs= [Object, Object] > 
+  at <AdminLayout errors= {} name="FacultyHUB-LMS" auth= {user: Object, role: admin}  ... > 
+  at <Inertia initialPage= {component: admin/UsersIndex, props: Object, url: /admin/users, version: c5ad3def6b2d61b47445135abc5fba01, sharedProps: Array(5)} initialComponent= {layout: Object, __name: UsersIndex, setup: , __hmrId: 77435862, render: } resolveComponent=fn<resolveComponent>  ... > 
+  at <App> @ http://[::1]:5173/node_modules/.vite/deps/vue.runtime.esm-bundler-BGvqxMK9.js?v=6eb3860e:1782

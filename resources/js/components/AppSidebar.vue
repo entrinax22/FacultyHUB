@@ -13,20 +13,17 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { useCurrentUrl } from '@/composables/useCurrentUrl';
+import { useWorkspace } from '@/composables/useWorkspace';
 import {
     administrationNavItems,
     commonNavItems,
     teachingNavItems,
 } from '@/config/navigation';
-import type { Auth, NavItem, Workspace } from '@/types';
+import type { Auth, NavItem } from '@/types';
 
 const page = usePage();
 const auth = computed(() => page.props.auth as Auth);
-const { currentUrl } = useCurrentUrl();
-const workspace = computed<Workspace>(() =>
-    currentUrl.value.startsWith('/admin') ? 'administration' : 'teaching',
-);
+const { workspace } = useWorkspace();
 
 const mainNavItems = computed<NavItem[]>(() => {
     if (auth.value.role === 'admin') {

@@ -13,9 +13,12 @@ import {
 } from 'lucide-vue-next';
 import { ref } from 'vue';
 
+import EmptyState from '@/components/EmptyState.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { confirmAction } from '@/composables/useConfirmDialog';
 
 import {
     showApiToast,
@@ -160,9 +163,12 @@ async function deleteModule(
     module: Module,
 ) {
     if (
-        !confirm(
-            `Delete "${module.title}"? All files will be removed.`,
-        )
+        !(await confirmAction({
+            title: 'Delete module',
+            message: `Delete "${module.title}"? All files will be removed.`,
+            confirmText: 'Delete',
+            destructive: true,
+        }))
     ) {
         return;
     }
@@ -200,7 +206,7 @@ async function deleteModule(
 <template>
     <Head :title="`Modules — ${section.name}`" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
         <!-- Header -->
         <SectionBackLink
@@ -208,38 +214,28 @@ async function deleteModule(
             :href="`/sections/show/${section.id}`"
             label="Back to Section"
         />
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
-
-                <div>
-                    <h1 class="text-2xl font-semibold">Modules</h1>
-                    <p class="text-sm text-muted-foreground">
-                        {{ section.subject.code }} · {{ section.name }} ·
-                        {{ section.semester.name }} {{ section.semester.school_year }}
-                    </p>
-                </div>
-            </div>
-
-            <Button
-                as-child
-                :disabled="processing"
-            >
-                <Link
-                    :href="`/sections/${section.id}/modules/create`"
-                >
-                    <Plus class="mr-2 h-4 w-4" />
-                    Add Module
-                </Link>
-            </Button>
-        </div>
+        <PageHeader
+            title="Modules"
+            :description="`${section.subject.code} · ${section.name} · ${section.semester.name} ${section.semester.school_year}`"
+            :icon="BookOpen"
+        >
+            <template #actions>
+                <Button as-child :disabled="processing">
+                    <Link :href="`/sections/${section.id}/modules/create`">
+                        <Plus class="mr-2 h-4 w-4" />
+                        Add Module
+                    </Link>
+                </Button>
+            </template>
+        </PageHeader>
 
         <!-- Empty state -->
-        <div
+        <EmptyState
             v-if="localModules.length === 0"
-            class="rounded-xl border border-dashed p-12 text-center text-muted-foreground"
-        >
-            No modules yet. Add your first learning module.
-        </div>
+            :icon="BookOpen"
+            title="No modules yet."
+            description="Add your first learning module."
+        />
 
         <!-- Module list -->
         <div
@@ -352,6 +348,7 @@ async function deleteModule(
                     >
                         <Link
                             :href="`/modules/${mod.id}`"
+                            aria-label="View module"
                         >
                             <BookOpen
                                 class="h-4 w-4"
@@ -367,6 +364,7 @@ async function deleteModule(
                     >
                         <Link
                             :href="`/modules/${mod.id}/edit?back=modules`"
+                            aria-label="Edit module"
                         >
                             <Pencil
                                 class="h-4 w-4"
@@ -380,6 +378,7 @@ async function deleteModule(
                         size="sm"
                         class="text-destructive hover:text-destructive"
                         :disabled="processing"
+                        aria-label="Delete module"
                         @click="deleteModule(mod)"
                     >
                         <Trash2

@@ -4,7 +4,9 @@ import {
     ArrowLeft,
     BarChart3,
     TrendingUp,
+    ClipboardList,
 } from 'lucide-vue-next';
+import EmptyState from '@/components/EmptyState.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -68,23 +70,21 @@ return '';
 }
 
     if (pct >= 90) {
-        return 'text-green-600';
+        return 'text-success';
     }
 
     if (pct >= 75) {
-        return 'text-yellow-600';
+        return 'text-warning';
     }
 
-    return 'text-red-600';
+    return 'text-destructive';
 }
 </script>
 
 <template>
     <Head :title="`My Grades — ${section.subject.code}`" />
 
-    <div
-        class="flex min-h-full flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6"
-    >
+    <div class="flex min-h-full flex-1 flex-col gap-5 sm:gap-6">
         <!-- ============================================================= -->
         <!-- HEADER -->
         <!-- ============================================================= -->
@@ -221,12 +221,11 @@ return '';
         <!-- NO COMPONENTS -->
         <!-- ============================================================= -->
 
-        <div
+        <EmptyState
             v-if="components.length === 0"
-            class="flex min-h-48 items-center justify-center rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground sm:min-h-56"
-        >
-            No grading components have been set up for this section yet.
-        </div>
+            :icon="ClipboardList"
+            title="No grading components have been set up for this section yet."
+        />
 
         <!-- ============================================================= -->
         <!-- COMPONENT BREAKDOWN -->

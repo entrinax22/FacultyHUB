@@ -1,0 +1,42 @@
+- generic [ref=f6e3]:
+  - main [ref=f6e4]:
+    - generic [ref=f6e5]:
+      - generic [ref=f6e6]:
+        - button "Toggle sidebar" [ref=f6e7]
+        - button "Switch workspace" [ref=f6e9]:
+          - generic [ref=f6e12]: Administration
+        - navigation "breadcrumb" [ref=f6e17]:
+          - list [ref=f6e18]:
+            - listitem [ref=f6e19]:
+              - link "Admin Panel" [disabled] [ref=f6e20]
+      - button "Notifications" [ref=f6e22]
+    - generic [ref=f6e26]:
+      - generic [ref=f6e27]:
+        - generic [ref=f6e32]:
+          - heading "Admin Dashboard" [level=1] [ref=f6e33]
+          - paragraph [ref=f6e34]: Analytics and system monitoring · All semesters
+        - generic [ref=f6e35]:
+          - link "Manage Users" [ref=f6e36] [cursor=pointer]:
+            - /url: /admin/users
+          - link "View Reports" [ref=f6e37] [cursor=pointer]:
+            - /url: /admin/reports
+      - generic [ref=f6e39]:
+        - generic [ref=f6e40]:
+          - generic [ref=f6e41]:
+            - generic [ref=f6e42]: Semester
+            - combobox "Semester" [ref=f6e43]:
+              - option "All semesters" [selected]
+          - generic [ref=f6e44]:
+            - generic [ref=f6e45]: From date
+            - textbox "From date" [ref=f6e46]
+          - generic [ref=f6e47]:
+            - generic [ref=f6e48]: Through date
+            - textbox "Through date" [ref=f6e49]
+          - generic [ref=f6e50]:
+            - button "Apply filters" [disabled]
+            - button "Reset" [disabled]
+        - paragraph [ref=f6e51]: Date ranges use creation dates for users, sections, enrollments, assignments, and AI runs; submission dates for submissions; and update dates for released grades.
+      - status [ref=f6e52]:
+        - generic [ref=f6e53]: Loading admin dashboard metrics and charts.
+  - region "Notifications alt+T":
+    - list

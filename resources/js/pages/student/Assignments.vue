@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import {
-    ArrowLeft,
-    Clock,
-    CheckCircle2,
-} from 'lucide-vue-next';
+import { ArrowLeft, Clock, CheckCircle2, ClipboardList } from 'lucide-vue-next';
 
+import EmptyState from '@/components/EmptyState.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -84,9 +81,7 @@ function isPastDue(dueDate: string | null): boolean {
 <template>
     <Head :title="`Assignments — ${section.name}`" />
 
-    <div
-        class="flex min-h-full flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6"
-    >
+    <div class="flex min-h-full flex-1 flex-col gap-5 sm:gap-6">
         <!-- Header -->
         <div class="flex min-w-0 items-start gap-2 sm:gap-3">
             <Button
@@ -122,12 +117,11 @@ function isPastDue(dueDate: string | null): boolean {
         </div>
 
         <!-- Empty State -->
-        <div
+        <EmptyState
             v-if="assignments.length === 0"
-            class="flex min-h-48 items-center justify-center rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground sm:min-h-56"
-        >
-            No assignments posted yet.
-        </div>
+            :icon="ClipboardList"
+            title="No assignments posted yet."
+        />
 
         <!-- Assignments -->
         <div
@@ -139,7 +133,7 @@ function isPastDue(dueDate: string | null): boolean {
                 :key="assignment.id"
                 class="min-w-0 space-y-4 rounded-xl border bg-card p-4 transition-colors sm:p-5"
                 :class="{
-                    'border-red-200 bg-red-50/30':
+                    'border-destructive/30 bg-destructive/5':
                         isPastDue(assignment.due_date) &&
                         !assignment.my_submission,
                 }"
@@ -178,7 +172,7 @@ function isPastDue(dueDate: string | null): boolean {
                                 class="flex flex-wrap items-center gap-1"
                                 :class="
                                     isPastDue(assignment.due_date)
-                                        ? 'text-red-600'
+                                        ? 'text-destructive'
                                         : ''
                                 "
                             >

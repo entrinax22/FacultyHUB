@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+import { confirmAction } from '@/composables/useConfirmDialog';
 import { showApiToast, showApiError } from '@/lib/flashToast';
 
 /*
@@ -336,9 +337,12 @@ async function toggle(item: Item) {
 
 async function remove(item: Item) {
     if (
-        !confirm(
-            `Remove "${item.name}"? Recorded scores will also be deleted.`,
-        )
+        !(await confirmAction({
+            title: 'Remove grading item',
+            message: `Remove "${item.name}"? Recorded scores will also be deleted.`,
+            confirmText: 'Remove',
+            destructive: true,
+        }))
     ) {
         return;
     }
@@ -485,7 +489,7 @@ function presetsFor(
         "
     />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
         <!-- Header -->
         <SectionBackLink
@@ -792,6 +796,7 @@ function presetsFor(
                                     :disabled="
                                         processing === item.id
                                     "
+                                    aria-label="Edit grading item"
                                     @click="startEdit(item)"
                                 >
                                     <Pencil
@@ -808,6 +813,7 @@ function presetsFor(
                                     :disabled="
                                         processing === item.id
                                     "
+                                    aria-label="Delete grading item"
                                     @click="remove(item)"
                                 >
                                     <Trash2

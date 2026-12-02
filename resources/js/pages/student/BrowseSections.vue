@@ -3,14 +3,10 @@ import { Head } from '@inertiajs/vue3';
 
 
 import axios from 'axios';
-import {
-    Search,
-    BookOpen,
-    CheckCircle,
-    Users,
-} from 'lucide-vue-next';
+import { Search, BookOpen, CheckCircle, Users, Compass } from 'lucide-vue-next';
 import { ref, computed } from 'vue';
 
+import EmptyState from '@/components/EmptyState.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -149,9 +145,7 @@ async function enroll(sectionId: string) {
 <template>
     <Head title="Browse Sections" />
 
-    <div
-        class="flex min-h-full flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6"
-    >
+    <div class="flex min-h-full flex-1 flex-col gap-5 sm:gap-6">
         <!-- =====================================================
              Header
         ====================================================== -->
@@ -202,20 +196,15 @@ async function enroll(sectionId: string) {
         <!-- =====================================================
              Empty State
         ====================================================== -->
-        <div
+        <EmptyState
             v-if="filtered.length === 0"
-            class="flex min-h-48 items-center justify-center rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground sm:min-h-56"
-        >
-            <div>
-                <p v-if="search">
-                    No sections match "{{ search }}".
-                </p>
-
-                <p v-else>
-                    No sections available for enrollment.
-                </p>
-            </div>
-        </div>
+            :icon="Compass"
+            :title="
+                search
+                    ? `No sections match &quot;${search}&quot;.`
+                    : 'No sections available for enrollment.'
+            "
+        />
 
         <!-- =====================================================
              Section Grid

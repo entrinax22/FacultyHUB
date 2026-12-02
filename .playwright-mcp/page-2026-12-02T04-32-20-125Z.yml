@@ -1,0 +1,113 @@
+- generic [ref=f12e69]:
+  - banner [ref=f12e70]:
+    - generic [ref=f12e71]:
+      - link "Faculty LMS Student learning portal" [ref=f12e72] [cursor=pointer]:
+        - /url: /my-sections
+        - generic [ref=f12e77]:
+          - generic [ref=f12e78]: Faculty LMS
+          - generic [ref=f12e79]: Student learning portal
+      - generic [ref=f12e80]:
+        - button "Notifications, 5 unread" [ref=f12e81]:
+          - generic [ref=f12e85]: "5"
+        - button "Open account menu" [ref=f12e86]:
+          - generic [ref=f12e87]: J
+          - generic [ref=f12e88]:
+            - generic [ref=f12e89]: Juan Dela Cruz
+            - generic [ref=f12e90]: Student
+  - navigation "Student navigation" [ref=f12e93]:
+    - generic [ref=f12e94]:
+      - link "My classes" [ref=f12e95] [cursor=pointer]:
+        - /url: /my-sections
+      - link "Browse classes" [ref=f12e98] [cursor=pointer]:
+        - /url: /my-sections/browse
+  - main [ref=f12e102]:
+    - navigation "Breadcrumb" [ref=f12e103]:
+      - list [ref=f12e104]:
+        - listitem [ref=f12e105]:
+          - link "My Classes" [ref=f12e106] [cursor=pointer]:
+            - /url: /my-sections
+        - listitem [ref=f12e107]:
+          - generic [ref=f12e110]: My Grades
+    - generic [ref=f12e111]:
+      - generic [ref=f12e112]:
+        - link "Back" [ref=f12e113] [cursor=pointer]:
+          - /url: /my-sections/eyJpdiI6IktNdXlFTmQ5bkZwTnM4R2J4UWMvVVE9PSIsInZhbHVlIjoiZEV5bmM3UzBEaUZPankyTE5ua2dBdz09IiwibWFjIjoiMDk3NmQ3Y2M0YmJjNjZlZDIxMTQwOTkwMzRlNjJmZjdmMTYxNWE0YzliODMxZmEzYWQ3MDM2NmI1MzVkYWM2NSIsInRhZyI6IiJ9
+        - generic [ref=f12e115]:
+          - heading "My Grades" [level=1] [ref=f12e119]
+          - paragraph [ref=f12e120]: ITE 325 · BSIS 3A · 1st Semester 2026-2027
+      - generic [ref=f12e121]: Your final grade will appear here once all components have released scores.
+      - generic [ref=f12e122]:
+        - generic [ref=f12e123]:
+          - generic [ref=f12e124]:
+            - generic [ref=f12e125]:
+              - generic [ref=f12e126]: Quizzes
+              - generic [ref=f12e127]: 20%
+            - generic [ref=f12e128]: "55.38% (weighted: 11.08)"
+          - generic [ref=f12e130]:
+            - generic [ref=f12e131]:
+              - generic [ref=f12e132]: Quiz 1
+              - generic [ref=f12e133]: 22 / 30
+            - generic [ref=f12e137]:
+              - generic [ref=f12e138]: Quiz Sample
+              - generic [ref=f12e139]: 50 / 100
+            - generic [ref=f12e143]:
+              - generic [ref=f12e144]: Quiz Sample
+              - generic [ref=f12e145]: Not released
+            - generic [ref=f12e147]:
+              - generic [ref=f12e148]: Quiz Sample 2
+              - generic [ref=f12e149]: Not released
+            - generic [ref=f12e151]:
+              - generic [ref=f12e152]: Sample Essay
+              - generic [ref=f12e153]: Not released
+            - generic [ref=f12e155]:
+              - generic [ref=f12e156]: Quantitative Methods Midterm Examination
+              - generic [ref=f12e157]: Not released
+            - generic [ref=f12e159]:
+              - generic [ref=f12e160]: Quantitative Methods Module 1 Quiz
+              - generic [ref=f12e161]: Not released
+          - generic [ref=f12e163]:
+            - generic [ref=f12e164]: Total Earned
+            - generic [ref=f12e165]: 72 / 130
+        - generic [ref=f12e166]:
+          - generic [ref=f12e167]:
+            - generic [ref=f12e168]:
+              - generic [ref=f12e169]: Hands On
+              - generic [ref=f12e170]: 40%
+            - generic [ref=f12e171]: No released scores
+          - generic [ref=f12e172]:
+            - generic [ref=f12e173]:
+              - generic [ref=f12e174]: Sample Hands On
+              - generic [ref=f12e175]: Not released
+            - generic [ref=f12e177]:
+              - generic [ref=f12e178]: Minima dolorem velit
+              - generic [ref=f12e179]: Not released
+        - generic [ref=f12e181]:
+          - generic [ref=f12e182]:
+            - generic [ref=f12e183]:
+              - generic [ref=f12e184]: Midterm Exam
+              - generic [ref=f12e185]: 40%
+            - generic [ref=f12e186]: No released scores
+          - generic [ref=f12e187]: No grading items added to this component.
+        - generic [ref=f12e189]:
+          - generic [ref=f12e190]:
+            - generic [ref=f12e191]:
+              - generic [ref=f12e192]: Quizzes
+              - generic [ref=f12e193]: 20%
+            - generic [ref=f12e194]: No released scores
+          - generic [ref=f12e195]: No grading items added to this component.
+        - generic [ref=f12e197]:
+          - generic [ref=f12e198]:
+            - generic [ref=f12e199]:
+              - generic [ref=f12e200]: Hands On
+              - generic [ref=f12e201]: 40%
+            - generic [ref=f12e202]: No released scores
+          - generic [ref=f12e203]: No grading items added to this component.
+        - generic [ref=f12e205]:
+          - generic [ref=f12e206]:
+            - generic [ref=f12e207]:
+              - generic [ref=f12e208]: Final Exam
+              - generic [ref=f12e209]: 40%
+            - generic [ref=f12e210]: No released scores
+          - generic [ref=f12e211]: No grading items added to this component.
+  - region "Notifications alt+T":
+    - list

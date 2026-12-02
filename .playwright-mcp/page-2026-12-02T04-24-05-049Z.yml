@@ -1,0 +1,217 @@
+- generic:
+  - generic:
+    - generic:
+      - generic [aria-hidden]:
+        - generic:
+          - generic:
+            - generic:
+              - list:
+                - listitem:
+                  - link:
+                    - /url: /dashboard
+            - generic:
+              - generic:
+                - generic: Administration
+                - list:
+                  - listitem:
+                    - link:
+                      - /url: /
+                      - generic: Home
+                  - listitem:
+                    - link:
+                      - /url: /admin/dashboard
+                      - generic: Dashboard
+                  - listitem:
+                    - link:
+                      - /url: /admin/users
+                      - generic: Users
+                  - listitem:
+                    - link:
+                      - /url: /admin/reports
+                      - generic: Reports
+                  - listitem:
+                    - link:
+                      - /url: /admin/ai-settings
+                      - generic: AI Settings
+                  - listitem:
+                    - link:
+                      - /url: /admin/semesters
+                      - generic: Semesters
+            - generic:
+              - list:
+                - listitem:
+                  - button [expanded]:
+                    - generic: AU
+                    - generic:
+                      - generic: Admin User
+                      - generic: admin
+      - main [aria-hidden]:
+        - generic:
+          - generic:
+            - button:
+              - generic: Toggle sidebar
+            - button:
+              - generic: Administration
+            - generic:
+              - navigation:
+                - list:
+                  - listitem:
+                    - link [disabled]: Admin Panel
+          - generic:
+            - button:
+              - generic: "1"
+        - generic:
+          - generic:
+            - generic:
+              - generic:
+                - heading [level=1]: Admin Dashboard
+                - paragraph: Analytics and system monitoring · 1st Semester 2026-2027
+            - generic:
+              - link:
+                - /url: /admin/users
+                - text: Manage Users
+              - link:
+                - /url: /admin/reports
+                - text: View Reports
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - generic: Semester
+                  - combobox
+                - generic:
+                  - generic: From date
+                  - textbox
+                - generic:
+                  - generic: Through date
+                  - textbox
+                - generic:
+                  - button: Apply filters
+                  - button: Reset
+              - paragraph: Date ranges use creation dates for users, sections, enrollments, assignments, and AI runs; submission dates for submissions; and update dates for released grades.
+          - region:
+            - heading [level=2]: At a glance
+            - generic:
+              - generic:
+                - generic:
+                  - heading [level=3]: Total users
+                - generic:
+                  - paragraph: "11"
+                  - paragraph: 2 faculty Â· 8 students; filtered by account creation date.
+              - generic:
+                - generic:
+                  - heading [level=3]: Sections
+                - generic:
+                  - paragraph: "3"
+                  - paragraph: Selected semester, filtered by section creation date.
+              - generic:
+                - generic:
+                  - heading [level=3]: Enrollments
+                - generic:
+                  - paragraph: "7"
+                  - paragraph: Active enrollments, filtered by enrollment creation date.
+              - generic:
+                - generic:
+                  - heading [level=3]: Completion rate
+                - generic:
+                  - paragraph: 19.5%
+                  - paragraph: Submitted, in grading, graded, or approved / expected slots.
+              - generic:
+                - generic:
+                  - heading [level=3]: AI processing
+                - generic:
+                  - paragraph: "9"
+                  - paragraph: Assignment runs, filtered by run creation date.
+          - region:
+            - heading [level=2]: Submission and grading overview
+            - generic:
+              - generic:
+                - generic:
+                  - heading [level=3]: Student submission trend
+                  - paragraph: Daily submissions by submitted date. The chart shows the latest 90 dates with activity.
+                - generic:
+                  - generic:
+                    - paragraph: 10 submissions across 5 dates with activity, from 2026-09-15 through 2026-10-30.
+              - generic:
+                - generic:
+                  - heading [level=3]: Assignment submission status
+                  - paragraph: Submission records grouped by workflow status.
+                - generic:
+                  - generic:
+                    - paragraph: "approved: 7; graded: 1; pending: 2"
+          - region:
+            - heading [level=2]: Academic and system activity
+            - generic:
+              - generic:
+                - generic:
+                  - heading [level=3]: Academic grade distribution
+                  - paragraph: Released grades grouped by percentage band.
+                - generic:
+                  - generic:
+                    - paragraph: "90-100: 4; Below 60: 2"
+              - generic:
+                - generic:
+                  - heading [level=3]: AI processing outcomes
+                  - paragraph: Assignment-related grading and plagiarism runs by status.
+                - generic:
+                  - generic:
+                    - paragraph: "plagiarism failed: 3; plagiarism pending: 1; grading completed: 5"
+              - generic:
+                - generic:
+                  - heading [level=3]: Enrollment by semester
+                  - paragraph: Active enrollments across the six latest semesters, independent of the filters above.
+                - generic:
+                  - generic:
+                    - paragraph: "Summer 2026-2027: 0 active enrollments; 1st Semester 2026-2027: 7 active enrollments; 2nd Semester 2025-2026: 3 active enrollments"
+              - generic:
+                - generic:
+                  - heading [level=3]: Faculty grading activity
+                  - paragraph: Released grades by rank; labels are anonymous positions, not faculty names.
+                - generic:
+                  - generic:
+                    - paragraph: "Faculty 1: 6 released grades"
+          - region:
+            - generic:
+              - generic:
+                - heading [level=3]: System alerts
+                - paragraph: Rule-based signals from existing completion, grading, participation, and AI processing thresholds.
+              - generic:
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic:
+                        - generic: warning
+                        - paragraph: Low submission completion
+                      - paragraph: "Completion is 19.5% (target: 70%)."
+                  - generic:
+                    - generic:
+                      - generic:
+                        - generic: error
+                        - paragraph: Failed AI processing
+                      - paragraph: 3 AI processing runs failed.
+                  - generic:
+                    - generic:
+                      - generic:
+                        - generic: warning
+                        - paragraph: Stalled processing runs
+                      - paragraph: 1 AI runs have been active for more than 30 minutes.
+                  - generic:
+                    - generic:
+                      - generic:
+                        - generic: warning
+                        - paragraph: Low section participation
+                      - paragraph: 1 sections are below 50% submission participation.
+      - region "Notifications alt+T":
+        - list
+  - menu "AU Admin User admin" [active] [ref=f7e156]:
+    - generic [ref=f7e158]:
+      - generic [ref=f7e159]: AU
+      - generic [ref=f7e161]:
+        - generic [ref=f7e162]: Admin User
+        - generic [ref=f7e163]: admin@lms.test
+    - separator [ref=f7e164]
+    - group [ref=f7e165]:
+      - menuitem "My profile" [ref=f7e166] [cursor=pointer]
+      - menuitem "Settings" [ref=f7e167] [cursor=pointer]
+    - separator [ref=f7e168]
+    - menuitem "Log out" [ref=f7e169] [cursor=pointer]

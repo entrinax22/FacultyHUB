@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+import { confirmAction } from '@/composables/useConfirmDialog';
 import {
     showApiToast,
     showApiError,
@@ -629,9 +630,12 @@ async function unenroll(
         );
 
     if (
-        !confirm(
-            `Remove ${studentName} from this section?`,
-        )
+        !(await confirmAction({
+            title: 'Remove student from section',
+            message: `Remove ${studentName} from this section?`,
+            confirmText: 'Remove',
+            destructive: true,
+        }))
     ) {
         return;
     }

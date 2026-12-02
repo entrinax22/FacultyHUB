@@ -329,7 +329,7 @@ defineOptions({
                     <label class="grid min-w-0 flex-1 gap-1 text-xs font-medium"
                         >Semester<select
                             v-model="semesterId"
-                            class="h-9 rounded-md border bg-background px-3 text-sm"
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
                             <option value="">All semesters</option>
                             <option
@@ -345,13 +345,13 @@ defineOptions({
                         >Start date<input
                             v-model="dateFrom"
                             type="date"
-                            class="h-9 rounded-md border bg-background px-3 text-sm" /></label
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" /></label
                     ><label
                         class="grid min-w-0 flex-1 gap-1 text-xs font-medium"
                         >End date<input
                             v-model="dateTo"
                             type="date"
-                            class="h-9 rounded-md border bg-background px-3 text-sm"
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     /></label>
                     <div class="flex gap-2">
                         <Button

@@ -8,6 +8,7 @@ import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+import { confirmAction } from '@/composables/useConfirmDialog';
 import { showApiToast, showApiError } from '@/lib/flashToast';
 
 type ScaleRow = {
@@ -217,9 +218,13 @@ async function save() {
 
 async function applyDefault() {
     if (
-        !confirm(
-            'Apply the default Philippine grading scale? This will replace your current custom scale.',
-        )
+        !(await confirmAction({
+            title: 'Apply default scale',
+            message:
+                'Apply the default Philippine grading scale? This will replace your current custom scale.',
+            confirmText: 'Apply default',
+            destructive: true,
+        }))
     ) {
         return;
     }
@@ -251,9 +256,12 @@ async function applyDefault() {
 
 async function resetScale() {
     if (
-        !confirm(
-            'Remove custom scale and use default for this section?',
-        )
+        !(await confirmAction({
+            title: 'Remove custom scale',
+            message: 'Remove custom scale and use default for this section?',
+            confirmText: 'Remove',
+            destructive: true,
+        }))
     ) {
         return;
     }
@@ -368,7 +376,7 @@ async function resetScale() {
 
             <!-- Scale Editor -->
             <div
-                class="overflow-hidden rounded-xl border"
+                class="overflow-x-auto rounded-xl border"
             >
                 <table class="w-full text-sm">
                     <thead
@@ -469,6 +477,7 @@ async function resetScale() {
                                     size="sm"
                                     class="text-destructive hover:text-destructive"
                                     :disabled="processing"
+                                    aria-label="Remove scale row"
                                     @click="
                                         removeRow(index)
                                     "
