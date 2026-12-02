@@ -8,6 +8,7 @@ import FormField from '@/components/FormField.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 
 import {
     showApiToast,
@@ -216,15 +217,14 @@ async function submit() {
                 :error="errors.description"
                 v-slot="{ id, describedBy }"
             >
-                <textarea
+                <Textarea
                     :id="id"
                     :aria-describedby="describedBy"
                     :aria-invalid="Boolean(errors.description)"
                     v-model="form.description"
                     rows="3"
                     placeholder="Brief description of this subject"
-                    class="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                ></textarea>
+                />
             </FormField>
 
             <!-- Units -->
