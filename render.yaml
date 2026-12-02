@@ -74,6 +74,12 @@ services:
           # AI — Google Gemini
           - key: GEMINI_API_KEY
             sync: false
+          # Relay in a Google-supported region (see relay/gemini/README.md);
+          # needed because Google refuses requests from this server's location.
+          - key: GEMINI_BASE_URL
+            sync: false
+          - key: GEMINI_RELAY_SECRET
+            sync: false
 
           - key: MAIL_MAILER
             value: resend

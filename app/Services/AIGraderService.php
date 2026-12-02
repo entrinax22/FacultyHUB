@@ -6,7 +6,6 @@ use App\Models\AiProviderConfig;
 use App\Models\AiSetting;
 use App\Models\PlagiarismRunSubmission;
 use Illuminate\Http\Client\RequestException;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class AIGraderService
@@ -41,8 +40,6 @@ class AIGraderService
     private string $provider;
 
     private string $model;
-
-    private string $baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
 
     private bool $enabled = true;
 
@@ -82,7 +79,7 @@ class AIGraderService
         $start = hrtime(true);
 
         try {
-            $response = Http::timeout(60)->withHeaders(['x-goog-api-key' => $this->apiKey])->post("{$this->baseUrl}/{$this->model}:generateContent", [
+            $response = GeminiRequest::client($this->apiKey, 60)->post(GeminiRequest::url("v1beta/models/{$this->model}:generateContent"), [
                 'contents' => [['parts' => [['text' => $prompt]]]],
                 'generationConfig' => ['temperature' => $this->temperature, 'maxOutputTokens' => $this->maxOutputTokens],
             ]);
@@ -111,7 +108,7 @@ class AIGraderService
         }
         $start = hrtime(true);
         try {
-            $response = Http::timeout(60)->withHeaders(['x-goog-api-key' => $this->apiKey])->post('https://generativelanguage.googleapis.com/v1beta/interactions', ['model' => $this->model, 'input' => $prompt]);
+            $response = GeminiRequest::client($this->apiKey, 60)->post(GeminiRequest::url('v1beta/interactions'), ['model' => $this->model, 'input' => $prompt]);
             $duration = (int) round((hrtime(true) - $start) / 1_000_000);
             $text = collect($response->json('steps', []))->where('type', 'model_output')->flatMap(fn ($step) => $step['content'] ?? [])->where('type', 'text')->pluck('text')->filter(fn ($value) => is_string($value))->implode('');
             if ($response->successful() && $text !== '') {
@@ -573,10 +570,9 @@ PROMPT;
         try {
             // The key goes in the header Google requires (new AI Studio "auth"
             // keys are rejected in the URL), which also keeps it out of logs.
-            $url = "{$this->baseUrl}/{$this->model}:generateContent";
+            $url = GeminiRequest::url("v1beta/models/{$this->model}:generateContent");
 
-            $response = Http::timeout($timeoutSeconds ?? 60)
-                ->withHeaders(['x-goog-api-key' => $this->apiKey])
+            $response = GeminiRequest::client($this->apiKey, $timeoutSeconds ?? 60)
                 ->post($url, [
                     'contents' => [
                         ['parts' => [['text' => $prompt]]],
