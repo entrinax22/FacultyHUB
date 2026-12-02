@@ -55,6 +55,12 @@ class HandleInertiaRequests extends Middleware
                     : null,
 
                 'role' => $request->user()?->role,
+
+                // Stable, non-reversible namespace for this user's in-browser
+                // assessment backups (cleared on logout or user change).
+                'backup_owner' => $request->user()
+                    ? substr(hash_hmac('sha256', 'backup-owner:'.$request->user()->id, (string) config('app.key')), 0, 24)
+                    : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'flash' => [

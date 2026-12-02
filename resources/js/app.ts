@@ -6,6 +6,7 @@ import AuthLayout from '@/layouts/AuthLayout.vue';
 import FacultyLayout from '@/layouts/FacultyLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import StudentLayout from '@/layouts/StudentLayout.vue';
+import { initializeExamBackupSync } from '@/lib/examBackupSync';
 import { initializeFlashToast } from '@/lib/flashToast';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
@@ -55,3 +56,6 @@ initializeTheme();
 
 // This will listen for flash toast data from the server...
 initializeFlashToast();
+
+// Keep in-browser assessment backups tied to the signed-in user.
+initializeExamBackupSync();

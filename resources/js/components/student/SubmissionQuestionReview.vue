@@ -20,6 +20,19 @@ type Question = {
         is_correct: boolean | null;
         is_selected: boolean;
     }[];
+    // Mixed assessments only. correct_answers and result are present only
+    // after release.
+    type?: 'multiple_choice' | 'identification' | 'enumeration' | 'essay';
+    multiple_answers?: boolean;
+    answer?: string | string[] | null;
+    correct_answers?: string[] | string[][] | null;
+    result?: {
+        max_points: number;
+        score: number | null;
+        requires_manual_grading: boolean;
+        answer_matches: boolean[] | null;
+        feedback: string | null;
+    } | null;
 };
 
 const props = defineProps<{
@@ -33,7 +46,37 @@ function selectedChoice(question: Question) {
     return question.choices.find((choice) => choice.is_selected);
 }
 
+function hasTextAnswer(question: Question) {
+    const answer = question.answer;
+
+    return Array.isArray(answer)
+        ? answer.some((item) => item.trim() !== '')
+        : Boolean(answer && answer.trim() !== '');
+}
+
+function isTextType(question: Question) {
+    return Boolean(question.type && question.type !== 'multiple_choice');
+}
+
 function reviewState(question: Question) {
+    // Mixed questions are judged by their released score.
+    if (question.type) {
+        const answered = isTextType(question)
+            ? hasTextAnswer(question)
+            : Boolean(selectedChoice(question));
+        const result = question.result;
+
+        if (!props.answersReleased || !result || result.score === null) {
+            return answered ? 'answered' : 'unanswered';
+        }
+
+        if (result.score >= result.max_points) {
+            return 'correct';
+        }
+
+        return result.score > 0 ? 'partial' : 'incorrect';
+    }
+
     const selected = selectedChoice(question);
 
     if (!props.answersReleased || !selected) {
@@ -58,9 +101,27 @@ function stateLabel(question: Question) {
         ? 'Correct'
         : state === 'incorrect'
           ? 'Incorrect'
-          : state === 'answered'
-            ? 'Answered'
-            : 'Not answered';
+          : state === 'partial'
+            ? 'Partly correct'
+            : state === 'answered'
+              ? 'Answered'
+              : 'Not answered';
+}
+
+function formatPoints(value: number) {
+    return Number.isInteger(value) ? String(value) : value.toFixed(2);
+}
+
+function enumerationAnswers(question: Question): string[] {
+    return Array.isArray(question.answer) ? question.answer : [];
+}
+
+function acceptedFor(question: Question): string[][] {
+    const answers = question.correct_answers ?? [];
+
+    return question.type === 'enumeration'
+        ? (answers as string[][])
+        : [answers as string[]];
 }
 
 async function showQuestion(index: number) {
@@ -101,7 +162,22 @@ async function showQuestion(index: number) {
                 >
                     Question {{ currentIndex + 1 }} of {{ questions.length }}
                 </CardTitle>
-                <Badge variant="secondary" class="shrink-0">
+                <Badge
+                    v-if="
+                        props.answersReleased &&
+                        questions[currentIndex].result?.score != null
+                    "
+                    variant="secondary"
+                    class="shrink-0 tabular-nums"
+                >
+                    {{ formatPoints(questions[currentIndex].result!.score!) }}
+                    /
+                    {{
+                        formatPoints(questions[currentIndex].result!.max_points)
+                    }}
+                    pts
+                </Badge>
+                <Badge v-else variant="secondary" class="shrink-0">
                     {{ questions[currentIndex].points }} pts
                 </Badge>
             </CardHeader>
@@ -111,7 +187,111 @@ async function showQuestion(index: number) {
                     {{ questions[currentIndex].question }}
                 </p>
 
-                <div class="space-y-2">
+                <!-- Mixed: identification, enumeration, essay -->
+                <div
+                    v-if="isTextType(questions[currentIndex])"
+                    class="space-y-3 text-sm"
+                >
+                    <div v-if="questions[currentIndex].type === 'enumeration'">
+                        <p
+                            class="mb-1.5 text-xs font-medium text-muted-foreground"
+                        >
+                            Your answers
+                        </p>
+                        <ol class="space-y-1">
+                            <li
+                                v-for="(value, index) in enumerationAnswers(
+                                    questions[currentIndex],
+                                )"
+                                :key="index"
+                                class="flex items-center gap-2"
+                            >
+                                <template v-if="props.answersReleased">
+                                    <CheckCircle2
+                                        v-if="
+                                            questions[currentIndex].result
+                                                ?.answer_matches?.[index]
+                                        "
+                                        class="size-4 shrink-0 text-green-600"
+                                        aria-label="Counted"
+                                    />
+                                    <CircleX
+                                        v-else
+                                        class="size-4 shrink-0 text-red-600"
+                                        aria-label="Not counted"
+                                    />
+                                </template>
+                                <span class="break-words">{{
+                                    value || '—'
+                                }}</span>
+                            </li>
+                        </ol>
+                    </div>
+                    <div v-else>
+                        <p
+                            class="mb-1.5 text-xs font-medium text-muted-foreground"
+                        >
+                            Your answer
+                        </p>
+                        <p
+                            class="rounded-lg border bg-muted/30 px-3 py-2 break-words whitespace-pre-wrap"
+                        >
+                            {{
+                                questions[currentIndex].answer ||
+                                '— No answer —'
+                            }}
+                        </p>
+                    </div>
+
+                    <div
+                        v-if="
+                            props.answersReleased &&
+                            questions[currentIndex].correct_answers?.length
+                        "
+                    >
+                        <p
+                            class="mb-1.5 text-xs font-medium text-muted-foreground"
+                        >
+                            Accepted answers
+                        </p>
+                        <ol
+                            class="space-y-1"
+                            :class="
+                                questions[currentIndex].type === 'enumeration'
+                                    ? 'list-inside list-decimal'
+                                    : ''
+                            "
+                        >
+                            <li
+                                v-for="(accepted, index) in acceptedFor(
+                                    questions[currentIndex],
+                                )"
+                                :key="index"
+                                class="break-words"
+                            >
+                                {{ accepted.join(' / ') }}
+                            </li>
+                        </ol>
+                    </div>
+
+                    <p
+                        v-if="
+                            questions[currentIndex].type === 'essay' &&
+                            !props.answersReleased
+                        "
+                        class="text-xs text-muted-foreground"
+                    >
+                        Your instructor scores this answer.
+                    </p>
+                </div>
+
+                <div v-else class="space-y-2">
+                    <p
+                        v-if="questions[currentIndex].multiple_answers"
+                        class="text-xs text-muted-foreground"
+                    >
+                        More than one answer could be selected.
+                    </p>
                     <div
                         v-for="choice in questions[currentIndex].choices"
                         :key="choice.id"
@@ -170,6 +350,21 @@ async function showQuestion(index: number) {
                             Incorrect
                         </span>
                     </div>
+                </div>
+
+                <div
+                    v-if="
+                        props.answersReleased &&
+                        questions[currentIndex].result?.feedback
+                    "
+                    class="rounded-lg border-l-4 border-primary/50 bg-muted/30 px-3 py-2 text-sm"
+                >
+                    <p class="text-xs font-medium text-muted-foreground">
+                        Instructor feedback
+                    </p>
+                    <p class="mt-1 break-words whitespace-pre-line">
+                        {{ questions[currentIndex].result?.feedback }}
+                    </p>
                 </div>
 
                 <div
@@ -234,6 +429,10 @@ async function showQuestion(index: number) {
                                     props.answersReleased &&
                                     currentIndex !== index &&
                                     reviewState(question) === 'incorrect',
+                                'border-amber-500 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200':
+                                    props.answersReleased &&
+                                    currentIndex !== index &&
+                                    reviewState(question) === 'partial',
                                 'border-primary/40 bg-primary/5':
                                     !props.answersReleased &&
                                     reviewState(question) === 'answered',

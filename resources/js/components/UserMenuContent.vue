@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { LogOut, Settings, UserRound } from 'lucide-vue-next';
 import {
     DropdownMenuGroup,
@@ -8,6 +8,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
+import { clearBackupsForLogout } from '@/lib/examBackupSync';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
@@ -17,7 +18,10 @@ type Props = {
     user: User;
 };
 
+const page = usePage();
+
 const handleLogout = () => {
+    clearBackupsForLogout(page.props);
     router.flushAll();
 };
 

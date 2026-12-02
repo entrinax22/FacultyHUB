@@ -4,22 +4,22 @@ import axios from 'axios';
 import {
     BarChart2,
     CheckCircle2,
-    ClipboardList,
     Clock,
     Edit,
-    FileText,
     Loader2,
     Search,
-    ShieldCheck,
+    Users,
 } from 'lucide-vue-next';
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import AiGradingPanel from '@/components/AiGradingPanel.vue';
 import AssignmentQuestionReview from '@/components/assignments/AssignmentQuestionReview.vue';
+import CategoryBadge from '@/components/assignments/CategoryBadge.vue';
+import StatusPill from '@/components/assignments/StatusPill.vue';
 import BaseTable from '@/components/BaseTable.vue';
+import EmptyState from '@/components/EmptyState.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -31,8 +31,14 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 import { confirmAction } from '@/composables/useConfirmDialog';
+import {
+    dueInfo,
+    formatDateTime,
+    submissionStatus,
+} from '@/lib/assignmentDisplay';
 import { toggleEligibleSelection } from '@/lib/bulkSelection';
 import { showApiError, showApiToast, showApiWarning } from '@/lib/flashToast';
 import { sanitizeRichText } from '@/lib/richText';
@@ -236,25 +242,9 @@ function typeLabel(type: string): string {
                 essay: 'Essay',
                 mcq: 'Multiple Choice',
                 code: 'Code Assignment',
+                mixed: 'Mixed Assessment',
             } as Record<string, string>
         )[type] ?? type
-    );
-}
-
-function categoryLabel(category: string | null): string {
-    if (!category) {
-        return 'None';
-    }
-
-    return (
-        (
-            {
-                quiz: 'Quiz',
-                exam: 'Exam',
-                activity: 'Activity',
-                project: 'Project',
-            } as Record<string, string>
-        )[category] ?? category
     );
 }
 
@@ -352,7 +342,7 @@ function measureInstructions() {
 |--------------------------------------------------------------------------
 */
 
-const columns = [
+const allColumns = [
     {
         key: 'select',
         label: 'Select',
@@ -365,6 +355,7 @@ const columns = [
     {
         key: 'submitted_at',
         label: 'Submitted',
+        class: 'hidden whitespace-nowrap lg:table-cell',
     },
     {
         key: 'status',
@@ -394,18 +385,55 @@ const columns = [
     },
 ];
 
-/*
-|--------------------------------------------------------------------------
-| Status Variants
-|--------------------------------------------------------------------------
-*/
+const isQuestionBased = computed(
+    () => props.assignment.type === 'mcq' || props.assignment.type === 'mixed',
+);
 
-const statusVariant: Record<string, 'default' | 'secondary' | 'outline'> = {
-    pending: 'secondary',
-    grading: 'outline',
-    graded: 'default',
-    approved: 'default',
-};
+const usesAi = computed(
+    () => props.assignment.type === 'essay' || props.assignment.type === 'code',
+);
+
+const isMonitored = computed(
+    () =>
+        props.assignment.category === 'exam' ||
+        Boolean(props.assignment.proctoring_enabled),
+);
+
+// Columns that never carry data for this assignment are left out.
+const columns = computed(() =>
+    allColumns.filter(
+        (column) =>
+            (column.key !== 'ai_score' || usesAi.value) &&
+            (column.key !== 'proctoring_alerts' || isMonitored.value),
+    ),
+);
+
+const activeTab = ref('submissions');
+
+/** Unfiltered counts per status for the whole assignment. */
+const statusCounts = ref<Record<string, number>>({});
+
+const totalSubmissions = computed(() =>
+    Object.values(statusCounts.value).reduce(
+        (sum, count) => sum + Number(count),
+        0,
+    ),
+);
+
+const due = computed(() => dueInfo(props.assignment.due_date));
+
+const needsReviewCount = computed(
+    () => (statusCounts.value.pending ?? 0) + (statusCounts.value.grading ?? 0),
+);
+
+function selectedRowClass(row: { id: string }): string | undefined {
+    return selectedSubmissionIds.value.includes(row.id)
+        ? 'bg-primary/5'
+        : undefined;
+}
+
+// Search term behind the rows on screen (drives the empty state).
+const appliedSearch = ref('');
 
 /*
 |--------------------------------------------------------------------------
@@ -434,11 +462,13 @@ async function loadSubmissions(page = 1, perPage?: number) {
 
         if (response.data.success) {
             submissions.value = response.data.data;
+            appliedSearch.value = search.value;
 
             pagination.value = response.data.pagination;
 
             if (response.data.status_counts) {
                 const counts = response.data.status_counts;
+                statusCounts.value = counts;
                 gradedCount.value =
                     (counts.graded ?? 0) + (counts.approved ?? 0);
                 approvedCount.value = counts.approved ?? 0;
@@ -732,6 +762,7 @@ async function confirmBulkApproval() {
             string,
             number
         >;
+        statusCounts.value = counts;
         gradedCount.value = (counts.graded ?? 0) + (counts.approved ?? 0);
         approvedCount.value = counts.approved ?? 0;
         await loadSubmissions(pagination.value?.current_page ?? 1);
@@ -765,13 +796,9 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
 <template>
     <Head :title="`View - ${assignment.title}`" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
-        <!-- ============================================================ -->
-        <!-- Header -->
-        <!-- ============================================================ -->
-
+    <div class="flex h-full flex-1 flex-col gap-5 p-3 sm:p-4 lg:p-6">
         <SectionBackLink
-            class="-mb-3"
+            class="-mb-2"
             :href="
                 assignment.section?.id
                     ? `/sections/${assignment.section.id}/assignments`
@@ -779,719 +806,726 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
             "
             label="Back to Assignments"
         />
-        <div
+
+        <!-- Header: what it is, when it is due, and the main action -->
+        <header
             class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
         >
-            <div class="flex items-start gap-3">
-                <div
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"
+            <div class="min-w-0 space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <CategoryBadge :category="assignment.category" />
+                    <StatusPill
+                        :tone="assignment.is_published ? 'success' : 'neutral'"
+                    >
+                        {{ assignment.is_published ? 'Published' : 'Draft' }}
+                    </StatusPill>
+                </div>
+                <h1
+                    class="text-xl font-semibold tracking-tight break-words sm:text-2xl"
                 >
-                    <ClipboardList class="h-5 w-5 text-primary" />
-                </div>
-
-                <div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h1 class="text-xl font-semibold">
-                            {{ assignment.title }}
-                        </h1>
-
-                        <Badge
-                            :variant="
-                                assignment.is_published
-                                    ? 'default'
-                                    : 'secondary'
-                            "
-                        >
-                            {{
-                                assignment.is_published ? 'Published' : 'Draft'
-                            }}
-                        </Badge>
-                    </div>
-
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        {{ assignment.section?.subject?.code ?? 'No subject' }}
-                        ·
-                        {{ assignment.section?.name ?? 'No section' }}
-                        ·
-                        {{ assignment.section?.subject?.name ?? 'No subject' }}
-                    </p>
-                </div>
-            </div>
-
-            <div class="flex flex-wrap gap-2">
-                <Button size="sm" as-child>
-                    <Link
-                        :href="`/assignments/${assignment.id}/edit?back=assignment`"
-                    >
-                        <Edit class="mr-1.5 h-4 w-4" />
-                        Edit Assignment
-                    </Link>
-                </Button>
-            </div>
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- Assignment Overview -->
-        <!-- ============================================================ -->
-
-        <div class="grid items-start gap-4 lg:grid-cols-3">
-            <!-- Main Information -->
-
-            <div class="space-y-7 rounded-xl border bg-card p-5 lg:col-span-2">
-                <!-- Assignment Header -->
-
-                <div>
-                    <p
-                        class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-                    >
-                        Assignment
-                    </p>
-
-                    <h2 class="mt-1 text-lg font-semibold">
-                        {{ assignment.title }}
-                    </h2>
-                </div>
-
-                <!-- Instructions -->
-
-                <div class="space-y-3">
-                    <div class="flex items-center gap-2">
-                        <FileText class="h-4 w-4 text-primary" />
-
-                        <h3 class="text-sm font-semibold">Instructions</h3>
-                    </div>
-
-                    <div class="pl-6">
-                        <div
-                            id="assignment-instructions-content"
-                            ref="instructionsContent"
-                            class="rich-text-content text-sm leading-7 text-muted-foreground"
-                            :class="{
-                                'overflow-hidden':
-                                    instructionsOverflow &&
-                                    !instructionsExpanded,
-                            }"
-                            :style="{
-                                maxHeight:
-                                    instructionsOverflow &&
-                                    !instructionsExpanded
-                                        ? `${instructionsPreviewHeight}px`
-                                        : undefined,
-                            }"
-                            v-html="
-                                sanitizeRichText(
-                                    assignment.instructions ||
-                                        'No instructions provided.',
-                                )
-                            "
-                        />
-                        <button
-                            v-if="instructionsOverflow"
-                            type="button"
-                            class="ml-6 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-                            aria-controls="assignment-instructions-content"
-                            :aria-expanded="instructionsExpanded"
-                            @click="
-                                instructionsExpanded = !instructionsExpanded
-                            "
-                        >
-                            {{
-                                instructionsExpanded ? 'Show less' : 'Show more'
-                            }}
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Rubric -->
-
-                <div
-                    v-if="assignment.rubric && assignment.type !== 'mcq'"
-                    class="space-y-3"
+                    {{ assignment.title }}
+                </h1>
+                <p class="text-sm text-muted-foreground">
+                    {{ assignment.section?.subject?.code ?? 'No subject' }}
+                    ·
+                    {{ assignment.section?.name ?? 'No section' }}
+                </p>
+                <dl
+                    class="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-sm text-muted-foreground"
                 >
-                    <div class="flex items-center gap-2">
-                        <FileText class="h-4 w-4 text-primary" />
-
-                        <h3 class="text-sm font-semibold">
-                            Rubric / Grading Criteria
-                        </h3>
+                    <div class="flex items-center gap-1.5">
+                        <dt class="sr-only">Deadline</dt>
+                        <Clock class="size-4 shrink-0" aria-hidden="true" />
+                        <dd>
+                            <span class="text-foreground">{{ due.full }}</span>
+                            <span
+                                v-if="assignment.due_date"
+                                :class="{
+                                    'font-medium text-red-600 dark:text-red-400':
+                                        due.tone === 'danger',
+                                }"
+                            >
+                                ({{ due.label.toLowerCase() }})</span
+                            >
+                        </dd>
                     </div>
-
-                    <div class="pl-6">
-                        <div
-                            class="rich-text-content text-sm leading-7 text-muted-foreground"
-                            v-html="sanitizeRichText(assignment.rubric)"
-                        />
+                    <div>
+                        <dt class="sr-only">Format</dt>
+                        <dd>{{ typeLabel(assignment.type) }}</dd>
                     </div>
-                </div>
-            </div>
-
-            <!-- Assignment Details -->
-
-            <div class="space-y-4 rounded-xl border bg-card p-5">
-                <div>
-                    <p
-                        class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-                    >
-                        Details
-                    </p>
-
-                    <h2 class="mt-1 font-semibold">Assignment Information</h2>
-                </div>
-
-                <div class="space-y-3">
-                    <div class="flex items-center justify-between gap-4">
-                        <span class="text-sm text-muted-foreground">
-                            Type
-                        </span>
-
-                        <Badge variant="outline">
-                            {{ typeLabel(assignment.type) }}
-                        </Badge>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-4">
-                        <span class="text-sm text-muted-foreground">
-                            Category
-                        </span>
-
-                        <span class="text-sm font-medium capitalize">
-                            {{ categoryLabel(assignment.category) }}
-                        </span>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-4">
-                        <span class="text-sm text-muted-foreground">
-                            Period
-                        </span>
-
-                        <span class="text-sm font-medium capitalize">
-                            {{ periodLabel(assignment.period) }}
-                        </span>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-4">
-                        <span class="text-sm text-muted-foreground">
-                            Max Score
-                        </span>
-
-                        <span class="text-sm font-semibold">
+                    <div>
+                        <dt class="inline">Max score</dt>
+                        <dd class="ml-1 inline font-medium text-foreground">
                             {{ assignment.max_score }}
-                        </span>
+                        </dd>
                     </div>
-
-                    <div class="flex items-center justify-between gap-4">
-                        <span class="text-sm text-muted-foreground">
-                            Passing Score
-                        </span>
-
-                        <span class="text-sm font-medium">
-                            {{ assignment.passing_score ?? 'Not set' }}
-                        </span>
+                    <div v-if="assignment.duration_minutes">
+                        <dt class="inline">Time limit</dt>
+                        <dd class="ml-1 inline font-medium text-foreground">
+                            {{ assignment.duration_minutes }} min
+                        </dd>
                     </div>
-
-                    <div class="flex items-center justify-between gap-4">
-                        <span class="text-sm text-muted-foreground">
-                            Due Date
-                        </span>
-
-                        <span class="text-right text-sm font-medium">
-                            {{ formatDate(assignment.due_date) }}
-                        </span>
-                    </div>
-
-                    <div
-                        v-if="assignment.type === 'mcq'"
-                        class="flex items-center justify-between gap-4"
-                    >
-                        <span class="text-sm text-muted-foreground">
-                            Answer Release
-                        </span>
-
-                        <span class="text-right text-sm font-medium">
-                            {{ formatDate(assignment.answer_release_at) }}
-                        </span>
-                    </div>
-
-                    <div
-                        v-if="
-                            assignment.category === 'exam' ||
-                            assignment.proctoring_enabled
-                        "
-                        class="flex items-center justify-between gap-4"
-                    >
-                        <span class="text-sm text-muted-foreground">
-                            Duration
-                        </span>
-
-                        <span class="text-sm font-medium">
-                            {{
-                                assignment.duration_minutes
-                                    ? `${assignment.duration_minutes} minutes`
-                                    : 'Not set'
-                            }}
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- Additional Settings -->
-        <!-- ============================================================ -->
-
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <!-- Grading Component -->
-
-            <div class="rounded-xl border p-4">
-                <div class="mb-2 flex items-center gap-2">
-                    <FileText class="h-4 w-4 text-muted-foreground" />
-
-                    <span class="text-xs text-muted-foreground">
-                        Grading Component
-                    </span>
-                </div>
-
-                <p class="text-sm font-medium">
-                    {{ componentName() }}
-                </p>
+                </dl>
             </div>
 
-            <!-- Linked Module -->
-
-            <div class="rounded-xl border p-4">
-                <div class="mb-2 flex items-center gap-2">
-                    <FileText class="h-4 w-4 text-muted-foreground" />
-
-                    <span class="text-xs text-muted-foreground">
-                        Linked Module
-                    </span>
-                </div>
-
-                <p class="text-sm font-medium">
-                    {{ moduleTitle() }}
-                </p>
-            </div>
-
-            <!-- Programming Language -->
-
-            <div
-                v-if="assignment.type === 'code'"
-                class="rounded-xl border p-4"
-            >
-                <div class="mb-2 flex items-center gap-2">
-                    <FileText class="h-4 w-4 text-muted-foreground" />
-
-                    <span class="text-xs text-muted-foreground">
-                        Programming Language
-                    </span>
-                </div>
-
-                <p class="text-sm font-medium capitalize">
-                    {{ assignment.language ?? 'Not set' }}
-                </p>
-            </div>
-
-            <!-- Exam Monitoring -->
-
-            <div class="rounded-xl border p-4">
-                <div class="mb-2 flex items-center gap-2">
-                    <ShieldCheck class="h-4 w-4 text-muted-foreground" />
-
-                    <span class="text-xs text-muted-foreground">
-                        Exam Monitoring
-                    </span>
-                </div>
-
-                <p class="text-sm font-medium">
-                    {{ assignment.proctoring_enabled ? 'Enabled' : 'Disabled' }}
-                </p>
-            </div>
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- MCQ Questions -->
-        <!-- ============================================================ -->
-
-        <AssignmentQuestionReview
-            v-if="assignment.type === 'mcq'"
-            :questions="assignment.questions"
-        />
-
-        <!-- ============================================================ -->
-        <!-- Non-MCQ Content -->
-        <!-- ============================================================ -->
-
-        <div v-else class="rounded-xl border bg-card p-5">
-            <div class="flex items-center gap-2">
-                <Clock class="h-4 w-4 text-muted-foreground" />
-
-                <h2 class="font-semibold">Submission Information</h2>
-            </div>
-
-            <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                <div>
-                    <p class="text-xs text-muted-foreground">Assignment Type</p>
-
-                    <p class="mt-1 text-sm font-medium">
-                        {{ typeLabel(assignment.type) }}
-                    </p>
-                </div>
-
-                <div v-if="assignment.type === 'code'">
-                    <p class="text-xs text-muted-foreground">
-                        Required Language
-                    </p>
-
-                    <p class="mt-1 text-sm font-medium capitalize">
-                        {{ assignment.language ?? 'Not specified' }}
-                    </p>
-                </div>
-            </div>
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- Submission Statistics -->
-        <!-- ============================================================ -->
-
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div class="rounded-xl border p-3 text-center">
-                <p class="text-2xl font-bold">
-                    {{ pagination?.total ?? 0 }}
-                </p>
-
-                <p class="text-xs text-muted-foreground">Submitted</p>
-            </div>
-
-            <div class="rounded-xl border p-3 text-center">
-                <p class="text-2xl font-bold">
-                    {{ gradedCount }}
-                </p>
-
-                <p class="text-xs text-muted-foreground">Graded</p>
-            </div>
-
-            <div class="rounded-xl border p-3 text-center">
-                <p class="text-2xl font-bold">
-                    {{ approvedCount }}
-                </p>
-
-                <p class="text-xs text-muted-foreground">Approved</p>
-            </div>
-
-            <div class="rounded-xl border p-3 text-center">
-                <p class="text-2xl font-bold">
-                    {{ assignment.max_score }}
-                </p>
-
-                <p class="text-xs text-muted-foreground">Max Score</p>
-            </div>
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- Submission Actions -->
-        <!-- ============================================================ -->
-
-        <div class="flex flex-wrap gap-2">
-            <Button
-                v-if="approvedCount > 0"
-                variant="outline"
-                size="sm"
-                :disabled="processingRelease || loading"
-                @click="releaseAll"
-            >
-                <Loader2
-                    v-if="processingRelease"
-                    class="mr-1.5 h-4 w-4 animate-spin"
-                />
-
-                <CheckCircle2 v-else class="mr-1.5 h-4 w-4" />
-
-                Release All Grades
-            </Button>
-
-            <Button
-                v-if="assignment.type === 'essay'"
-                variant="outline"
-                size="sm"
-                as-child
-            >
-                <Link :href="`/assignments/${assignment.id}/plagiarism`">
-                    <BarChart2 class="mr-1.5 h-4 w-4" />
-                    {{
-                        plagiarismRan
-                            ? 'View Plagiarism Analysis'
-                            : 'Start Plagiarism Analysis'
-                    }}
+            <Button variant="outline" class="shrink-0" as-child>
+                <Link
+                    :href="`/assignments/${assignment.id}/edit?back=assignment`"
+                >
+                    <Edit class="size-4" aria-hidden="true" />
+                    Edit assignment
                 </Link>
             </Button>
+        </header>
+
+        <!-- Overview: instructions beside the settings -->
+        <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <section
+                class="min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
+                aria-labelledby="instructions-heading"
+            >
+                <h2 id="instructions-heading" class="text-sm font-semibold">
+                    Instructions
+                </h2>
+
+                <div
+                    id="assignment-instructions-content"
+                    ref="instructionsContent"
+                    class="rich-text-content text-sm leading-7 text-foreground/90"
+                    :class="{
+                        'overflow-hidden':
+                            instructionsOverflow && !instructionsExpanded,
+                    }"
+                    :style="{
+                        maxHeight:
+                            instructionsOverflow && !instructionsExpanded
+                                ? `${instructionsPreviewHeight}px`
+                                : undefined,
+                    }"
+                    v-html="
+                        sanitizeRichText(
+                            assignment.instructions ||
+                                'No instructions provided.',
+                        )
+                    "
+                />
+                <button
+                    v-if="instructionsOverflow"
+                    type="button"
+                    class="rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+                    aria-controls="assignment-instructions-content"
+                    :aria-expanded="instructionsExpanded"
+                    @click="instructionsExpanded = !instructionsExpanded"
+                >
+                    {{ instructionsExpanded ? 'Show less' : 'Show more' }}
+                </button>
+
+                <div
+                    v-if="assignment.rubric && !isQuestionBased"
+                    class="space-y-2 border-t pt-4"
+                >
+                    <h3 class="text-sm font-semibold">
+                        Rubric / grading criteria
+                    </h3>
+                    <div
+                        class="rich-text-content text-sm leading-7 text-foreground/90"
+                        v-html="sanitizeRichText(assignment.rubric)"
+                    />
+                </div>
+            </section>
+
+            <section
+                class="rounded-xl border bg-card p-4 sm:p-5"
+                aria-labelledby="settings-heading"
+            >
+                <h2 id="settings-heading" class="text-sm font-semibold">
+                    Settings
+                </h2>
+                <dl class="mt-2 divide-y text-sm">
+                    <div class="flex justify-between gap-4 py-2">
+                        <dt class="text-muted-foreground">Period</dt>
+                        <dd class="text-right font-medium capitalize">
+                            {{ periodLabel(assignment.period) }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-4 py-2">
+                        <dt class="text-muted-foreground">Passing score</dt>
+                        <dd class="text-right font-medium">
+                            {{ assignment.passing_score ?? 'Not set' }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-4 py-2">
+                        <dt class="text-muted-foreground">Grading component</dt>
+                        <dd class="text-right font-medium break-words">
+                            {{ componentName() }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-4 py-2">
+                        <dt class="text-muted-foreground">Linked module</dt>
+                        <dd class="text-right font-medium break-words">
+                            {{ moduleTitle() }}
+                        </dd>
+                    </div>
+                    <div
+                        v-if="assignment.type === 'code'"
+                        class="flex justify-between gap-4 py-2"
+                    >
+                        <dt class="text-muted-foreground">Language</dt>
+                        <dd class="text-right font-medium capitalize">
+                            {{ assignment.language ?? 'Not set' }}
+                        </dd>
+                    </div>
+                    <div
+                        v-if="isQuestionBased"
+                        class="flex justify-between gap-4 py-2"
+                    >
+                        <dt class="text-muted-foreground">Answers released</dt>
+                        <dd class="text-right font-medium">
+                            {{ formatDate(assignment.answer_release_at) }}
+                        </dd>
+                    </div>
+                    <div
+                        v-if="isMonitored"
+                        class="flex justify-between gap-4 py-2"
+                    >
+                        <dt class="text-muted-foreground">Exam monitoring</dt>
+                        <dd class="text-right font-medium">
+                            {{ assignment.proctoring_enabled ? 'On' : 'Off' }}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
         </div>
 
-        <AiGradingPanel
-            v-if="assignment.type === 'essay' || assignment.type === 'code'"
-            :assignment-id="assignment.id"
-            mode="batch"
-            @changed="loadSubmissions(pagination?.current_page ?? 1)"
-        />
-
-        <!-- ============================================================ -->
-        <!-- Submissions -->
-        <!-- ============================================================ -->
-
-        <div class="space-y-4">
-            <div>
-                <h2 class="text-lg font-semibold">Student Submissions</h2>
-
-                <p class="text-sm text-muted-foreground">
-                    View and review submissions for this assignment.
-                </p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    :disabled="
-                        loading || bulkPreviewLoading || selectionProcessing
-                    "
-                    @click="selectEligibleOnPage"
-                >
-                    Select eligible on this page
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    :disabled="
-                        !selectedSubmissionIds.length ||
-                        bulkPreviewLoading ||
-                        selectionProcessing ||
-                        bulkApplying
-                    "
-                    @click="openBulkReview('selected')"
-                >
-                    {{
-                        bulkPreviewLoading && bulkMode === 'selected'
-                            ? 'Checking…'
-                            : 'Review & Approve Selected'
-                    }}
-                    <span v-if="selectedSubmissionIds.length" class="ml-1"
-                        >({{ selectedSubmissionIds.length }})</span
-                    >
-                </Button>
-                <Button
-                    size="sm"
-                    :disabled="
-                        loading ||
-                        bulkPreviewLoading ||
-                        selectionProcessing ||
-                        bulkApplying
-                    "
-                    @click="openBulkReview('all')"
-                >
-                    {{
-                        bulkPreviewLoading && bulkMode === 'all'
-                            ? 'Checking…'
-                            : 'Review & Approve All Eligible'
-                    }}
-                </Button>
-            </div>
-
-            <!-- ======================================================== -->
-            <!-- Submissions Table -->
-            <!-- ======================================================== -->
-
-            <BaseTable
-                :columns="columns"
-                :data="submissions"
-                :pagination="pagination ?? undefined"
-                empty-text="No submissions yet."
-                :per-page-options="[10, 20, 25, 50, 100]"
-                :loading="loading"
-                @update:page="changePage"
-                @update:per-page="changePerPage"
+        <!-- Work at a glance: unfiltered counts for the whole assignment -->
+        <section aria-label="Submission summary">
+            <dl
+                class="grid grid-cols-2 overflow-hidden rounded-xl border bg-card sm:grid-cols-4"
             >
-                <!-- ==================================================== -->
-                <!-- Toolbar -->
-                <!-- ==================================================== -->
-
-                <template #toolbar>
-                    <div class="flex w-full flex-wrap gap-3">
-                        <div class="relative min-w-48 flex-1">
-                            <Search
-                                class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                            />
-
-                            <Input
-                                v-model="search"
-                                placeholder="Search student..."
-                                class="pl-9"
-                                @keydown.enter="applyFilters"
-                            />
-                        </div>
-
-                        <Button
-                            variant="outline"
-                            :disabled="loading"
-                            @click="applyFilters"
-                        >
-                            Search
-                        </Button>
-                    </div>
-                </template>
-
-                <template #header-select>
-                    <span class="sr-only"
-                        >Select submissions for bulk approval</span
+                <div class="border-b p-3 sm:border-b-0 sm:p-4">
+                    <dt class="text-xs text-muted-foreground">Submissions</dt>
+                    <dd class="mt-1 text-2xl font-semibold tabular-nums">
+                        {{ totalSubmissions }}
+                    </dd>
+                </div>
+                <div class="border-b border-l p-3 sm:border-b-0 sm:p-4">
+                    <dt class="text-xs text-muted-foreground">Needs review</dt>
+                    <dd
+                        class="mt-1 text-2xl font-semibold tabular-nums"
+                        :class="{
+                            'text-amber-700 dark:text-amber-300':
+                                needsReviewCount > 0,
+                        }"
                     >
-                </template>
+                        {{ needsReviewCount }}
+                    </dd>
+                </div>
+                <div class="p-3 sm:border-l sm:p-4">
+                    <dt class="text-xs text-muted-foreground">
+                        Ready to approve
+                    </dt>
+                    <dd class="mt-1 text-2xl font-semibold tabular-nums">
+                        {{ statusCounts.graded ?? 0 }}
+                    </dd>
+                </div>
+                <div class="border-l p-3 sm:p-4">
+                    <dt class="text-xs text-muted-foreground">Approved</dt>
+                    <dd class="mt-1 text-2xl font-semibold tabular-nums">
+                        {{ approvedCount }}
+                    </dd>
+                </div>
+            </dl>
+        </section>
 
-                <template #cell-select="{ row }">
-                    <div class="flex justify-center">
-                        <Checkbox
-                            :checked="selectedSubmissionIds.includes(row.id)"
-                            :disabled="
-                                row.status === 'approved' ||
-                                bulkApplying ||
-                                selectionProcessing
+        <Tabs v-model="activeTab" class="gap-4">
+            <TabsList v-if="isQuestionBased" class="w-full sm:w-fit">
+                <TabsTrigger value="submissions" class="px-4">
+                    Submissions
+                </TabsTrigger>
+                <TabsTrigger value="questions" class="px-4">
+                    Questions
+                    <span class="text-muted-foreground tabular-nums">
+                        {{ assignment.questions.length }}
+                    </span>
+                </TabsTrigger>
+            </TabsList>
+            <h2 v-else class="text-lg font-semibold">Submissions</h2>
+
+            <TabsContent value="submissions" class="space-y-4">
+                <!-- Assignment-level tools -->
+                <div
+                    v-if="approvedCount > 0 || assignment.type === 'essay'"
+                    class="flex flex-wrap gap-2"
+                >
+                    <Button
+                        v-if="approvedCount > 0"
+                        variant="outline"
+                        size="sm"
+                        :disabled="processingRelease || loading"
+                        @click="releaseAll"
+                    >
+                        <Loader2
+                            v-if="processingRelease"
+                            class="size-4 animate-spin"
+                        />
+                        <CheckCircle2 v-else class="size-4" />
+                        Release all grades
+                    </Button>
+
+                    <Button
+                        v-if="assignment.type === 'essay'"
+                        variant="outline"
+                        size="sm"
+                        as-child
+                    >
+                        <Link
+                            :href="`/assignments/${assignment.id}/plagiarism`"
+                        >
+                            <BarChart2 class="size-4" />
+                            {{
+                                plagiarismRan
+                                    ? 'View plagiarism analysis'
+                                    : 'Start plagiarism analysis'
+                            }}
+                        </Link>
+                    </Button>
+                </div>
+
+                <AiGradingPanel
+                    v-if="usesAi"
+                    :assignment-id="assignment.id"
+                    mode="batch"
+                    @changed="loadSubmissions(pagination?.current_page ?? 1)"
+                />
+
+                <BaseTable
+                    :columns="columns"
+                    :data="submissions"
+                    :pagination="pagination ?? undefined"
+                    caption="Student submissions"
+                    :per-page-options="[10, 20, 25, 50, 100]"
+                    :loading="loading"
+                    :row-class="selectedRowClass"
+                    @update:page="changePage"
+                    @update:per-page="changePerPage"
+                >
+                    <template #toolbar>
+                        <div class="flex w-full flex-col gap-3">
+                            <form
+                                role="search"
+                                class="flex w-full gap-2"
+                                @submit.prevent="applyFilters"
+                            >
+                                <div class="relative min-w-0 flex-1">
+                                    <Search
+                                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                    <Input
+                                        v-model="search"
+                                        type="search"
+                                        placeholder="Search students"
+                                        aria-label="Search submissions by student"
+                                        class="pl-9"
+                                    />
+                                </div>
+                                <Button
+                                    type="submit"
+                                    variant="outline"
+                                    :disabled="loading"
+                                >
+                                    Search
+                                </Button>
+                            </form>
+
+                            <!-- Bulk approval -->
+                            <div
+                                class="flex flex-wrap items-center gap-2"
+                                role="group"
+                                aria-label="Bulk approval"
+                            >
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    :disabled="
+                                        loading ||
+                                        bulkPreviewLoading ||
+                                        selectionProcessing
+                                    "
+                                    @click="selectEligibleOnPage"
+                                >
+                                    Select eligible on this page
+                                </Button>
+                                <span
+                                    class="text-sm text-muted-foreground"
+                                    aria-live="polite"
+                                >
+                                    <template
+                                        v-if="selectedSubmissionIds.length"
+                                    >
+                                        {{ selectedSubmissionIds.length }}
+                                        selected
+                                    </template>
+                                </span>
+                                <div class="flex flex-wrap gap-2 sm:ml-auto">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        :disabled="
+                                            !selectedSubmissionIds.length ||
+                                            bulkPreviewLoading ||
+                                            selectionProcessing ||
+                                            bulkApplying
+                                        "
+                                        @click="openBulkReview('selected')"
+                                    >
+                                        {{
+                                            bulkPreviewLoading &&
+                                            bulkMode === 'selected'
+                                                ? 'Checking…'
+                                                : 'Review & approve selected'
+                                        }}
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        :disabled="
+                                            loading ||
+                                            bulkPreviewLoading ||
+                                            selectionProcessing ||
+                                            bulkApplying
+                                        "
+                                        @click="openBulkReview('all')"
+                                    >
+                                        {{
+                                            bulkPreviewLoading &&
+                                            bulkMode === 'all'
+                                                ? 'Checking…'
+                                                : 'Review & approve all eligible'
+                                        }}
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <template #empty>
+                        <EmptyState
+                            inset
+                            :icon="Users"
+                            :title="
+                                appliedSearch
+                                    ? 'No submissions match your search.'
+                                    : 'No submissions yet'
                             "
-                            :aria-label="`Select ${row.student.last_name}, ${row.student.first_name}`"
-                            @update:checked="
-                                setSubmissionSelected(row.id, $event)
+                            :description="
+                                appliedSearch
+                                    ? undefined
+                                    : 'Student work appears here once submitted.'
                             "
                         />
-                    </div>
-                </template>
+                    </template>
 
-                <!-- ==================================================== -->
-                <!-- Student -->
-                <!-- ==================================================== -->
-
-                <template #cell-student="{ row }">
-                    <div class="flex flex-col">
-                        <Link
-                            :href="`/submissions/${row.id}/grade`"
-                            class="font-medium hover:underline"
+                    <template #header-select>
+                        <span class="sr-only"
+                            >Select submissions for bulk approval</span
                         >
-                            {{ row.student.last_name }},
-                            {{ row.student.first_name }}
-                        </Link>
+                    </template>
 
-                        <span class="font-mono text-xs text-muted-foreground">
-                            {{ row.student.student_no }}
-                        </span>
-                    </div>
-                </template>
-
-                <!-- ==================================================== -->
-                <!-- Submitted -->
-                <!-- ==================================================== -->
-
-                <template #cell-submitted_at="{ row }">
-                    <span class="text-xs text-muted-foreground">
-                        {{ new Date(row.submitted_at).toLocaleString() }}
-                    </span>
-                </template>
-
-                <!-- ==================================================== -->
-                <!-- Status -->
-                <!-- ==================================================== -->
-
-                <template #cell-status="{ row }">
-                    <div class="flex justify-center">
-                        <Badge
-                            :variant="statusVariant[row.status] ?? 'secondary'"
-                            class="capitalize"
-                        >
-                            <Loader2
-                                v-if="row.status === 'grading'"
-                                class="mr-1 h-3 w-3 animate-spin"
+                    <template #cell-select="{ row }">
+                        <div class="flex justify-center">
+                            <Checkbox
+                                :model-value="
+                                    selectedSubmissionIds.includes(row.id)
+                                "
+                                :disabled="
+                                    row.status === 'approved' ||
+                                    bulkApplying ||
+                                    selectionProcessing
+                                "
+                                :aria-label="`Select ${row.student.last_name}, ${row.student.first_name}`"
+                                @update:model-value="
+                                    setSubmissionSelected(row.id, $event)
+                                "
                             />
+                        </div>
+                    </template>
 
-                            {{ row.status }}
-                        </Badge>
-                    </div>
-                </template>
-
-                <!-- ==================================================== -->
-                <!-- AI Score -->
-                <!-- ==================================================== -->
-
-                <template #cell-ai_score="{ row }">
-                    <div class="text-center text-muted-foreground">
-                        <span v-if="row.ai_feedback">
-                            {{ row.ai_feedback.score }}
-                            /
-                            {{ assignment.max_score }}
-                        </span>
-
-                        <span v-else> — </span>
-                    </div>
-                </template>
-
-                <!-- ==================================================== -->
-                <!-- Final Score -->
-                <!-- ==================================================== -->
-
-                <template #cell-final_score="{ row }">
-                    <div class="text-center">
-                        <span v-if="row.grade" class="font-semibold">
-                            {{ row.grade.raw_score }}
-                            /
-                            {{ row.grade.max_score }}
-                        </span>
-
-                        <span v-else class="text-muted-foreground"> — </span>
-                    </div>
-                </template>
-
-                <!-- ==================================================== -->
-                <!-- Exam Alerts -->
-                <!-- ==================================================== -->
-
-                <template #cell-proctoring_alerts="{ row }">
-                    <div class="text-center">
-                        <Button
-                            v-if="row.proctoring_alerts_count > 0"
-                            variant="outline"
-                            size="sm"
-                            class="text-amber-700 dark:text-amber-300"
-                            @click="toggleAlerts(row.id)"
-                        >
-                            {{ row.proctoring_alerts_count }}
-                            alert{{
-                                row.proctoring_alerts_count === 1 ? '' : 's'
-                            }}
-                        </Button>
-
-                        <span v-else class="text-muted-foreground"> None </span>
-                    </div>
-                </template>
-
-                <!-- ==================================================== -->
-                <!-- Actions -->
-                <!-- ==================================================== -->
-
-                <template #cell-actions="{ row }">
-                    <div class="flex justify-end gap-1">
-                        <Button variant="outline" size="sm" as-child>
-                            <Link :href="`/submissions/${row.id}/grade`">
-                                {{
-                                    row.status === 'approved'
-                                        ? 'View'
-                                        : 'Review'
-                                }}
+                    <template #cell-student="{ row }">
+                        <div class="flex min-w-0 flex-col">
+                            <Link
+                                :href="`/submissions/${row.id}/grade`"
+                                class="font-medium underline-offset-4 hover:underline"
+                            >
+                                {{ row.student.last_name }},
+                                {{ row.student.first_name }}
                             </Link>
-                        </Button>
-                    </div>
-                </template>
-            </BaseTable>
-        </div>
+                            <span
+                                class="font-mono text-xs text-muted-foreground"
+                            >
+                                {{ row.student.student_no }}
+                            </span>
+                        </div>
+                    </template>
+
+                    <template #cell-submitted_at="{ row }">
+                        <span class="text-xs text-muted-foreground">
+                            {{ formatDateTime(row.submitted_at) }}
+                        </span>
+                    </template>
+
+                    <template #cell-status="{ row }">
+                        <div class="flex justify-center">
+                            <StatusPill
+                                :tone="submissionStatus(row.status).tone"
+                            >
+                                <Loader2
+                                    v-if="row.status === 'grading'"
+                                    class="animate-spin"
+                                    aria-hidden="true"
+                                />
+                                {{ submissionStatus(row.status).label }}
+                            </StatusPill>
+                        </div>
+                    </template>
+
+                    <template #cell-ai_score="{ row }">
+                        <div
+                            class="text-center text-muted-foreground tabular-nums"
+                        >
+                            <span v-if="row.ai_feedback">
+                                {{ row.ai_feedback.score }} /
+                                {{ assignment.max_score }}
+                            </span>
+                            <span v-else aria-label="No AI score">—</span>
+                        </div>
+                    </template>
+
+                    <template #cell-final_score="{ row }">
+                        <div class="text-center tabular-nums">
+                            <span v-if="row.grade" class="font-semibold">
+                                {{ row.grade.raw_score }} /
+                                {{ row.grade.max_score }}
+                            </span>
+                            <span
+                                v-else
+                                class="text-muted-foreground"
+                                aria-label="Not graded"
+                                >—</span
+                            >
+                        </div>
+                    </template>
+
+                    <template #cell-proctoring_alerts="{ row }">
+                        <div class="text-center">
+                            <Button
+                                v-if="row.proctoring_alerts_count > 0"
+                                variant="outline"
+                                size="sm"
+                                class="text-amber-700 dark:text-amber-300"
+                                :aria-expanded="expandedSubmissionId === row.id"
+                                @click="toggleAlerts(row.id)"
+                            >
+                                {{ row.proctoring_alerts_count }}
+                                alert{{
+                                    row.proctoring_alerts_count === 1 ? '' : 's'
+                                }}
+                            </Button>
+                            <span v-else class="text-muted-foreground">
+                                None
+                            </span>
+                        </div>
+                    </template>
+
+                    <template #cell-actions="{ row }">
+                        <div class="flex justify-end">
+                            <Button
+                                :variant="
+                                    row.status === 'approved'
+                                        ? 'ghost'
+                                        : 'outline'
+                                "
+                                size="sm"
+                                as-child
+                            >
+                                <Link :href="`/submissions/${row.id}/grade`">
+                                    {{
+                                        row.status === 'approved'
+                                            ? 'View'
+                                            : 'Review'
+                                    }}
+                                </Link>
+                            </Button>
+                        </div>
+                    </template>
+
+                    <!-- Below 640px -->
+                    <template #mobile-card="{ row }">
+                        <div class="flex items-start gap-3">
+                            <Checkbox
+                                class="mt-1"
+                                :model-value="
+                                    selectedSubmissionIds.includes(row.id)
+                                "
+                                :disabled="
+                                    row.status === 'approved' ||
+                                    bulkApplying ||
+                                    selectionProcessing
+                                "
+                                :aria-label="`Select ${row.student.last_name}, ${row.student.first_name}`"
+                                @update:model-value="
+                                    setSubmissionSelected(row.id, $event)
+                                "
+                            />
+                            <div class="min-w-0 flex-1 space-y-1.5">
+                                <div
+                                    class="flex items-start justify-between gap-2"
+                                >
+                                    <Link
+                                        :href="`/submissions/${row.id}/grade`"
+                                        class="min-w-0 font-medium break-words underline-offset-4 hover:underline"
+                                    >
+                                        {{ row.student.last_name }},
+                                        {{ row.student.first_name }}
+                                    </Link>
+                                    <span
+                                        class="shrink-0 font-semibold tabular-nums"
+                                    >
+                                        <template v-if="row.grade">
+                                            {{ row.grade.raw_score }}/{{
+                                                row.grade.max_score
+                                            }}
+                                        </template>
+                                        <span
+                                            v-else
+                                            class="font-normal text-muted-foreground"
+                                            aria-label="Not graded"
+                                            >—</span
+                                        >
+                                    </span>
+                                </div>
+                                <div
+                                    class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+                                >
+                                    <StatusPill
+                                        :tone="
+                                            submissionStatus(row.status).tone
+                                        "
+                                    >
+                                        <Loader2
+                                            v-if="row.status === 'grading'"
+                                            class="animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                        {{ submissionStatus(row.status).label }}
+                                    </StatusPill>
+                                    <span class="font-mono">{{
+                                        row.student.student_no
+                                    }}</span>
+                                    <button
+                                        v-if="
+                                            isMonitored &&
+                                            row.proctoring_alerts_count > 0
+                                        "
+                                        type="button"
+                                        class="font-medium text-amber-700 underline underline-offset-2 dark:text-amber-300"
+                                        :aria-expanded="
+                                            expandedSubmissionId === row.id
+                                        "
+                                        @click="toggleAlerts(row.id)"
+                                    >
+                                        {{ row.proctoring_alerts_count }}
+                                        alert{{
+                                            row.proctoring_alerts_count === 1
+                                                ? ''
+                                                : 's'
+                                        }}
+                                    </button>
+                                </div>
+                                <p class="text-xs text-muted-foreground">
+                                    Submitted
+                                    {{ formatDateTime(row.submitted_at) }}
+                                </p>
+                            </div>
+                        </div>
+                    </template>
+                </BaseTable>
+
+                <!-- Expanded exam activity for one student -->
+                <div
+                    v-if="expandedSubmissionId"
+                    class="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-500/30 dark:bg-amber-950/20"
+                    role="region"
+                    aria-label="Exam activity alerts"
+                >
+                    <template v-for="sub in submissions" :key="sub.id">
+                        <div v-if="expandedSubmissionId === sub.id">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <p class="font-semibold">
+                                        Exam activity —
+                                        {{ sub.student.last_name }},
+                                        {{ sub.student.first_name }}
+                                    </p>
+                                    <p class="text-xs text-muted-foreground">
+                                        Latest recorded events for this student.
+                                    </p>
+                                </div>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    @click="toggleAlerts(sub.id)"
+                                >
+                                    Close
+                                </Button>
+                            </div>
+
+                            <ul class="mt-3 space-y-2">
+                                <li
+                                    v-for="event in sub.proctoring_events"
+                                    :key="event.id"
+                                    class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border bg-background px-3 py-2 text-sm"
+                                >
+                                    <span class="font-medium">
+                                        {{ eventLabel(event.event_type) }}
+                                    </span>
+                                    <span
+                                        v-if="eventMetadata(event)"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        {{ eventMetadata(event) }}
+                                    </span>
+                                    <time
+                                        class="text-xs text-muted-foreground"
+                                        :datetime="event.created_at"
+                                    >
+                                        {{ formatDateTime(event.created_at) }}
+                                    </time>
+                                </li>
+                                <li
+                                    v-if="sub.proctoring_events.length === 0"
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    No event details are available.
+                                </li>
+                            </ul>
+                        </div>
+                    </template>
+                </div>
+            </TabsContent>
+
+            <TabsContent v-if="isQuestionBased" value="questions">
+                <AssignmentQuestionReview :questions="assignment.questions" />
+            </TabsContent>
+        </Tabs>
+
+        <p v-if="error" class="text-sm text-destructive" role="alert">
+            {{ error }}
+        </p>
 
         <Dialog v-model:open="bulkDialogOpen">
             <DialogContent class="sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle
-                        >Review and approve assignment grades?</DialogTitle
-                    >
+                    <DialogTitle>Review and approve grades?</DialogTitle>
                     <DialogDescription>
                         {{
                             bulkMode === 'all'
@@ -1502,30 +1536,37 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                         saved and marked approved.
                     </DialogDescription>
                 </DialogHeader>
-                <div
+                <dl
                     v-if="bulkPreview"
-                    class="space-y-2 rounded-md border p-4 text-sm"
+                    class="grid grid-cols-3 divide-x rounded-lg border text-center"
                 >
-                    <p>
-                        <strong>{{ bulkPreview.eligible }}</strong> eligible for
-                        approval
-                    </p>
-                    <p>
-                        <strong>{{ bulkPreview.already_approved }}</strong>
-                        already approved
-                    </p>
-                    <p>
-                        <strong>{{
-                            bulkPreview.requires_individual_review
-                        }}</strong>
-                        require individual review
-                    </p>
-                </div>
+                    <div class="flex flex-col-reverse p-3">
+                        <dt class="text-xs text-muted-foreground">Eligible</dt>
+                        <dd class="text-xl font-semibold tabular-nums">
+                            {{ bulkPreview.eligible }}
+                        </dd>
+                    </div>
+                    <div class="flex flex-col-reverse p-3">
+                        <dt class="text-xs text-muted-foreground">
+                            Already approved
+                        </dt>
+                        <dd class="text-xl font-semibold tabular-nums">
+                            {{ bulkPreview.already_approved }}
+                        </dd>
+                    </div>
+                    <div class="flex flex-col-reverse p-3">
+                        <dt class="text-xs text-muted-foreground">
+                            Need individual review
+                        </dt>
+                        <dd class="text-xl font-semibold tabular-nums">
+                            {{ bulkPreview.requires_individual_review }}
+                        </dd>
+                    </div>
+                </dl>
                 <p class="text-sm text-muted-foreground">
                     Pending or incomplete grading, unresolved AI errors,
                     unavailable scores, and flagged academic integrity results
-                    are skipped. This confirmation is required because the
-                    operation saves final grades.
+                    are skipped.
                 </p>
                 <DialogFooter class="gap-2">
                     <Button
@@ -1540,84 +1581,12 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                     >
                         <Loader2
                             v-if="bulkApplying"
-                            class="mr-2 h-4 w-4 animate-spin"
+                            class="size-4 animate-spin"
                         />
                         Confirm and save grades
                     </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-
-        <!-- ============================================================ -->
-        <!-- Expanded Proctoring Events -->
-        <!-- ============================================================ -->
-
-        <div
-            v-if="expandedSubmissionId"
-            class="rounded-xl border bg-amber-50/60 p-4 dark:bg-amber-950/20"
-        >
-            <template v-for="sub in submissions" :key="sub.id">
-                <div v-if="expandedSubmissionId === sub.id">
-                    <div class="flex items-center justify-between gap-3">
-                        <div>
-                            <p class="font-semibold">Exam activity alerts</p>
-
-                            <p class="text-xs text-muted-foreground">
-                                Showing the latest recorded events for this
-                                student.
-                            </p>
-                        </div>
-
-                        <Badge variant="destructive">
-                            {{ sub.proctoring_alerts_count }}
-                            alerts
-                        </Badge>
-                    </div>
-
-                    <div class="mt-3 space-y-2">
-                        <div
-                            v-for="event in sub.proctoring_events"
-                            :key="event.id"
-                            class="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-background px-3 py-2 text-sm"
-                        >
-                            <span class="font-medium">
-                                {{ eventLabel(event.event_type) }}
-                            </span>
-
-                            <span
-                                v-if="eventMetadata(event)"
-                                class="text-xs text-muted-foreground"
-                            >
-                                {{ eventMetadata(event) }}
-                            </span>
-
-                            <time
-                                class="text-xs text-muted-foreground"
-                                :datetime="event.created_at"
-                            >
-                                {{
-                                    new Date(event.created_at).toLocaleString()
-                                }}
-                            </time>
-                        </div>
-
-                        <p
-                            v-if="sub.proctoring_events.length === 0"
-                            class="text-sm text-muted-foreground"
-                        >
-                            No event details are available.
-                        </p>
-                    </div>
-                </div>
-            </template>
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- Error -->
-        <!-- ============================================================ -->
-
-        <div v-if="error" class="text-sm text-destructive">
-            {{ error }}
-        </div>
     </div>
 </template>

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { confirmAction } from '@/composables/useConfirmDialog';
 import type { AssignmentQuestion } from '@/lib/assignmentTypes';
 
 const questions = defineModel<AssignmentQuestion[]>({ required: true });
@@ -25,7 +26,20 @@ function addQuestion() {
     });
 }
 
-function removeQuestion(index: number) {
+async function removeQuestion(index: number) {
+    if (
+        questions.value[index]?.question.trim() &&
+        !(await confirmAction({
+            title: `Delete question ${index + 1}?`,
+            message:
+                'Its text, choices and points will be removed. This cannot be undone.',
+            confirmText: 'Delete question',
+            destructive: true,
+        }))
+    ) {
+        return;
+    }
+
     questions.value.splice(index, 1);
 }
 

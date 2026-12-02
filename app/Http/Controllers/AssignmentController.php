@@ -9,6 +9,7 @@ use App\Models\GradingItem;
 use App\Models\Section;
 use App\Models\Module;
 use App\Services\AIGraderService;
+use App\Services\AssessmentQuestionService;
 use App\Services\RichTextSanitizer;
 use App\Services\StudentNotificationService;
 use Illuminate\Http\JsonResponse;
@@ -130,12 +131,16 @@ class AssignmentController extends Controller
             'section' => $this->transformSection($section),
             'modules' => $this->getSectionModules($section),
             'components' => $this->getSectionComponents($section),
+            'form_key' => $this->formKey($section->id, null),
         ]);
     }
 
     public function show(string $id): Response
     {
         $assignment = $this->resolveAssignment($id);
+
+        // Submit saved drafts of attempts whose time ran out unattended.
+        app(\App\Services\ExamAttemptService::class)->finalizeExpired($assignment->id);
 
         $assignment->load([
             'section.subject',
@@ -158,6 +163,19 @@ class AssignmentController extends Controller
         ]);
     }
 
+    /**
+     * Stable, non-reversible key for the form's in-tab recovery copy.
+     * Encrypted ids change on every page load, so they cannot be used.
+     */
+    private function formKey(int $sectionId, ?int $assignmentId): string
+    {
+        return substr(hash_hmac(
+            'sha256',
+            'assignment-form:'.auth()->id().':'.$sectionId.':'.($assignmentId ?? 'new'),
+            (string) config('app.key')
+        ), 0, 32);
+    }
+
     public function edit(string $id): Response
     {
         $assignment = $this->resolveAssignment($id);
@@ -169,6 +187,8 @@ class AssignmentController extends Controller
             'module',
             'gradingComponent',
         ]);
+
+        $assignment->loadCount('submissions');
 
         $section = $assignment->section;
 
@@ -187,6 +207,8 @@ class AssignmentController extends Controller
         }
 
         return Inertia::render('assignments/Form', [
+            'form_key' => $this->formKey($section->id, $assignment->id),
+
             'assignment' => $this->transformAssignment(
                 $assignment,
                 true,
@@ -291,6 +313,8 @@ class AssignmentController extends Controller
     ): JsonResponse {
         try {
             $assignment = $this->resolveAssignment($id);
+
+            app(\App\Services\ExamAttemptService::class)->finalizeExpired($assignment->id);
 
             $query = $assignment->submissions()
                 ->withCount([
@@ -533,12 +557,12 @@ class AssignmentController extends Controller
                     ->assignments()
                     ->create($validated);
 
-                if ($assignment->type === 'mcq') {
-                    $this->syncQuestions(
+                if ($assignment->isQuestionBased()) {
+                    app(AssessmentQuestionService::class)->sync(
                         $assignment,
-                        $request->input(
-                            'questions',
-                            []
+                        $this->incomingQuestions(
+                            $request,
+                            $validated
                         )
                     );
                 }
@@ -582,36 +606,77 @@ class AssignmentController extends Controller
     ): JsonResponse {
         $assignment = $this->resolveAssignment($id);
 
-        $assignment->load('section');
-        $wasPublished = $assignment->is_published;
+        $section = $assignment->section;
 
-        $validated = $this->validateAssignment(
-            $request,
-            $assignment->section,
-            $assignment
-        );
+        $questions = app(AssessmentQuestionService::class);
 
-        DB::transaction(
+        $wasPublished = false;
+
+        $assignment = DB::transaction(
             function () use (
                 $request,
                 $assignment,
-                $validated
+                $section,
+                $questions,
+                &$wasPublished
             ) {
-                $assignment->update($validated);
+                /*
+                 * Lock the assignment row. Submission creation takes a
+                 * shared lock on the same row, so an edit and a student's
+                 * first submission cannot interleave: whichever commits
+                 * first is seen by the other.
+                 */
+                $locked = Assignment::query()
+                    ->whereKey($assignment->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-                if ($assignment->type === 'mcq') {
-                    $this->syncQuestions(
-                        $assignment,
-                        $request->input(
-                            'questions',
-                            []
-                        )
+                $wasPublished = (bool) $locked->is_published;
+
+                // Validate against the locked, current row: fallbacks to
+                // stored values and the checks below never use a stale copy.
+                $validated = $this->validateAssignment(
+                    $request,
+                    $section,
+                    $locked
+                );
+
+                $incomingQuestions = in_array($validated['type'], ['mcq', 'mixed'], true)
+                    ? $this->incomingQuestions($request, $validated)
+                    : null;
+
+                $hasSubmissions = $locked->submissions()->exists();
+
+                if ($hasSubmissions) {
+                    $questions->assertStructureUnchanged(
+                        $locked,
+                        $validated['type'],
+                        isset($validated['max_score'])
+                            ? (float) $validated['max_score']
+                            : null,
+                        $incomingQuestions
                     );
-                } else {
-                    $assignment->questions()->delete();
+
+                    $questions->assertExamSettingsUnchanged(
+                        $locked,
+                        $validated
+                    );
                 }
 
-                $this->syncGradingItem($assignment);
+                $locked->update($validated);
+
+                if ($hasSubmissions) {
+                    // Structure is identical by the check above; leave the
+                    // question and choice rows untouched.
+                } elseif ($incomingQuestions !== null) {
+                    $questions->sync($locked, $incomingQuestions);
+                } else {
+                    $locked->questions()->delete();
+                }
+
+                $this->syncGradingItem($locked);
+
+                return $locked;
             }
         );
 
@@ -653,7 +718,31 @@ class AssignmentController extends Controller
     {
         $assignment = $this->resolveAssignment($id);
 
-        $assignment->delete();
+        /*
+         * Deleting an assignment cascades to its questions and student
+         * submissions, so it is only allowed before anyone has submitted.
+         */
+        $deleted = DB::transaction(function () use ($assignment) {
+            $locked = Assignment::query()
+                ->whereKey($assignment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->submissions()->exists()) {
+                return false;
+            }
+
+            $locked->delete();
+
+            return true;
+        });
+
+        if (! $deleted) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This assignment has student submissions and cannot be deleted. Unpublish it instead to hide it from students.',
+            ], 422);
+        }
 
         return response()->json([
             'success' => true,
@@ -830,7 +919,7 @@ class AssignmentController extends Controller
                 'required|string',
 
             'type' =>
-                'required|in:essay,mcq,code',
+                'required|in:essay,mcq,code,mixed',
 
             'period' =>
                 'nullable|in:midterm,finals',
@@ -845,7 +934,7 @@ class AssignmentController extends Controller
                 'nullable|date',
 
             'max_score' =>
-                'required|numeric|min:1',
+                'exclude_if:type,mixed|required|numeric|min:1',
 
             'passing_score' =>
                 'nullable|numeric|min:0',
@@ -878,28 +967,28 @@ class AssignmentController extends Controller
                 'nullable|array',
 
             'questions.*.id' =>
-                'nullable|string',
+                'exclude_if:type,mixed|nullable|string',
 
             'questions.*.question' =>
-                'required_if:type,mcq|string',
+                'exclude_if:type,mixed|required_if:type,mcq|string',
 
             'questions.*.points' =>
-                'nullable|numeric|min:0.5',
+                'exclude_if:type,mixed|nullable|numeric|min:0.5',
 
             'questions.*.choices' =>
-                'required_if:type,mcq|array|min:2',
+                'exclude_if:type,mixed|required_if:type,mcq|array|min:2',
 
             'questions.*.choices.*.id' =>
-                'nullable|string',
+                'exclude_if:type,mixed|nullable|string',
 
             'questions.*.choices.*.choice_text' =>
-                'required|string',
+                'exclude_if:type,mixed|required|string',
 
             'questions.*.choices.*.is_correct' =>
-                'boolean',
+                'exclude_if:type,mixed|boolean',
         ]);
 
-        $isProctoredMcq = ($validated['type'] ?? null) === 'mcq'
+        $isProctoredMcq = in_array($validated['type'] ?? null, ['mcq', 'mixed'], true)
             && (bool) $validated['proctoring_enabled'];
 
         $validated['allow_question_skipping'] = $assignment
@@ -1044,16 +1133,30 @@ class AssignmentController extends Controller
         |--------------------------------------------------------------------------
         */
 
+        // Same rule as Assignment::isTimedExam(). A category left out of the
+        // request keeps the stored one.
+        $category = array_key_exists('category', $validated)
+            ? $validated['category']
+            : $assignment?->category;
+
         $isTimedAssignment =
-            ($validated['category'] ?? null) === 'exam'
+            $category === 'exam'
             ||
             (
-                ($validated['type'] ?? null) === 'mcq'
+                in_array($validated['type'] ?? null, ['mcq', 'mixed'], true)
                 &&
                 ! empty(
                     $validated['proctoring_enabled']
                 )
             );
+
+        // Legacy compatibility: Exams created before the time-limit rule may
+        // have none. Once students have attempts the limit is locked, so an
+        // edit may keep it empty. New and unattempted Exams still need one.
+        $keepsLegacyUntimedExam = $assignment !== null
+            && $assignment->duration_minutes === null
+            && $assignment->isTimedExam()
+            && $assignment->submissions()->exists();
 
         if (
             $isTimedAssignment
@@ -1061,6 +1164,8 @@ class AssignmentController extends Controller
             empty(
                 $validated['duration_minutes']
             )
+            &&
+            ! $keepsLegacyUntimedExam
         ) {
             validator()->make(
                 $validated,
@@ -1069,6 +1174,32 @@ class AssignmentController extends Controller
                         'required|integer|min:1|max:600',
                 ]
             )->validate();
+        }
+
+        // Store only what the server enforces: an untimed assignment has no
+        // time limit and no monitoring (monitoring runs inside timed attempts).
+        if (! $isTimedAssignment) {
+            $validated['duration_minutes'] = null;
+            $validated['proctoring_enabled'] = false;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Mixed Questions
+        |--------------------------------------------------------------------------
+        |
+        | Questions are validated per type and normalized; the maximum score is
+        | always the sum of question points so totals stay consistent.
+        */
+
+        if ($validated['type'] === 'mixed') {
+            $validated['questions'] = app(AssessmentQuestionService::class)
+                ->normalizeMixed($request->input('questions'));
+
+            $validated['max_score'] = round(
+                array_sum(array_column($validated['questions'], 'points')),
+                2
+            );
         }
 
         return $validated;
@@ -1152,161 +1283,24 @@ class AssignmentController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    private function syncQuestions(
-        Assignment $assignment,
-        array $questions
-    ): void {
-        $existingIds = [];
+    /**
+     * Canonical questions from the request: normalized mixed questions from
+     * validation, or the legacy mcq payload converted to the same shape.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function incomingQuestions(
+        Request $request,
+        array $validated
+    ): array {
+        if ($validated['type'] === 'mixed') {
+            return $validated['questions'];
+        }
 
-        foreach ($questions as $order => $qData) {
-            $question = null;
-
-            if (! empty($qData['id'])) {
-                try {
-                    $questionId =
-                        Crypt::decryptString(
-                            $qData['id']
-                        );
-
-                    $question = $assignment
-                        ->questions()
-                        ->find($questionId);
-                } catch (\Throwable $e) {
-                    $question = null;
-                }
-            }
-
-            if ($question) {
-                $question->update([
-                    'question' =>
-                        $qData['question'],
-
-                    'order' =>
-                        $order,
-
-                    'points' =>
-                        $qData['points'] ?? 1,
-                ]);
-            } else {
-                $question = $assignment
-                    ->questions()
-                    ->create([
-                        'question' =>
-                            $qData['question'],
-
-                        'order' =>
-                            $order,
-
-                        'points' =>
-                            $qData['points'] ?? 1,
-                    ]);
-            }
-
-            $existingIds[] = $question->id;
-
-            $this->syncChoices(
-                $question,
-                $qData['choices'] ?? []
+        return app(AssessmentQuestionService::class)
+            ->normalizeLegacyMcq(
+                (array) $request->input('questions', [])
             );
-        }
-
-        if (empty($existingIds)) {
-            $assignment
-                ->questions()
-                ->delete();
-
-            return;
-        }
-
-        $assignment
-            ->questions()
-            ->whereNotIn(
-                'id',
-                $existingIds
-            )
-            ->delete();
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Choices
-    |--------------------------------------------------------------------------
-    */
-
-    private function syncChoices(
-        AssignmentQuestion $question,
-        array $choices
-    ): void {
-        $existingIds = [];
-
-        foreach ($choices as $order => $cData) {
-            $choice = null;
-
-            if (! empty($cData['id'])) {
-                try {
-                    $choiceId =
-                        Crypt::decryptString(
-                            $cData['id']
-                        );
-
-                    $choice = $question
-                        ->choices()
-                        ->find($choiceId);
-                } catch (\Throwable $e) {
-                    $choice = null;
-                }
-            }
-
-            if ($choice) {
-                $choice->update([
-                    'choice_text' =>
-                        $cData['choice_text'],
-
-                    'is_correct' =>
-                        (bool) (
-                            $cData['is_correct']
-                            ?? false
-                        ),
-
-                    'order' =>
-                        $order,
-                ]);
-            } else {
-                $choice = $question
-                    ->choices()
-                    ->create([
-                        'choice_text' =>
-                            $cData['choice_text'],
-
-                        'is_correct' =>
-                            (bool) (
-                                $cData['is_correct']
-                                ?? false
-                            ),
-
-                        'order' =>
-                            $order,
-                    ]);
-            }
-
-            $existingIds[] = $choice->id;
-        }
-
-        if (empty($existingIds)) {
-            $question
-                ->choices()
-                ->delete();
-
-            return;
-        }
-
-        $question
-            ->choices()
-            ->whereNotIn(
-                'id',
-                $existingIds
-            )
-            ->delete();
     }
 
     /*
@@ -1564,7 +1558,7 @@ class AssignmentController extends Controller
                 $assignment->answer_release_at,
 
             'duration_minutes' =>
-                $assignment->duration_minutes,
+                $assignment->enforcedDurationMinutes(),
 
             'proctoring_enabled' =>
                 (bool) $assignment->proctoring_enabled,
@@ -1622,6 +1616,12 @@ class AssignmentController extends Controller
 
             'question' =>
                 $question->question,
+
+            'type' =>
+                $question->questionType(),
+
+            'answer_config' =>
+                $question->answer_config,
 
             'order' =>
                 $question->order,

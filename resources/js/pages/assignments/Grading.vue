@@ -4,16 +4,23 @@ import axios from 'axios';
 
 import { Bot, CheckCircle2, Loader2, User } from 'lucide-vue-next';
 
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import AiGradingPanel from '@/components/AiGradingPanel.vue';
+import MixedGradingQuestion from '@/components/assessment/grading/MixedGradingQuestion.vue';
+import type {
+    GradingEntry,
+    GradingQuestion,
+} from '@/components/assessment/grading/MixedGradingQuestion.vue';
+import StatusPill from '@/components/assignments/StatusPill.vue';
 import InputError from '@/components/InputError.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 
-
+import { formatDateTime, submissionStatus } from '@/lib/assignmentDisplay';
 import { showApiError, showApiToast } from '@/lib/flashToast';
 
 /*
@@ -35,6 +42,11 @@ type Question = {
     points: string | number;
     selected_choice_id: string | null;
     choices: Choice[];
+    // Mixed assessments only.
+    type?: GradingQuestion['type'];
+    answer_config?: GradingQuestion['answer_config'];
+    answer?: GradingQuestion['answer'];
+    result?: GradingQuestion['result'];
 };
 
 type InlineComment = {
@@ -99,6 +111,8 @@ type Submission = {
     status: string;
     content: string | null;
     submitted_at: string;
+    // Started exam attempt that the student has not submitted yet.
+    in_progress?: boolean;
 
     student: Student | null;
 
@@ -163,7 +177,70 @@ const remarks = ref('');
 
 const errors = ref<Record<string, string>>({});
 
+/** Laravel sends a list of messages per field; show the first. */
+function firstError(key: string): string | undefined {
+    const value: unknown = errors.value[key];
+
+    return Array.isArray(value) ? value[0] : (value as string | undefined);
+}
+
 const processing = ref(false);
+
+/*
+|--------------------------------------------------------------------------
+| Mixed Assessments
+|--------------------------------------------------------------------------
+|
+| Automatic questions keep their computed score; faculty score essays and
+| may leave feedback on any question. The total is computed, not typed.
+*/
+
+const isMixed = computed(() => submission.value?.assignment?.type === 'mixed');
+
+const mixedEntries = ref<Record<string, GradingEntry>>({});
+
+const mixedQuestions = computed(
+    () => (submission.value?.questions ?? []) as GradingQuestion[],
+);
+
+const mixedTotal = computed(() =>
+    mixedQuestions.value.reduce((sum, question) => {
+        if (question.type === 'essay') {
+            return sum + (mixedEntries.value[question.id]?.score ?? 0);
+        }
+
+        return sum + (question.result?.auto_score ?? 0);
+    }, 0),
+);
+
+const ungradedEssays = computed(
+    () =>
+        mixedQuestions.value.filter(
+            (question) =>
+                question.type === 'essay' &&
+                mixedEntries.value[question.id]?.score == null,
+        ).length,
+);
+
+function initMixedEntries() {
+    mixedEntries.value = Object.fromEntries(
+        mixedQuestions.value.map((question) => [
+            question.id,
+            {
+                score: question.result?.manual_score ?? null,
+                feedback: question.result?.feedback ?? '',
+            },
+        ]),
+    );
+}
+
+function questionError(index: number, field: 'score' | 'feedback') {
+    const value = (errors.value as Record<string, string | string[]>)[
+        `questions.${index}.${field}`
+    ];
+
+    return Array.isArray(value) ? value[0] : value;
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -187,6 +264,8 @@ async function loadSubmission() {
             0;
 
         remarks.value = submission.value.grade?.remarks ?? '';
+
+        initMixedEntries();
     } catch (error) {
         submission.value = null;
 
@@ -215,10 +294,15 @@ async function approve() {
     try {
         const response = await axios.post(
             `/submissions/${submission.value.id}/approve`,
-            {
-                raw_score: rawScore.value,
-                remarks: remarks.value,
-            },
+            isMixed.value
+                ? {
+                      question_scores: mixedEntries.value,
+                      remarks: remarks.value,
+                  }
+                : {
+                      raw_score: rawScore.value,
+                      remarks: remarks.value,
+                  },
         );
 
         showApiToast(response);
@@ -331,7 +415,10 @@ onMounted(() => {
     <!-- Grading Page -->
     <!-- ================================================================ -->
 
-    <div v-else class="flex h-full max-w-4xl flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
+    <div
+        v-else
+        class="flex h-full w-full max-w-7xl flex-1 flex-col gap-5 p-3 sm:p-4 lg:p-6"
+    >
         <!-- ============================================================ -->
         <!-- Header -->
         <!-- ============================================================ -->
@@ -348,45 +435,71 @@ onMounted(() => {
             href="/sections"
             label="Back to Sections"
         />
-        <div class="flex items-start gap-3">
-
-
-
-            <div>
-                <h1 class="text-xl font-semibold">
+        <header
+            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+        >
+            <div class="min-w-0 space-y-1">
+                <p class="text-sm break-words text-muted-foreground">
+                    {{ submission.assignment?.title }}
+                    <span v-if="submission.assignment?.section?.subject">
+                        · {{ submission.assignment.section.subject.code }}
+                    </span>
+                </p>
+                <h1
+                    class="text-xl font-semibold tracking-tight break-words sm:text-2xl"
+                >
                     {{ submission.student?.last_name }},
                     {{ submission.student?.first_name }}
-
-                    <span class="ml-2 font-mono text-sm text-muted-foreground">
-                        {{ submission.student?.student_no }}
-                    </span>
                 </h1>
-
-                <p class="text-sm text-muted-foreground">
-                    {{ submission.assignment?.title }}
-
-                    <span v-if="submission.assignment?.section?.subject">
-                        ·
-                        {{ submission.assignment.section.subject.code }}
-                    </span>
-
-                    · Submitted
-                    {{ new Date(submission.submitted_at).toLocaleString() }}
+                <p
+                    class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
+                >
+                    <span class="font-mono">{{
+                        submission.student?.student_no
+                    }}</span>
+                    <span
+                        >Submitted
+                        {{ formatDateTime(submission.submitted_at) }}</span
+                    >
                 </p>
             </div>
-        </div>
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <StatusPill :tone="submissionStatus(submission.status).tone">
+                    <Loader2
+                        v-if="submission.status === 'grading'"
+                        class="animate-spin"
+                        aria-hidden="true"
+                    />
+                    {{ submissionStatus(submission.status).label }}
+                </StatusPill>
+                <StatusPill
+                    v-if="submission.grade"
+                    :tone="submission.grade.is_released ? 'success' : 'neutral'"
+                >
+                    {{
+                        submission.grade.is_released
+                            ? 'Grade released'
+                            : 'Not released'
+                    }}
+                </StatusPill>
+            </div>
+        </header>
 
         <!-- ============================================================ -->
         <!-- Main Content -->
         <!-- ============================================================ -->
 
-        <div class="grid gap-6 lg:grid-cols-2">
+        <div
+            class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]"
+        >
             <!-- ======================================================== -->
             <!-- Left: Student Submission -->
             <!-- ======================================================== -->
 
-            <div class="space-y-4">
-                <h2 class="font-semibold">Student Submission</h2>
+            <section class="min-w-0 space-y-4" aria-labelledby="work-heading">
+                <h2 id="work-heading" class="text-sm font-semibold">
+                    Student work
+                </h2>
 
                 <!-- ==================================================== -->
                 <!-- Essay -->
@@ -533,6 +646,25 @@ onMounted(() => {
                 </div>
 
                 <!-- ==================================================== -->
+                <!-- Mixed -->
+                <!-- ==================================================== -->
+
+                <div
+                    v-else-if="submission.assignment?.type === 'mixed'"
+                    class="space-y-4"
+                >
+                    <MixedGradingQuestion
+                        v-for="(question, index) in mixedQuestions"
+                        :key="question.id"
+                        v-model="mixedEntries[question.id]"
+                        :question="question"
+                        :number="index + 1"
+                        :score-error="questionError(index, 'score')"
+                        :feedback-error="questionError(index, 'feedback')"
+                    />
+                </div>
+
+                <!-- ==================================================== -->
                 <!-- Unknown Assignment Type -->
                 <!-- ==================================================== -->
 
@@ -542,13 +674,16 @@ onMounted(() => {
                 >
                     Unsupported assignment type.
                 </div>
-            </div>
+            </section>
 
             <!-- ======================================================== -->
             <!-- Right: AI + Faculty -->
             <!-- ======================================================== -->
 
-            <div class="space-y-4">
+            <aside
+                class="min-w-0 space-y-4 lg:sticky lg:top-4"
+                aria-label="Grading"
+            >
                 <AiGradingPanel
                     v-if="
                         submission.assignment &&
@@ -591,7 +726,10 @@ onMounted(() => {
                     <!-- AI Scores -->
 
                     <div
-                        v-if="submission.ai_feedback.feedback"
+                        v-if="
+                            submission.ai_feedback.feedback &&
+                            submission.assignment?.type === 'code'
+                        "
                         class="grid grid-cols-2 gap-2"
                     >
                         <!-- Correctness -->
@@ -786,9 +924,41 @@ onMounted(() => {
                         </div>
                     </div>
 
-                    <!-- Score -->
+                    <!-- Score (mixed: computed from question scores) -->
 
-                    <div class="grid gap-1.5">
+                    <div v-if="isMixed" class="grid gap-1.5">
+                        <p class="text-sm font-medium">Total score</p>
+                        <p
+                            class="text-2xl font-semibold tabular-nums"
+                            aria-live="polite"
+                        >
+                            {{ Math.round(mixedTotal * 100) / 100 }}
+                            <span
+                                class="text-base font-normal text-muted-foreground"
+                            >
+                                / {{ submission.assignment?.max_score }}
+                            </span>
+                        </p>
+                        <p
+                            v-if="ungradedEssays > 0"
+                            class="text-xs text-amber-700 dark:text-amber-400"
+                        >
+                            Score {{ ungradedEssays }} essay question{{
+                                ungradedEssays === 1 ? '' : 's'
+                            }}
+                            before saving.
+                        </p>
+                        <p v-else class="text-xs text-muted-foreground">
+                            Automatic scores plus your essay scores.
+                        </p>
+                        <InputError
+                            :message="
+                                (errors as Record<string, string>).questions
+                            "
+                        />
+                    </div>
+
+                    <div v-else class="grid gap-1.5">
                         <Label for="raw_score">
                             Final Score (max
                             {{ submission.assignment?.max_score }})
@@ -818,23 +988,42 @@ onMounted(() => {
                             </span>
                         </Label>
 
-                        <textarea
+                        <Textarea
                             id="remarks"
                             v-model="remarks"
                             rows="3"
-                            class="flex min-h-[70px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                            :aria-invalid="errors.remarks ? true : undefined"
+                            class="min-h-[70px]"
                             placeholder="Additional comments for the student..."
-                        ></textarea>
+                        />
 
                         <InputError :message="errors.remarks" />
                     </div>
 
                     <!-- Approve / Update -->
 
+                    <p
+                        v-if="submission.in_progress"
+                        class="rounded-md bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+                    >
+                        This attempt is still in progress. You can grade it
+                        after the student submits or the time runs out.
+                    </p>
+
+                    <p
+                        v-else-if="submission.grade?.is_released"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Saving a new grade hides it from the student until you
+                        release grades again.
+                    </p>
+
+                    <InputError :message="firstError('submission')" />
+
                     <Button
                         type="button"
                         class="w-full"
-                        :disabled="processing"
+                        :disabled="processing || submission.in_progress"
                         @click="approve"
                     >
                         <CheckCircle2
@@ -853,7 +1042,7 @@ onMounted(() => {
                         }}
                     </Button>
                 </div>
-            </div>
+            </aside>
         </div>
     </div>
 </template>
