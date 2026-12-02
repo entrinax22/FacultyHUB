@@ -82,7 +82,7 @@ class AIGraderService
         $start = hrtime(true);
 
         try {
-            $response = Http::timeout(60)->post("{$this->baseUrl}/{$this->model}:generateContent?key={$this->apiKey}", [
+            $response = Http::timeout(60)->withHeaders(['x-goog-api-key' => $this->apiKey])->post("{$this->baseUrl}/{$this->model}:generateContent", [
                 'contents' => [['parts' => [['text' => $prompt]]]],
                 'generationConfig' => ['temperature' => $this->temperature, 'maxOutputTokens' => $this->maxOutputTokens],
             ]);
@@ -571,19 +571,23 @@ PROMPT;
         }
 
         try {
-            $url = "{$this->baseUrl}/{$this->model}:generateContent?key={$this->apiKey}";
+            // The key goes in the header Google requires (new AI Studio "auth"
+            // keys are rejected in the URL), which also keeps it out of logs.
+            $url = "{$this->baseUrl}/{$this->model}:generateContent";
 
-            $response = Http::timeout($timeoutSeconds ?? 60)->post($url, [
-                'contents' => [
-                    ['parts' => [['text' => $prompt]]],
-                ],
-                'generationConfig' => [
-                    'temperature' => $this->temperature,
-                    'maxOutputTokens' => $maxOutputTokens ?? $this->maxOutputTokens,
-                    'responseMimeType' => 'application/json',
-                    'thinkingConfig' => ['thinkingBudget' => 0],
-                ],
-            ])->throw()->json();
+            $response = Http::timeout($timeoutSeconds ?? 60)
+                ->withHeaders(['x-goog-api-key' => $this->apiKey])
+                ->post($url, [
+                    'contents' => [
+                        ['parts' => [['text' => $prompt]]],
+                    ],
+                    'generationConfig' => [
+                        'temperature' => $this->temperature,
+                        'maxOutputTokens' => $maxOutputTokens ?? $this->maxOutputTokens,
+                        'responseMimeType' => 'application/json',
+                        'thinkingConfig' => ['thinkingBudget' => 0],
+                    ],
+                ])->throw()->json();
 
             $text = $response['candidates'][0]['content']['parts'][0]['text'] ?? '';
 

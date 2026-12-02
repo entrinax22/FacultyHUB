@@ -6,12 +6,14 @@ use App\Models\AiProcessingBudgetWindow;
 use App\Models\AiProviderConfig;
 use App\Models\AiSetting;
 use App\Services\AiProcessingRunService;
+use Illuminate\Http\Client\Response as ProviderResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -544,6 +546,14 @@ class AiSettingsController extends Controller
             'has_api_key' =>
                 $provider->hasStoredOrEnvKey(),
 
+            // Last characters only, so an admin can match the key in use
+            // against Google AI Studio without the key being exposed.
+            'api_key_hint' =>
+                $provider->apiKeyHint(),
+
+            'api_key_source' =>
+                $provider->apiKeySource(),
+
             'connected' =>
                 $provider->provider === 'gemini',
         ];
@@ -597,12 +607,11 @@ class AiSettingsController extends Controller
         }
 
         try {
-            $response = Http::timeout(15)->get(
-                "https://generativelanguage.googleapis.com/v1beta/models/{$provider->selected_model}",
-                [
-                    'key' => $apiKey,
-                ]
-            );
+            $response = Http::timeout(15)
+                ->withHeaders(['x-goog-api-key' => $apiKey])
+                ->get(
+                    'https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($provider->selected_model)
+                );
 
             if ($response->successful()) {
                 return [
@@ -641,7 +650,7 @@ class AiSettingsController extends Controller
                     AiProviderConfig::STATUS_INACTIVE,
 
                 'status_message' =>
-                    "Provider returned HTTP {$response->status()}.",
+                    $this->providerFailureMessage($response),
 
                 'status_checked_at' =>
                     now(),
@@ -661,5 +670,42 @@ class AiSettingsController extends Controller
                     now(),
             ];
         }
+    }
+
+    /**
+     * Admin-facing reason for a failed status check. Includes Google's own
+     * error status and message (they never contain the key), so causes such
+     * as an invalid key or an unsupported server location are visible.
+     */
+    private function providerFailureMessage(ProviderResponse $response): string
+    {
+        $status = $response->status();
+        $reason = collect($response->json('error.details') ?? [])
+            ->pluck('reason')
+            ->filter()
+            ->first() ?? $response->json('error.status');
+        $googleMessage = trim((string) $response->json('error.message'));
+
+        $summary = match (true) {
+            in_array($reason, ['API_KEY_INVALID', 'API_KEY_EXPIRED'], true),
+            in_array($status, [401, 403], true) =>
+                'Gemini rejected the API key.',
+            $status === 404 =>
+                'The selected model was not found.',
+            default => 'Gemini refused the request.',
+        };
+
+        $detail = collect([
+            "HTTP {$status}",
+            is_string($reason) && $reason !== '' ? $reason : null,
+        ])->filter()->implode(', ');
+
+        $message = "{$summary} ({$detail})";
+
+        if ($googleMessage !== '') {
+            $message .= ' Google says: '.Str::limit($googleMessage, 300);
+        }
+
+        return $message;
     }
 }
