@@ -74,6 +74,8 @@ type Provider = {
     status_checked_at: string | null;
     quota_exhausted_at: string | null;
     has_api_key: boolean;
+    api_key_hint: string | null;
+    api_key_source: 'saved' | 'environment' | null;
     connected: boolean;
 };
 
@@ -1045,15 +1047,36 @@ onMounted(() => {
                                     Backend API Key
                                 </Label>
 
+                                <!--
+                                    Not a login password: new-password, a
+                                    non-login name, and password-manager
+                                    opt-outs stop browsers filling it with
+                                    the admin's saved site password.
+                                -->
                                 <Input
                                     id="api_key"
                                     v-model="
                                         selectedDraft.api_key
                                     "
+                                    name="provider_api_key"
                                     type="password"
-                                    autocomplete="off"
+                                    autocomplete="new-password"
+                                    data-1p-ignore
+                                    data-lpignore="true"
+                                    data-bwignore
+                                    spellcheck="false"
                                     placeholder="Leave blank to keep current key"
                                 />
+
+                                <p
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    {{
+                                        selectedProvider.api_key_hint
+                                            ? `Key in use ends in …${selectedProvider.api_key_hint} (${selectedProvider.api_key_source === 'environment' ? 'from the server environment' : 'saved here'}). Match it against Google AI Studio.`
+                                            : 'No key in use.'
+                                    }}
+                                </p>
                             </div>
 
                             <!-- Clear API Key -->

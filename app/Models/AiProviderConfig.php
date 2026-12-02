@@ -102,6 +102,24 @@ class AiProviderConfig extends Model
         return filled($this->api_key) || filled($this->envApiKey());
     }
 
+    /** Last four characters of the key in use, or null without a key. */
+    public function apiKeyHint(): ?string
+    {
+        $key = $this->resolvedApiKey();
+
+        return strlen($key) >= 12 ? substr($key, -4) : null;
+    }
+
+    /** Where the key in use comes from: 'saved', 'environment', or null. */
+    public function apiKeySource(): ?string
+    {
+        return match (true) {
+            filled($this->api_key) => 'saved',
+            filled($this->envApiKey()) => 'environment',
+            default => null,
+        };
+    }
+
     public function resolvedApiKey(): string
     {
         return trim($this->api_key ?: $this->envApiKey());
