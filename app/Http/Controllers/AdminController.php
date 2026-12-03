@@ -9,6 +9,7 @@ use App\Models\Grade;
 use App\Models\Module;
 use App\Models\Section;
 use App\Models\Semester;
+use App\Models\Student;
 use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -427,13 +428,28 @@ class AdminController extends Controller
                 ], 404);
             }
 
+            // Resolve before the email changes, so an unlinked record found
+            // by the old email is still linked and moved with it.
+            $student = Student::forUser($user);
+
+            // The roster record must keep the account email; reject one
+            // already used by a different student record.
+            if ($student) {
+                $request->validate([
+                    'email' => [Rule::unique('students', 'email')->ignore($student->id)],
+                ]);
+            }
+
             $user->fill($validated);
 
             if ($user->isDirty('email')) {
                 $user->email_verified_at = null;
             }
 
-            $user->save();
+            DB::transaction(function () use ($user, $student) {
+                $user->save();
+                $student?->linkToUser($user);
+            });
 
             return response()->json([
                 'success' => true,

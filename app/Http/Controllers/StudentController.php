@@ -9,6 +9,8 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -189,8 +191,8 @@ class StudentController extends Controller
     {
         $validated = $request->validate([
             'student_no' => 'required|string|max:30|unique:students,student_no',
-            'first_name' => 'required|string|max:100',
-            'last_name' => 'required|string|max:100',
+            'first_name' => 'required|string|max:255',
+            'last_name' => 'required|string|max:255',
             'email' => 'required|email|unique:students,email',
             'course' => 'required|string|max:100',
             'year_level' => 'required|integer|min:1|max:6',
@@ -225,14 +227,41 @@ class StudentController extends Controller
 
         $validated = $request->validate([
             'student_no' => 'required|string|max:30|unique:students,student_no,' . $student->id,
-            'first_name' => 'required|string|max:100',
-            'last_name' => 'required|string|max:100',
+            'first_name' => 'required|string|max:255',
+            'last_name' => 'required|string|max:255',
             'email' => 'required|email|unique:students,email,' . $student->id,
             'course' => 'required|string|max:100',
             'year_level' => 'required|integer|min:1|max:6',
         ]);
 
-        $student->update($validated);
+        $user = $student->user;
+
+        // The linked account's email is its login; only its owner (or an
+        // admin) may change it. Unchanged or realigned emails are allowed.
+        if (
+            $user
+            && strcasecmp($validated['email'], $student->email) !== 0
+            && strcasecmp($validated['email'], $user->email) !== 0
+        ) {
+            throw ValidationException::withMessages([
+                'email' => 'This student has a linked account; its email can only be changed by the account owner or an administrator.',
+            ]);
+        }
+
+        DB::transaction(function () use ($student, $user, $validated) {
+            $student->update($validated);
+
+            if ($user) {
+                $user->first_name = $student->first_name;
+                $user->last_name = $student->last_name;
+                $user->name = trim(implode(' ', array_filter([
+                    $user->first_name,
+                    $user->middle_name,
+                    $user->last_name,
+                ])));
+                $user->save();
+            }
+        });
 
         return response()->json([
             'success' => true,

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
@@ -139,4 +140,29 @@ test('correct password must be provided to delete account', function () {
         ->assertRedirect(route('profile.edit'));
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('profile update syncs the name to the linked student record', function () {
+    $user = User::factory()->create(['role' => 'student']);
+    $student = Student::create([
+        'user_id' => $user->id,
+        'student_no' => '2024-00001',
+        'first_name' => 'Old',
+        'last_name' => 'Name',
+        'email' => $user->email,
+        'course' => 'BSIT',
+        'year_level' => 1,
+    ]);
+
+    $this->actingAs($user)->patch(route('profile.update'), [
+        'first_name' => 'New',
+        'middle_name' => 'M',
+        'last_name' => 'Surname',
+    ])->assertSessionHasNoErrors();
+
+    $student->refresh();
+
+    expect($student->first_name)->toBe('New')
+        ->and($student->last_name)->toBe('Surname')
+        ->and($student->email)->toBe($user->email);
 });

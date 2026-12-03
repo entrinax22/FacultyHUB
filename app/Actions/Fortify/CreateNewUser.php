@@ -50,7 +50,7 @@ class CreateNewUser implements CreatesNewUsers
                     return $user;
                 }
 
-                $student->forceFill(['user_id' => $user->id])->save();
+                $student->linkToUser($user);
 
                 return $user;
             }
