@@ -1,4 +1,6 @@
 [build]
+  # Only the function is served; keep the source files out of the site.
+  publish = "public"
   functions = "netlify/functions"
 
 # US East (Ohio): a region where Google serves the Gemini API.
