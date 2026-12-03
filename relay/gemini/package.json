@@ -6,7 +6,7 @@
         "node": ">=22"
     },
     "scripts": {
-        "start": "node index.mjs",
+        "local": "node local.mjs",
         "test": "node --test"
     }
 }

@@ -3,7 +3,7 @@
  *
  * Google refuses Gemini API requests from some server locations ("User
  * location is not supported"). This relay runs in a supported region (e.g.
- * Cloud Run us-central1) and forwards only Gemini requests to Google.
+ * a Netlify Function in US East) and forwards only Gemini requests to Google.
  *
  * - Requests must carry X-Relay-Secret (compared in constant time).
  * - Only the Gemini paths FacultyHUB uses are forwarded, only to Google.

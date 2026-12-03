@@ -1,0 +1,11 @@
+[build]
+  functions = "netlify/functions"
+
+# US East (Ohio): a region where Google serves the Gemini API.
+[functions.gemini]
+  region = "cmh"
+
+[dev]
+  framework = "#static"
+  port = 8888
+
