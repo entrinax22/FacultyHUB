@@ -30,7 +30,7 @@ trait ResolvesStudent
             abort(403, 'This student profile is already linked to another account.');
         }
 
-        $student->forceFill(['user_id' => $user->id])->save();
+        $student->linkToUser($user);
 
         return $student->fresh();
     }

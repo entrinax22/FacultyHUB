@@ -42,7 +42,13 @@ class ProfileController extends Controller
             $user->last_name,
         ])));
 
-        $user->save();
+        DB::transaction(function () use ($user) {
+            $user->save();
+
+            // Keep the roster record in step: sections, enrollment, class
+            // record and the student dashboard read names from it.
+            Student::forUser($user)?->linkToUser($user);
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 
