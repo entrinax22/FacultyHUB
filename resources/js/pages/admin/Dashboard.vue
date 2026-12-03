@@ -535,9 +535,7 @@ defineOptions({
 
 <template>
     <Head title="Admin Dashboard" />
-    <div
-        class="flex min-h-full flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6"
-    >
+    <div class="flex flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6">
         <PageHeader
             title="Admin Dashboard"
             :description="`Analytics and system monitoring · ${selectedSemesterLabel}`"

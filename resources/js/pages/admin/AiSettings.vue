@@ -655,9 +655,7 @@ onMounted(() => {
 <template>
     <Head title="AI Settings" />
 
-    <div
-        class="flex min-h-full flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6"
-    >
+    <div class="flex flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6">
         <!-- Loading -->
         <div
             v-if="loading"

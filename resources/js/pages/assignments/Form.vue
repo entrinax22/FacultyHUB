@@ -1017,7 +1017,7 @@ function applyPdfDraft(draft: AssignmentDraft) {
 <template>
     <Head :title="assignment ? 'Edit Assignment' : 'New Assignment'" />
 
-    <div class="flex min-h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
+    <div class="flex flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
         <SectionBackLink
             class="-mb-3"
             :href="formBackHref"

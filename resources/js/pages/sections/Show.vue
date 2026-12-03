@@ -869,7 +869,7 @@ onMounted(() => {
 
     <div
         v-if="loading && !section"
-        class="flex min-h-full flex-1 items-center justify-center p-6"
+        class="flex flex-1 items-center justify-center p-6"
     >
         <div
             class="flex items-center gap-2 text-sm text-muted-foreground"
@@ -888,7 +888,7 @@ onMounted(() => {
 
     <div
         v-else-if="section"
-        class="flex min-h-full flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6"
+        class="flex flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6"
     >
         <SectionBackLink href="/sections" label="Back to Sections" class="-mb-2" />
         <PageHeader
@@ -1496,7 +1496,7 @@ onMounted(() => {
 
     <div
         v-else
-        class="flex min-h-full flex-1 items-center justify-center p-6"
+        class="flex flex-1 items-center justify-center p-6"
     >
         <div
             class="rounded-xl border border-dashed p-8 text-center"
