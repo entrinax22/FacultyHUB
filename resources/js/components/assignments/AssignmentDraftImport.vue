@@ -16,11 +16,19 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import type { AssignmentDraft } from '@/lib/assignmentTypes';
+import {
+    QUESTION_TYPE_LABELS
+    
+    
+} from '@/lib/assignmentTypes';
+import type {AssignmentDraft, AssignmentQuestion} from '@/lib/assignmentTypes';
 import { showApiError, showApiToast } from '@/lib/flashToast';
 
-const props = defineProps<{ sectionId: string }>();
-const emit = defineEmits<{ apply: [draft: AssignmentDraft] }>();
+const props = defineProps<{
+    sectionId: string;
+    /** Applies the draft; resolves false when the teacher cancels. */
+    apply: (draft: AssignmentDraft) => Promise<boolean> | boolean;
+}>();
 
 const pdfInput = ref<HTMLInputElement | null>(null);
 const importingPdf = ref(false);
@@ -89,13 +97,48 @@ async function importPdf(event: Event) {
     }
 }
 
-function applyDraft() {
-    if (!pdfDraft.value) {
+const applying = ref(false);
+
+async function applyDraft() {
+    if (!pdfDraft.value || applying.value) {
         return;
     }
 
-    emit('apply', pdfDraft.value);
-    pdfDraft.value = null;
+    applying.value = true;
+
+    try {
+        // Keep the draft open when the teacher cancels applying it.
+        if (await props.apply(pdfDraft.value)) {
+            pdfDraft.value = null;
+        }
+    } finally {
+        applying.value = false;
+    }
+}
+
+/** Read-only answer key summary for non multiple-choice questions. */
+function answerSummary(question: AssignmentQuestion): string {
+    const config = question.answer_config ?? {};
+
+    switch (question.type) {
+        case 'identification':
+            return `Accepted: ${(config.accepted_answers ?? []).filter(Boolean).join(', ') || 'none detected'}`;
+        case 'enumeration':
+            return `${config.items?.length ?? 0} expected item(s): ${(
+                config.items ?? []
+            )
+                .map((item) =>
+                    item.accepted_answers.filter(Boolean).join(' / '),
+                )
+                .filter(Boolean)
+                .join('; ')}`;
+        case 'essay':
+            return config.guidelines
+                ? `Guidelines: ${config.guidelines}`
+                : 'Essay answer';
+        default:
+            return '';
+    }
 }
 </script>
 
@@ -150,6 +193,9 @@ function applyDraft() {
                         <SelectContent>
                             <SelectItem value="essay">Essay</SelectItem>
                             <SelectItem value="mcq">Multiple Choice</SelectItem>
+                            <SelectItem value="mixed"
+                                >Mixed Assessment</SelectItem
+                            >
                             <SelectItem value="code"
                                 >Code Assignment</SelectItem
                             >
@@ -213,12 +259,23 @@ function applyDraft() {
                 />
             </div>
 
-            <div v-if="pdfDraft.type === 'mcq'" class="space-y-3">
+            <div
+                v-if="
+                    pdfDraft.questions.length ||
+                    pdfDraft.type === 'mcq' ||
+                    pdfDraft.type === 'mixed'
+                "
+                class="space-y-3"
+            >
                 <div class="flex items-center justify-between">
-                    <Label>Generated questions</Label>
+                    <Label
+                        >Generated questions ({{
+                            pdfDraft.questions.length
+                        }})</Label
+                    >
                     <span class="text-xs text-muted-foreground">
-                        Green checks are AI-predicted answers. Review them
-                        carefully.
+                        Checked choices and answers are AI-predicted. Review
+                        them carefully.
                     </span>
                 </div>
                 <div
@@ -242,6 +299,79 @@ function applyDraft() {
                             min="0.5"
                             step="0.5"
                             class="w-20"
+                        />
+                    </div>
+                    <p class="pl-6 text-xs text-muted-foreground">
+                        {{
+                            QUESTION_TYPE_LABELS[
+                                question.type ?? 'multiple_choice'
+                            ]
+                        }}
+                        <template v-if="answerSummary(question)">
+                            · {{ answerSummary(question) }}
+                        </template>
+                    </p>
+                    <div
+                        v-if="question.type === 'identification'"
+                        class="grid gap-1 pl-6"
+                    >
+                        <Label class="text-xs">Accepted answers</Label>
+                        <Input
+                            v-for="(_, answerIndex) in question.answer_config
+                                ?.accepted_answers ?? ['']"
+                            :key="answerIndex"
+                            v-model="
+                                question.answer_config!.accepted_answers![
+                                    answerIndex
+                                ]
+                            "
+                            placeholder="Accepted answer"
+                        />
+                    </div>
+                    <div
+                        v-else-if="question.type === 'enumeration'"
+                        class="grid gap-2 pl-6"
+                    >
+                        <Label class="text-xs">Expected items</Label>
+                        <div
+                            v-for="(item, itemIndex) in question.answer_config
+                                ?.items ?? []"
+                            :key="itemIndex"
+                            class="grid gap-1"
+                        >
+                            <span class="text-xs text-muted-foreground"
+                                >Item {{ itemIndex + 1 }}</span
+                            >
+                            <Input
+                                v-for="(
+                                    _, answerIndex
+                                ) in item.accepted_answers"
+                                :key="answerIndex"
+                                v-model="item.accepted_answers[answerIndex]"
+                                placeholder="Accepted answer"
+                            />
+                        </div>
+                        <label class="flex items-center gap-2 text-xs">
+                            <Checkbox
+                                v-model="question.answer_config!.ordered"
+                            />
+                            Answers must be in order
+                        </label>
+                    </div>
+                    <div
+                        v-else-if="question.type === 'essay'"
+                        class="grid gap-1 pl-6"
+                    >
+                        <Label class="text-xs">Answer guidelines</Label>
+                        <Textarea
+                            :model-value="
+                                question.answer_config?.guidelines ?? ''
+                            "
+                            @update:model-value="
+                                question.answer_config!.guidelines = $event
+                            "
+                            rows="3"
+                            placeholder="What a good answer should contain"
                         />
                     </div>
                     <div
@@ -272,7 +402,7 @@ function applyDraft() {
                 <Button type="button" variant="ghost" @click="pdfDraft = null"
                     >Discard draft</Button
                 >
-                <Button type="button" @click="applyDraft"
+                <Button type="button" :disabled="applying" @click="applyDraft"
                     >Apply to assignment</Button
                 >
             </div>

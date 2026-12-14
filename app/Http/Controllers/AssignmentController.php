@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -1801,128 +1802,184 @@ class AssignmentController extends Controller
     private function transformImportedDraft(
         array $draft
     ): array {
+        $rawQuestions = is_array($draft['questions'] ?? null)
+            ? array_values($draft['questions'])
+            : [];
+
+        $questions = collect($rawQuestions)
+            ->map(fn ($question) => $this->importedQuestion($question))
+            ->filter()
+            ->take(AssessmentQuestionService::MAX_QUESTIONS)
+            ->values()
+            ->all();
+
+        if (count($questions) < count($rawQuestions)) {
+            Log::info('PDF import dropped unreadable questions.', [
+                'received' => count($rawQuestions),
+                'kept' => count($questions),
+            ]);
+        }
+
+        $type = in_array($draft['type'] ?? null, ['essay', 'mcq', 'mixed', 'code'], true)
+            ? $draft['type']
+            : 'essay';
+
+        // Questions decide the type: an all multiple-choice set is a quiz,
+        // anything else needs the mixed builder to be visible and editable.
+        if ($questions !== []) {
+            $type = collect($questions)->every(
+                fn ($question) => $question['type'] === AssignmentQuestion::TYPE_MULTIPLE_CHOICE
+            ) ? 'mcq' : 'mixed';
+        }
+
         return [
-            'title' =>
-                (string) (
-                    $draft['title'] ?? ''
-                ),
-
-            'type' =>
-                in_array(
-                    $draft['type'] ?? null,
-                    [
-                        'essay',
-                        'mcq',
-                        'code',
-                    ],
-                    true
-                )
-                    ? $draft['type']
-                    : 'essay',
-
-            'category' =>
-                in_array(
-                    $draft['category'] ?? null,
-                    [
-                        'quiz',
-                        'exam',
-                        'activity',
-                        'project',
-                    ],
-                    true
-                )
-                    ? $draft['category']
-                    : null,
-
-            'language' =>
-                in_array(
-                    $draft['language'] ?? null,
-                    [
-                        'python',
-                        'javascript',
-                        'java',
-                        'cpp',
-                        'csharp',
-                        'php',
-                        'ruby',
-                        'go',
-                    ],
-                    true
-                )
-                    ? $draft['language']
-                    : null,
-
-            'instructions' =>
-                (string) (
-                    $draft['instructions'] ?? ''
-                ),
-
-            'rubric' =>
-                (string) (
-                    $draft['rubric'] ?? ''
-                ),
-
-            'questions' =>
-                collect(
-                    $draft['questions'] ?? []
-                )
-                    ->filter(
-                        fn ($question) =>
-                            filled(
-                                $question['question']
-                                ?? null
-                            )
-                    )
-                    ->map(
-                        fn ($question) => [
-                            'question' =>
-                                (string)
-                                $question['question'],
-
-                            'points' =>
-                                max(
-                                    0.5,
-                                    (float) (
-                                        $question['points']
-                                        ?? 1
-                                    )
-                                ),
-
-                            'choices' =>
-                                collect(
-                                    $question['choices']
-                                    ?? []
-                                )
-                                    ->filter(
-                                        fn ($choice) =>
-                                            filled(
-                                                $choice[
-                                                    'choice_text'
-                                                ] ?? null
-                                            )
-                                    )
-                                    ->map(
-                                        fn ($choice) => [
-                                            'choice_text' =>
-                                                (string)
-                                                $choice[
-                                                    'choice_text'
-                                                ],
-
-                                            'is_correct' =>
-                                                (bool) (
-                                                    $choice[
-                                                        'is_correct'
-                                                    ] ?? false
-                                                ),
-                                        ]
-                                    )
-                                    ->values()
-                                    ->all(),
-                        ]
-                    )
-                    ->values()
-                    ->all(),
+            'title' => (string) ($draft['title'] ?? ''),
+            'type' => $type,
+            'category' => in_array($draft['category'] ?? null, ['quiz', 'exam', 'activity', 'project'], true)
+                ? $draft['category']
+                : null,
+            'language' => in_array(
+                $draft['language'] ?? null,
+                ['python', 'javascript', 'java', 'cpp', 'csharp', 'php', 'ruby', 'go'],
+                true
+            ) ? $draft['language'] : null,
+            'instructions' => (string) ($draft['instructions'] ?? ''),
+            'rubric' => (string) ($draft['rubric'] ?? ''),
+            'questions' => $questions,
         ];
+    }
+
+    /**
+     * One AI-extracted question in the form builder's shape, or null when
+     * it has no text. Field names the model commonly uses instead of the
+     * requested ones are accepted.
+     */
+    private function importedQuestion(mixed $raw): ?array
+    {
+        if (! is_array($raw)) {
+            return null;
+        }
+
+        $text = $this->firstText($raw, ['question', 'question_text', 'text', 'prompt', 'stem']);
+
+        if ($text === '') {
+            return null;
+        }
+
+        $choices = collect(is_array($raw['choices'] ?? $raw['options'] ?? null) ? ($raw['choices'] ?? $raw['options']) : [])
+            ->map(fn ($choice) => is_array($choice)
+                ? [
+                    'choice_text' => $this->firstText($choice, ['choice_text', 'text', 'option', 'label', 'value']),
+                    'is_correct' => (bool) ($choice['is_correct'] ?? $choice['correct'] ?? $choice['isCorrect'] ?? false),
+                ]
+                : ['choice_text' => is_scalar($choice) ? trim((string) $choice) : '', 'is_correct' => false])
+            ->filter(fn ($choice) => $choice['choice_text'] !== '')
+            ->values()
+            ->all();
+
+        $answer = $raw['answer'] ?? $raw['correct_answer'] ?? null;
+        $answers = array_values(array_filter(
+            array_map(
+                fn ($value) => is_scalar($value) ? trim((string) $value) : '',
+                is_array($raw['accepted_answers'] ?? null)
+                    ? $raw['accepted_answers']
+                    : (is_array($answer) ? $answer : [$answer])
+            ),
+            fn ($value) => $value !== ''
+        ));
+
+        $type = match (strtolower(str_replace([' ', '-'], '_', (string) ($raw['type'] ?? '')))) {
+            'multiple_choice', 'mcq', 'true_false', 'true_or_false' => AssignmentQuestion::TYPE_MULTIPLE_CHOICE,
+            'identification', 'short_answer', 'fill_in_the_blank', 'fill_in_the_blanks' => AssignmentQuestion::TYPE_IDENTIFICATION,
+            'enumeration', 'list' => AssignmentQuestion::TYPE_ENUMERATION,
+            'essay', 'long_answer' => AssignmentQuestion::TYPE_ESSAY,
+            default => match (true) {
+                $choices !== [] => AssignmentQuestion::TYPE_MULTIPLE_CHOICE,
+                is_array($raw['items'] ?? null) => AssignmentQuestion::TYPE_ENUMERATION,
+                $answers !== [] => AssignmentQuestion::TYPE_IDENTIFICATION,
+                default => AssignmentQuestion::TYPE_ESSAY,
+            },
+        };
+
+        // Multiple choice without options cannot be answered: keep the text.
+        if ($type === AssignmentQuestion::TYPE_MULTIPLE_CHOICE && $choices === []) {
+            $type = $answers !== [] ? AssignmentQuestion::TYPE_IDENTIFICATION : AssignmentQuestion::TYPE_ESSAY;
+        }
+
+        $question = [
+            'type' => $type,
+            'question' => $text,
+            'points' => min(
+                AssessmentQuestionService::MAX_POINTS,
+                max(0.5, is_numeric($raw['points'] ?? null) ? (float) $raw['points'] : 1)
+            ),
+            'answer_config' => null,
+            'choices' => [],
+        ];
+
+        switch ($type) {
+            case AssignmentQuestion::TYPE_MULTIPLE_CHOICE:
+                // An "answer" given as a letter or the option text marks it.
+                if (! collect($choices)->contains('is_correct', true) && is_scalar($answer)) {
+                    $key = strtoupper(trim((string) $answer));
+                    $index = strlen($key) === 1 && ctype_alpha($key) ? ord($key) - ord('A') : null;
+
+                    foreach ($choices as $i => $choice) {
+                        if ($i === $index || strcasecmp($choice['choice_text'], trim((string) $answer)) === 0) {
+                            $choices[$i]['is_correct'] = true;
+                            break;
+                        }
+                    }
+                }
+
+                $question['answer_config'] = [
+                    'multiple_answers' => collect($choices)->where('is_correct', true)->count() > 1,
+                ];
+                $question['choices'] = $choices;
+                break;
+
+            case AssignmentQuestion::TYPE_IDENTIFICATION:
+                $question['answer_config'] = ['accepted_answers' => $answers ?: ['']];
+                break;
+
+            case AssignmentQuestion::TYPE_ENUMERATION:
+                $items = collect(is_array($raw['items'] ?? null) ? $raw['items'] : $answers)
+                    ->map(function ($item) {
+                        $values = is_array($item) ? ($item['accepted_answers'] ?? $item) : [$item];
+
+                        return [
+                            'accepted_answers' => array_values(array_filter(
+                                array_map(fn ($v) => is_scalar($v) ? trim((string) $v) : '', (array) $values),
+                                fn ($v) => $v !== ''
+                            )) ?: [''],
+                        ];
+                    })
+                    ->values()
+                    ->all();
+
+                $question['answer_config'] = [
+                    'ordered' => (bool) ($raw['ordered'] ?? false),
+                    'items' => $items ?: [['accepted_answers' => ['']]],
+                ];
+                break;
+
+            default:
+                $question['answer_config'] = [
+                    'guidelines' => $this->firstText($raw, ['guidelines', 'rubric', 'answer']),
+                ];
+        }
+
+        return $question;
+    }
+
+    private function firstText(array $source, array $keys): string
+    {
+        foreach ($keys as $key) {
+            if (is_scalar($source[$key] ?? null) && trim((string) $source[$key]) !== '') {
+                return trim((string) $source[$key]);
+            }
+        }
+
+        return '';
     }
 }
