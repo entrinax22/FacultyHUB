@@ -48,7 +48,7 @@ usePolling(async () => {
         wasOpen = false;
         emit('closed');
     }
-});
+}, 10000);
 
 function dismiss(id: number) {
     seen.push(id);

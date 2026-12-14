@@ -935,8 +935,6 @@ function nextQuestion() {
 |--------------------------------------------------------------------------
 */
 
-let heartbeatTimer: number | undefined;
-
 let flushTimer: number | undefined;
 
 let lastResizeReport = 0;
@@ -1274,43 +1272,6 @@ function handleKeyDown(event: KeyboardEvent) {
 
 /*
 |--------------------------------------------------------------------------
-| Heartbeat
-|--------------------------------------------------------------------------
-*/
-
-function sendHeartbeat() {
-    if (!monitoringActive.value) {
-        return;
-    }
-
-    reportEvent('heartbeat', {
-        visible: !document.hidden,
-        fullscreen: Boolean(document.fullscreenElement),
-    });
-}
-
-function startHeartbeat() {
-    if (heartbeatTimer) {
-        return;
-    }
-
-    sendHeartbeat();
-
-    heartbeatTimer = window.setInterval(sendHeartbeat, 15000);
-}
-
-function stopHeartbeat() {
-    if (!heartbeatTimer) {
-        return;
-    }
-
-    window.clearInterval(heartbeatTimer);
-
-    heartbeatTimer = undefined;
-}
-
-/*
-|--------------------------------------------------------------------------
 | Monitoring Lifecycle
 |--------------------------------------------------------------------------
 */
@@ -1328,7 +1289,6 @@ function attachMonitoring() {
     monitoringAttached = true;
 
     startFlushRetry();
-    startHeartbeat();
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
@@ -1374,15 +1334,12 @@ function attachMonitoring() {
 
 function detachMonitoring() {
     if (!monitoringAttached) {
-        stopHeartbeat();
         stopFlushRetry();
 
         return;
     }
 
     monitoringAttached = false;
-
-    stopHeartbeat();
 
     document.removeEventListener('visibilitychange', handleVisibilityChange);
 
@@ -1857,7 +1814,7 @@ onBeforeUnmount(() => {
                             >
                                 {{
                                     monitoringActive
-                                        ? 'Monitoring active: tab, window, fullscreen, clipboard, resize, and heartbeat activity is being recorded.'
+                                        ? 'Monitoring active: tab, window, fullscreen, clipboard, and resize activity is being recorded.'
                                         : 'Monitoring is initializing...'
                                 }}
                             </p>

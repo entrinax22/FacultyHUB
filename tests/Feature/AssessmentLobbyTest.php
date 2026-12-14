@@ -309,3 +309,37 @@ test('a make-up session admits only students who never started', function () {
     expect($rows->firstWhere('makeup', true)['seconds'])->toBe(60)
         ->and($rows->where('makeup', false))->toHaveCount(1);
 });
+
+test('a timed heartbeat is acknowledged without being stored', function () {
+    $submission = monitoredLobby($this, 'warn');
+    $stored = fn () => Submission::firstOrFail()->proctoringEvents()->where('event_type', 'heartbeat')->count();
+    $send = fn (array $metadata) => $this->actingAs($this->room['studentUser'])
+        ->postJson(route('submissions.proctoring-events', $submission), ['events' => [
+            ['event_type' => 'heartbeat', 'metadata' => $metadata],
+        ]])->assertCreated();
+
+    $send(['visible' => true])->assertJsonPath('data.stored', 0);
+    expect($stored())->toBe(0);
+
+    $send(['source' => 'monitoring_attached'])->assertJsonPath('data.stored', 1);
+    expect($stored())->toBe(1);
+});
+
+test('ending a session submits every open attempt as of the end time', function () {
+    lobbyOpen($this)->assertOk();
+    $this->postJson(route('assignments.lobby.start', $this->id))->assertOk();
+    $late = F::enrollAnotherStudent($this->room['section'], 'end');
+    lobbyAttempt($this, $this->room['studentUser'])->assertOk();
+    lobbyAttempt($this, $late['user'])->assertOk();
+    $this->travel(2)->minutes();
+    $this->freezeSecond();
+
+    $this->actingAs($this->room['faculty'])
+        ->postJson(route('assignments.lobby.end', $this->id))->assertOk();
+
+    $attempts = Submission::all();
+    expect($attempts)->toHaveCount(2)
+        ->and($attempts->whereNull('finalized_at'))->toHaveCount(0)
+        ->and($attempts->pluck('submitted_at')->map->toIso8601String()->unique()->all())->toBe([now()->toIso8601String()])
+        ->and($attempts->pluck('expires_at')->map->toIso8601String()->unique()->all())->toBe([now()->toIso8601String()]);
+});

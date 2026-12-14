@@ -144,14 +144,23 @@ class AssessmentLobbyController extends Controller
         }
 
         // Moving the end time first stops anyone else from starting.
-        $assignment->lobby->update(['ends_at' => now()]);
+        $endedAt = now();
+        $assignment->lobby->update(['ends_at' => $endedAt]);
 
-        Submission::query()
+        $open = Submission::query()
             ->where('assignment_id', $assignment->id)
             ->whereNotNull('started_at')
-            ->whereNull('finalized_at')
-            ->get()
-            ->each(fn (Submission $submission) => $attempts->submitNow($submission, 'session_ended_by_teacher'));
+            ->whereNull('finalized_at');
+
+        // Closes the attempts even if the work below is cut short: the
+        // scheduled finalizer then submits whatever is left.
+        (clone $open)->update(['expires_at' => $endedAt]);
+
+        // Submitting a full class takes a while, so the teacher is not kept
+        // waiting. The board shows each attempt as it is submitted.
+        defer(fn () => $open->get()->each(
+            fn (Submission $submission) => $attempts->submitNow($submission, 'session_ended_by_teacher', $endedAt)
+        ));
 
         return $this->board($assignment, 'Session ended.');
     }
@@ -254,7 +263,9 @@ class AssessmentLobbyController extends Controller
         }
 
         $me = $this->lobbies->join($session, $student->id);
-        $me->messages()->whereKey($validated['seen'] ?? [])->update(['read_at' => now()]);
+        if (! empty($validated['seen'])) {
+            $me->messages()->whereKey($validated['seen'])->update(['read_at' => now()]);
+        }
 
         return response()->json([
             'success' => true,
@@ -390,6 +401,7 @@ class AssessmentLobbyController extends Controller
         if ($session) {
             $submissions = Submission::query()
                 ->where('assignment_id', $assignment->id)
+                ->with(LobbyService::withViolations())
                 ->get()
                 ->keyBy('student_id');
 

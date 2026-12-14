@@ -10,11 +10,12 @@ export type LobbySnapshot = {
 };
 
 /**
- * Runs a background request now and every few seconds. The page is never
+ * Runs a background request now and every few seconds, give or take a fifth
+ * so that a class does not ask all at once. The page is never
  * reloaded, so fullscreen and typed answers are unaffected. A new request
  * waits for the previous one, so a slow server is not flooded.
  */
-export function usePolling(task: () => Promise<void>, everyMs = 4000): void {
+export function usePolling(task: () => Promise<void>, everyMs: number): void {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
 
@@ -26,7 +27,7 @@ export function usePolling(task: () => Promise<void>, everyMs = 4000): void {
         }
 
         if (!stopped) {
-            timer = setTimeout(run, everyMs);
+            timer = setTimeout(run, everyMs * (0.8 + Math.random() * 0.4));
         }
     }
 

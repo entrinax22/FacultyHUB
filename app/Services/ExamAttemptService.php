@@ -411,18 +411,18 @@ class ExamAttemptService
     }
 
     /** Submit the saved draft before time is up (violation limit, teacher). */
-    public function submitNow(Submission $submission, string $reason): bool
+    public function submitNow(Submission $submission, string $reason, ?CarbonInterface $submittedAt = null): bool
     {
-        return $this->closeFromDraft($submission, $reason);
+        return $this->closeFromDraft($submission, $reason, $submittedAt);
     }
 
-    private function closeFromDraft(Submission $submission, ?string $reason = null): bool
+    private function closeFromDraft(Submission $submission, ?string $reason = null, ?CarbonInterface $submittedAt = null): bool
     {
         if (! $submission->started_at || $submission->finalized_at !== null || $this->hasResult($submission)) {
             return false;
         }
 
-        return DB::transaction(function () use ($submission, $reason) {
+        return DB::transaction(function () use ($submission, $reason, $submittedAt) {
             // Same lock order as submit() and saveDraft(): assignment, then attempt.
             $assignment = Assignment::query()->whereKey($submission->assignment_id)->sharedLock()->first();
             $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->first();
@@ -448,7 +448,7 @@ class ExamAttemptService
                 $locked,
                 $assignment,
                 $hasDraft ? $locked->draft : $this->emptyPayload($assignment),
-                $reason === null ? $this->deadline($locked, $assignment) : null
+                $reason === null ? $this->deadline($locked, $assignment) : $submittedAt
             );
 
             $locked->proctoringEvents()->create([
