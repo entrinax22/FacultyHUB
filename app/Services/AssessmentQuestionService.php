@@ -172,7 +172,10 @@ class AssessmentQuestionService
                 continue;
             }
 
-            $normalizedText = MixedAssessmentGrader::normalizeText($text);
+            // Code choices may differ only in case or indentation.
+            $normalizedText = str_contains($text, "\n") || str_contains($text, '```')
+                ? $text
+                : MixedAssessmentGrader::normalizeText($text);
 
             if (isset($seen[$normalizedText])) {
                 $errors["{$key}.choices.{$choiceIndex}.choice_text"] = "{$label}: choices must be different from each other.";

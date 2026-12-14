@@ -167,11 +167,12 @@ function setCorrect(questionIndex: number, choiceIndex: number) {
                             "
                         />
                     </button>
-                    <Input
+                    <Textarea
                         v-model="choice.choice_text"
                         :placeholder="`Choice ${choiceIndex + 1}`"
                         :aria-label="'Choice ' + (choiceIndex + 1)"
-                        class="min-w-0 flex-1"
+                        rows="1"
+                        class="min-h-9 min-w-0 flex-1 py-1.5 font-mono whitespace-pre"
                         required
                     />
                     <InputError

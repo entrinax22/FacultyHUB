@@ -16,12 +16,11 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import {
-    QUESTION_TYPE_LABELS
-    
-    
+import { QUESTION_TYPE_LABELS } from '@/lib/assignmentTypes';
+import type {
+    AssignmentDraft,
+    AssignmentQuestion,
 } from '@/lib/assignmentTypes';
-import type {AssignmentDraft, AssignmentQuestion} from '@/lib/assignmentTypes';
 import { showApiError, showApiToast } from '@/lib/flashToast';
 
 const props = defineProps<{
@@ -386,7 +385,11 @@ function answerSummary(question: AssignmentQuestion): string {
                                 choice.is_correct = $event === true
                             "
                         />
-                        <Input v-model="choice.choice_text" class="flex-1" />
+                        <Textarea
+                            v-model="choice.choice_text"
+                            rows="1"
+                            class="min-h-9 flex-1 py-1.5 font-mono whitespace-pre"
+                        />
                     </div>
                 </div>
                 <p
