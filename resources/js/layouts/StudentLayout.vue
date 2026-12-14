@@ -32,6 +32,9 @@ withDefaults(
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
+const needsVerification = computed(
+    () => page.props.auth.needs_email_verification,
+);
 const currentPath = computed(() => page.url.split('?')[0] ?? '');
 const inMyClasses = computed(
     () =>
@@ -166,6 +169,19 @@ const inBrowse = computed(() =>
                     </li>
                 </ol>
             </nav>
+            <div
+                v-if="!focusMode && needsVerification"
+                class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/50 p-3 text-sm"
+                role="status"
+            >
+                <p>Verify your email to join classes, open them and submit work.</p>
+                <Link
+                    href="/email/verify"
+                    class="font-medium underline underline-offset-4"
+                >
+                    Verify email
+                </Link>
+            </div>
             <slot />
         </main>
 

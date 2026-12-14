@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AppSetting;
 use App\Models\User;
 use App\Models\UserOtp;
 use App\Notifications\PasswordChangedNotification;
@@ -137,20 +138,23 @@ class PasswordChangeOtpService
     }
 
     /**
-     * Change the password using a verified, unused OTP, consuming it.
+     * Change the password using a verified, unused OTP, consuming it. With the
+     * email code switched off, no OTP is needed and no alert is sent.
      *
-     * @throws ValidationException when no valid verification exists.
+     * @throws ValidationException when a code is required and none is verified.
      */
     public function changePassword(User $user, string $password): void
     {
-        DB::transaction(function () use ($user, $password): void {
+        $requiresCode = AppSetting::current()->require_password_change_code;
+
+        DB::transaction(function () use ($user, $password, $requiresCode): void {
             // Lock the user row first, matching issue(), so concurrent resend and
             // password-change requests cannot deadlock on opposite lock order.
             User::query()->whereKey($user->id)->lockForUpdate()->first();
 
             $otp = $this->authorizationQuery($user)->latest('id')->lockForUpdate()->first();
 
-            if (! $otp) {
+            if (! $otp && $requiresCode) {
                 throw ValidationException::withMessages([
                     'otp' => __('Verify the code sent to your email before changing your password.'),
                 ]);
@@ -160,10 +164,14 @@ class PasswordChangeOtpService
             $user->setRememberToken(Str::random(60));
             $user->save();
 
-            $otp->forceFill(['used_at' => now()])->save();
+            $otp?->forceFill(['used_at' => now()])->save();
 
-            $this->query($user)->whereKeyNot($otp->id)->delete();
+            $this->query($user)->when($otp, fn ($query) => $query->whereKeyNot($otp->id))->delete();
         });
+
+        if (! $requiresCode) {
+            return;
+        }
 
         try {
             $user->notify(new PasswordChangedNotification);

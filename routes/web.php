@@ -3,6 +3,8 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AiGradingController;
 use App\Http\Controllers\AiSettingsController;
+use App\Http\Controllers\AppSettingsController;
+use App\Http\Controllers\Auth\CorrectEmailController;
 use App\Http\Controllers\AssignmentController;
 use App\Http\Controllers\AttendanceRecordController;
 use App\Http\Controllers\AttendanceSessionController;
@@ -70,8 +72,10 @@ Route::get('/sitemap.xml', function () {
         ->header('Content-Type', 'application/xml');
 })->name('sitemap');
 
+// Students land here before verifying, on the way to My classes.
+Route::get('dashboard', DashboardController::class)->middleware(['auth', 'verified.staff'])->name('dashboard');
+
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('module-files/{id}/serve', [ModuleController::class, 'serveFile'])->name('modules.files.serve');
 });
 
@@ -288,13 +292,17 @@ Route::middleware(['auth', 'verified', 'role:faculty,admin', 'faculty.resource']
 });
 
 // ─── Student ──────────────────────────────────────────────────────────────────
-Route::middleware(['auth', 'verified', 'role:student'])->group(function () {
+// Open to students who have not verified their email yet.
+Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('student/notifications', [StudentNotificationController::class, 'index'])->name('student.notifications.index');
     Route::post('student/notifications/read-all', [StudentNotificationController::class, 'markAllRead'])->name('student.notifications.read-all');
     Route::post('student/notifications/{id}/read', [StudentNotificationController::class, 'markRead'])->name('student.notifications.read');
 
     Route::get('my-sections', [StudentModuleController::class, 'dashboard'])->name('student.dashboard');
     Route::get('my-sections/browse', [StudentModuleController::class, 'browseSections'])->name('student.browse');
+});
+
+Route::middleware(['auth', 'verified', 'role:student'])->group(function () {
     Route::post('my-sections/{id}/self-enroll', [StudentModuleController::class, 'selfEnroll'])->name('student.self-enroll');
     Route::get('my-sections/{id}', [StudentModuleController::class, 'sectionModules'])->name('student.section');
     Route::get('my-sections/{sectionId}/modules/{moduleId}', [StudentModuleController::class, 'viewModule'])->name('student.module');
@@ -331,6 +339,9 @@ Route::middleware(['auth', 'verified', 'role:admin', 'admin.2fa'])->prefix('admi
 
     Route::get('ai-settings/data', [AiSettingsController::class, 'data'])
         ->name('ai-settings.data');
+
+    Route::get('email-settings', [AppSettingsController::class, 'edit'])->name('email-settings.edit');
+    Route::put('email-settings', [AppSettingsController::class, 'update'])->name('email-settings.update');
 
     Route::put('ai-settings', [AiSettingsController::class, 'update'])
         ->name('ai-settings.update');
@@ -372,6 +383,10 @@ Route::middleware(['auth', 'verified', 'role:admin', 'admin.2fa'])->prefix('admi
     Route::put('/semesters/set-active/{id}', [SemesterController::class, 'setActive'])
         ->name('semesters.setActive');
 });
+
+Route::patch('email/correct', CorrectEmailController::class)
+    ->middleware(['auth', 'throttle:5,1,email-correct'])
+    ->name('verification.email.update');
 
 Route::get('/health', function () {
     return 'OK';

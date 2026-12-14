@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Models\AppSetting;
 use App\Models\Student;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +22,8 @@ class ProfileController extends Controller
     public function edit(Request $request): Response
     {
         return Inertia::render('settings/Profile', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'mustVerifyEmail' => ! $request->user()->isStudent()
+                || AppSetting::current()->require_student_email_verification,
             'status' => $request->session()->get('status'),
         ]);
     }
@@ -65,11 +66,12 @@ class ProfileController extends Controller
         DB::transaction(function () use ($user) {
             Student::query()
                 ->where('user_id', $user->id)
-                ->orWhere(function ($query) use ($user) {
+                // Unlinked records go too only if the address was proven.
+                ->when($user->email_verified_at, fn ($query) => $query->orWhere(function ($query) use ($user) {
                     $query
                         ->whereNull('user_id')
                         ->where('email', $user->email);
-                })
+                }))
                 ->delete();
 
             Auth::logout();

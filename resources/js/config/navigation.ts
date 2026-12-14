@@ -7,6 +7,7 @@ import {
     Home,
     Layers,
     LayoutGrid,
+    Mail,
     Users,
 } from 'lucide-vue-next';
 import type { NavItem } from '@/types';
@@ -27,5 +28,6 @@ export const administrationNavItems: NavItem[] = [
     { title: 'Users', href: '/admin/users', icon: Users },
     { title: 'Reports', href: '/admin/reports', icon: BarChart3 },
     { title: 'AI Settings', href: '/admin/ai-settings', icon: Bot },
+    { title: 'Email Settings', href: '/admin/email-settings', icon: Mail },
     { title: 'Semesters', href: '/admin/semesters', icon: CalendarDays },
 ];

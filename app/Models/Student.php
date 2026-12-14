@@ -35,11 +35,12 @@ class Student extends Model
 
     /**
      * The account's roster record: the linked one, or else an unlinked
-     * record created for a student account's email.
+     * record created for a student account's email. Matching on email alone
+     * needs proof that the address is theirs.
      */
     public static function forUser(User $user): ?self
     {
-        if ($user->student || ! $user->isStudent()) {
+        if ($user->student || ! $user->isStudent() || $user->email_verified_at === null) {
             return $user->student;
         }
 

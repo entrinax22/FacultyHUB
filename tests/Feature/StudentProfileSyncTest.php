@@ -207,11 +207,11 @@ test('linking on a student page copies the account details', function () {
         ->and($student->last_name)->toBe('Holder');
 });
 
-test('registration matched by email copies the account details', function () {
+test('registration matched by student ID and email copies the account details', function () {
     $student = rosterStudent(['email' => 'new@example.com']);
 
     $this->post(route('register.store'), [
-        'student_no' => '2026-00001',
+        'student_no' => $student->student_no,
         'first_name' => 'Reg',
         'last_name' => 'Istered',
         'email' => 'new@example.com',

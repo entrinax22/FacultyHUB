@@ -27,6 +27,7 @@ type PasswordChangeStep = 'idle' | 'code_sent' | 'verified';
 
 type Props = {
     canManageTwoFactor?: boolean;
+    requiresPasswordCode?: boolean;
     requiresConfirmation?: boolean;
     twoFactorEnabled?: boolean;
     passwordChange?: {
@@ -37,6 +38,7 @@ type Props = {
 
 const props = withDefaults(defineProps<Props>(), {
     canManageTwoFactor: false,
+    requiresPasswordCode: true,
     requiresConfirmation: false,
     twoFactorEnabled: false,
     passwordChange: () => ({ status: 'idle', resend_available_in: 0 }),
@@ -47,7 +49,10 @@ const jsonHeaders = { headers: { Accept: 'application/json' } };
 const page = usePage();
 const email = computed(() => page.props.auth.user.email);
 
-const step = ref<PasswordChangeStep>(props.passwordChange.status);
+// Without the email code there is only the last step.
+const step = ref<PasswordChangeStep>(
+    props.requiresPasswordCode ? props.passwordChange.status : 'verified',
+);
 const code = ref('');
 const codeError = ref<string>();
 const authorizationError = ref<string>();
@@ -153,7 +158,7 @@ async function verifyCode(): Promise<void> {
 }
 
 function resetPasswordChange(): void {
-    step.value = 'idle';
+    step.value = props.requiresPasswordCode ? 'idle' : 'verified';
     code.value = '';
     codeError.value = undefined;
 }
@@ -194,10 +199,14 @@ onUnmounted(() => {
         <Heading
             variant="small"
             title="Update password"
-            description="Confirm it's you with a code sent to your email, then choose a long, random password."
+            :description="
+                requiresPasswordCode
+                    ? 'Confirm it\'s you with a code sent to your email, then choose a long, random password.'
+                    : 'Enter your current password, then choose a long, random password.'
+            "
         />
 
-        <div class="grid gap-2">
+        <div v-if="requiresPasswordCode" class="grid gap-2">
             <Label for="password_change_email">Registered email address</Label>
             <Input
                 id="password_change_email"
@@ -216,6 +225,7 @@ onUnmounted(() => {
         </div>
 
         <ol
+            v-if="requiresPasswordCode"
             class="flex flex-wrap gap-x-5 gap-y-2 text-xs"
             aria-label="Password change progress"
         >
@@ -357,6 +367,7 @@ onUnmounted(() => {
             @error="onPasswordError"
         >
             <p
+                v-if="requiresPasswordCode"
                 class="flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-400"
                 role="status"
             >
@@ -414,6 +425,7 @@ onUnmounted(() => {
                     {{ processing ? 'Saving...' : 'Save password' }}
                 </Button>
                 <Button
+                    v-if="requiresPasswordCode"
                     type="button"
                     variant="ghost"
                     :disabled="processing"

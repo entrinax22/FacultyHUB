@@ -18,6 +18,7 @@ export type User = {
 export type Auth = {
     role: UserRole;
     user: User;
+    needs_email_verification: boolean;
 };
 
 export type TwoFactorConfigContent = {

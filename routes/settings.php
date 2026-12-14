@@ -11,8 +11,11 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
 });
 
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+Route::delete('settings/profile', [ProfileController::class, 'destroy'])
+    ->middleware(['auth', 'verified'])
+    ->name('profile.destroy');
+
+Route::middleware(['auth', 'verified.staff'])->group(function () {
 
     Route::get('settings/security', [SecurityController::class, 'edit'])->name('security.edit');
 

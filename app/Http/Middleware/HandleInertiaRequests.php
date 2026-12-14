@@ -56,6 +56,10 @@ class HandleInertiaRequests extends Middleware
 
                 'role' => $request->user()?->role,
 
+                'needs_email_verification' => $request->user()
+                    ? ! $request->user()->hasVerifiedEmail()
+                    : false,
+
                 // Stable, non-reversible namespace for this user's in-browser
                 // assessment backups (cleared on logout or user change).
                 'backup_owner' => $request->user()

@@ -19,15 +19,11 @@ trait ResolvesStudent
             return $user->student;
         }
 
-        // Auto-link: admin may have pre-created a Student record with the same email
-        $student = Student::where('email', $user->email)->first();
+        // Auto-link: a teacher may have added the record before the account had one.
+        $student = Student::forUser($user);
 
         if (! $student) {
             abort(403, 'No student profile is linked to this account.');
-        }
-
-        if ($student->user_id && (int) $student->user_id !== (int) $user->id) {
-            abort(403, 'This student profile is already linked to another account.');
         }
 
         $student->linkToUser($user);
