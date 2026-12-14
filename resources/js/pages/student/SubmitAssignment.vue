@@ -10,7 +10,7 @@ import {
     ShieldCheck,
     Timer,
 } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
 import AutosaveStatus from '@/components/assessment/player/AutosaveStatus.vue';
@@ -106,6 +106,8 @@ type MonitorEvent =
     | 'window_resized'
     | 'fullscreen_entered'
     | 'fullscreen_exited'
+    | 'fullscreen_denied'
+    | 'fullscreen_recovered'
     | 'copy_detected'
     | 'paste_detected'
     | 'cut_detected'
@@ -131,6 +133,11 @@ const props = defineProps<{
     draft_key?: string | null;
     structure_key?: string;
 }>();
+
+// Questions are withheld until a timed exam is started. The start response
+// supplies them without reloading the document, so fullscreen can remain
+// active.
+const assignment = ref<Assignment>(props.assignment);
 
 /** Per-user namespace for device backups (null when not signed in). */
 const backupOwner =
@@ -158,8 +165,8 @@ defineOptions({
 |--------------------------------------------------------------------------
 */
 
-const isMixed = props.assignment.type === 'mixed';
-const isQuestionBased = props.assignment.type === 'mcq' || isMixed;
+const isMixed = assignment.value.type === 'mixed';
+const isQuestionBased = assignment.value.type === 'mcq' || isMixed;
 
 /*
  * Unsubmitted answers the server saved during this attempt take priority
@@ -181,7 +188,7 @@ function compactAnswers(source: StoredAnswers | null | undefined) {
 
 /** Legacy MCQ: question id -> selected choice id. */
 const mcqAnswers = ref<Record<string, string>>(
-    props.assignment.type === 'mcq'
+    assignment.value.type === 'mcq'
         ? (compactAnswers(
               restoredDraft?.answers ?? props.existing?.answers,
           ) as Record<string, string>)
@@ -257,14 +264,16 @@ function isChoiceQuestion(question: Question): boolean {
  * so answers are stored by question and choice position instead, together
  * with the structure fingerprint (see lib/examBackup).
  */
-const positionalQuestions = props.assignment.questions.map((question) => ({
-    id: question.id,
-    choiceBased: isChoiceQuestion(question),
-    choices: question.choices,
-}));
+const positionalQuestions = computed(() =>
+    assignment.value.questions.map((question) => ({
+        id: question.id,
+        choiceBased: isChoiceQuestion(question),
+        choices: question.choices,
+    })),
+);
 
 function portableAnswers(): Record<number, unknown> {
-    return toPositions(positionalQuestions, answerFor);
+    return toPositions(positionalQuestions.value, answerFor);
 }
 
 function restorePortableAnswers(saved: Record<string, unknown>) {
@@ -275,7 +284,7 @@ function restorePortableAnswers(saved: Record<string, unknown>) {
     }
 
     for (const [questionId, value] of Object.entries(
-        fromPositions(positionalQuestions, saved),
+        fromPositions(positionalQuestions.value, saved),
     )) {
         setAnswer(questionId, value as MixedAnswerValue);
     }
@@ -283,6 +292,23 @@ function restorePortableAnswers(saved: Record<string, unknown>) {
 
 const reviewOpen = ref(false);
 const timeExpired = ref(false);
+// Browsers such as iPhone Safari cannot enter fullscreen. Those students may
+// still take a monitored exam, and the attempt is flagged for faculty.
+const fullscreenSupported = Boolean(document.fullscreenEnabled);
+const fullscreenLost = ref(
+    Boolean(
+        fullscreenSupported &&
+        props.exam?.proctoring_enabled &&
+        props.exam.started_at &&
+        !document.fullscreenElement,
+    ),
+);
+
+watch(fullscreenLost, (lost) => {
+    if (lost) {
+        reviewOpen.value = false;
+    }
+});
 
 const submitting = ref(false);
 const startingExam = ref(false);
@@ -329,11 +355,11 @@ const submissionId = ref<string | null>(props.existing?.id ?? null);
 const currentQuestionIndex = ref(0);
 
 const currentQuestion = computed(
-    () => props.assignment.questions[currentQuestionIndex.value],
+    () => assignment.value.questions[currentQuestionIndex.value],
 );
 
 const isLastQuestion = computed(
-    () => currentQuestionIndex.value === props.assignment.questions.length - 1,
+    () => currentQuestionIndex.value === assignment.value.questions.length - 1,
 );
 
 const questionSkippingRestricted = computed(
@@ -346,7 +372,7 @@ const questionSkippingRestricted = computed(
 const navigationError = ref<string | null>(null);
 
 const answeredFlags = computed(() =>
-    props.assignment.questions.map((question) =>
+    assignment.value.questions.map((question) =>
         isAnswered(answerFor(question.id)),
     ),
 );
@@ -396,8 +422,8 @@ function goToQuestion(index: number) {
 
 const isPastDue = computed(() =>
     Boolean(
-        props.assignment.due_date &&
-        new Date(props.assignment.due_date) < new Date(),
+        assignment.value.due_date &&
+        new Date(assignment.value.due_date) < new Date(),
     ),
 );
 
@@ -478,7 +504,7 @@ function formatRemainingTime() {
 */
 
 async function submitEssayCode() {
-    if (submitting.value) {
+    if (submitting.value || fullscreenLost.value) {
         return;
     }
 
@@ -489,7 +515,7 @@ async function submitEssayCode() {
 
     try {
         const response = await axios.post(
-            `/assignments/${props.assignment.id}/submit`,
+            `/assignments/${assignment.value.id}/submit`,
             {
                 content: essayContent.value,
             },
@@ -523,16 +549,24 @@ async function submitEssayCode() {
 
 /** Legacy MCQ without skipping keeps its every-question rule. */
 const requireAllAnswers = computed(
-    () => props.assignment.type === 'mcq' && questionSkippingRestricted.value,
+    () => assignment.value.type === 'mcq' && questionSkippingRestricted.value,
 );
 
 function openReview() {
+    if (fullscreenLost.value) {
+        return;
+    }
+
     navigationError.value = null;
     reviewOpen.value = true;
 }
 
 async function submitMcq() {
-    if (submitting.value || (requireAllAnswers.value && !allAnswered.value)) {
+    if (
+        submitting.value ||
+        fullscreenLost.value ||
+        (requireAllAnswers.value && !allAnswered.value)
+    ) {
         return;
     }
 
@@ -551,7 +585,7 @@ async function submitMcq() {
 
     try {
         const response = await axios.post(
-            `/assignments/${props.assignment.id}/submit`,
+            `/assignments/${assignment.value.id}/submit`,
             submissionPayload(),
             {
                 headers: {
@@ -589,7 +623,7 @@ async function submitMcq() {
 */
 
 const draft = useExamDraft({
-    url: `/assignments/${props.assignment.id}/draft`,
+    url: `/assignments/${assignment.value.id}/draft`,
     serverEnabled: computed(
         () => Boolean(props.exam) && examStarted.value && !timeExpired.value,
     ),
@@ -690,7 +724,7 @@ async function handleTimeUp() {
 
     try {
         const response = await axios.post(
-            `/assignments/${props.assignment.id}/submit`,
+            `/assignments/${assignment.value.id}/submit`,
             submissionPayload(),
             { headers: { Accept: 'application/json' } },
         );
@@ -718,14 +752,40 @@ async function startExam() {
 
     startingExam.value = true;
 
-    // Fullscreen is part of monitoring, not of every timed exam.
-    if (isMonitored(props.exam)) {
-        requestFullscreen();
+    const monitored = isMonitored(props.exam);
+    const fullscreenRequest =
+        monitored && fullscreenSupported
+            ? requestFullscreen()
+            : Promise.resolve(true);
+    const cameraPermissionRequest = monitored
+        ? checkCameraPermission()
+        : Promise.resolve(null);
+
+    void cameraPermissionRequest.then((granted) => {
+        if (granted === false) {
+            recordOrQueueEvent('camera_permission_denied', {
+                source: 'getUserMedia',
+            });
+        }
+    });
+
+    // Fullscreen is required for monitored exams. This must happen from the
+    // Start button gesture, before any network request or page transition.
+    if (!(await fullscreenRequest)) {
+        recordOrQueueEvent('fullscreen_denied', {
+            source: 'start_button',
+        });
+        toast.error(
+            'Fullscreen is required for this proctored exam. Allow fullscreen and try again.',
+        );
+        startingExam.value = false;
+
+        return;
     }
 
     try {
         const response = await axios.post(
-            `/assignments/${props.assignment.id}/start`,
+            `/assignments/${assignment.value.id}/start`,
             {
                 terms_accepted: true,
             },
@@ -738,11 +798,30 @@ async function startExam() {
 
         showApiToast(response);
 
-        if (props.exam?.proctoring_enabled) {
-            await checkCameraPermission();
-        }
+        const data = response.data?.data ?? {};
 
-        window.location.reload();
+        assignment.value = {
+            ...assignment.value,
+            questions: data.questions ?? assignment.value.questions,
+        };
+        examStartedAt.value = data.started_at ?? examStartedAt.value;
+        examExpiresAt.value = data.expires_at ?? examExpiresAt.value;
+        termsAcceptedAt.value = data.terms_accepted_at ?? termsAcceptedAt.value;
+        termsAccepted.value = true;
+        submissionId.value = data.submission_id ?? submissionId.value;
+        pendingEvents.value.push(...pendingStartEvents.splice(0));
+
+        await nextTick();
+
+        if (props.exam?.proctoring_enabled) {
+            attachMonitoring();
+
+            if (document.fullscreenElement) {
+                reportEvent('fullscreen_entered', {
+                    source: 'exam_started',
+                });
+            }
+        }
     } catch (error) {
         showApiError(error);
     } finally {
@@ -758,24 +837,20 @@ async function startExam() {
 
 async function checkCameraPermission() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        return;
+        return null;
     }
 
-    let stream: MediaStream | undefined;
-
     try {
-        stream = await navigator.mediaDevices.getUserMedia({
+        const stream = await navigator.mediaDevices.getUserMedia({
             video: true,
             audio: false,
         });
 
         stream.getTracks().forEach((track) => track.stop());
+
+        return true;
     } catch {
-        if (submissionId.value && examStarted.value) {
-            reportEvent('camera_permission_denied', {
-                source: 'getUserMedia',
-            });
-        }
+        return false;
     }
 }
 
@@ -802,7 +877,7 @@ function nextQuestion() {
 
     navigationError.value = null;
     currentQuestionIndex.value = Math.min(
-        props.assignment.questions.length - 1,
+        assignment.value.questions.length - 1,
         currentQuestionIndex.value + 1,
     );
 }
@@ -826,6 +901,7 @@ let flushingEvents = false;
 const eventDeliveryError = ref(false);
 
 const pendingEvents = ref<PendingEvent[]>([]);
+const pendingStartEvents: PendingEvent[] = [];
 
 /*
 |--------------------------------------------------------------------------
@@ -854,6 +930,8 @@ function getMonitoringMetadata() {
 |--------------------------------------------------------------------------
 */
 
+let lastTabEvent = { type: '', at: 0 };
+
 function reportEvent(
     eventType: MonitorEvent,
     metadata: Record<string, number | string | boolean> = {},
@@ -866,6 +944,18 @@ function reportEvent(
         return;
     }
 
+    // One tab switch fires both window blur and visibilitychange.
+    if (eventType === 'tab_hidden' || eventType === 'tab_visible') {
+        if (
+            eventType === lastTabEvent.type &&
+            Date.now() - lastTabEvent.at < 1000
+        ) {
+            return;
+        }
+
+        lastTabEvent = { type: eventType, at: Date.now() };
+    }
+
     pendingEvents.value.push({
         event_type: eventType,
         metadata: {
@@ -875,6 +965,25 @@ function reportEvent(
     });
 
     void flushEvents();
+}
+
+function recordOrQueueEvent(
+    eventType: MonitorEvent,
+    metadata: Record<string, number | string | boolean> = {},
+) {
+    if (submissionId.value && examStarted.value) {
+        reportEvent(eventType, metadata);
+
+        return;
+    }
+
+    pendingStartEvents.push({
+        event_type: eventType,
+        metadata: {
+            ...metadata,
+            ...getMonitoringMetadata(),
+        },
+    });
 }
 
 /*
@@ -973,27 +1082,53 @@ function stopFlushRetry() {
 
 function handleFullscreenChange() {
     if (document.fullscreenElement) {
-        reportEvent('fullscreen_entered', {
+        const eventType = fullscreenLost.value
+            ? 'fullscreen_recovered'
+            : 'fullscreen_entered';
+        fullscreenLost.value = false;
+
+        reportEvent(eventType, {
             source: 'fullscreenchange',
         });
 
         return;
     }
 
+    fullscreenLost.value = true;
     reportEvent('fullscreen_exited', {
         source: 'fullscreenchange',
     });
 }
 
-function requestFullscreen() {
-    if (
-        document.fullscreenElement ||
-        !document.documentElement.requestFullscreen
-    ) {
+async function restoreFullscreen() {
+    if (await requestFullscreen()) {
         return;
     }
 
-    document.documentElement.requestFullscreen().catch(() => {});
+    reportEvent('fullscreen_denied', {
+        source: 'restore_button',
+    });
+    toast.error(
+        'Fullscreen could not be enabled. Check your browser permission and try again.',
+    );
+}
+
+async function requestFullscreen(): Promise<boolean> {
+    if (!document.documentElement.requestFullscreen) {
+        return Boolean(document.fullscreenElement);
+    }
+
+    if (document.fullscreenElement) {
+        return true;
+    }
+
+    try {
+        await document.documentElement.requestFullscreen();
+
+        return Boolean(document.fullscreenElement);
+    } catch {
+        return false;
+    }
 }
 
 /*
@@ -1169,6 +1304,19 @@ function attachMonitoring() {
     window.addEventListener('focus', handleWindowFocus);
 
     window.addEventListener('pagehide', handlePageHide);
+
+    if (!fullscreenSupported) {
+        reportEvent('fullscreen_denied', {
+            source: 'unsupported_browser',
+        });
+    } else if (!document.fullscreenElement && !fullscreenLost.value) {
+        // Fullscreen was left before this listener existed, e.g. while the
+        // start request was still in flight.
+        fullscreenLost.value = true;
+        reportEvent('fullscreen_exited', {
+            source: 'monitoring_attached',
+        });
+    }
 
     reportEvent('heartbeat', {
         source: 'monitoring_attached',
@@ -1538,6 +1686,28 @@ onBeforeUnmount(() => {
                 <!-- Active Exam -->
                 <div v-else class="space-y-3 px-4 py-4 sm:px-6">
                     <div
+                        v-if="fullscreenLost"
+                        class="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-500/50 dark:bg-red-950/30 dark:text-red-200"
+                        role="alert"
+                    >
+                        <p class="font-semibold">
+                            Fullscreen is required to continue this proctored
+                            exam.
+                        </p>
+                        <p class="mt-1 leading-relaxed">
+                            Return to fullscreen to continue answering. Your
+                            timer remains controlled by the server.
+                        </p>
+                        <Button
+                            type="button"
+                            class="mt-3 w-full sm:w-auto"
+                            @click="restoreFullscreen"
+                        >
+                            Return to fullscreen
+                        </Button>
+                    </div>
+
+                    <div
                         class="flex items-start gap-3 rounded-xl bg-muted/30 p-4"
                     >
                         <CheckCircle2
@@ -1571,6 +1741,15 @@ onBeforeUnmount(() => {
                             </p>
                         </div>
                     </div>
+
+                    <p
+                        v-if="exam.proctoring_enabled && !fullscreenSupported"
+                        class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+                        role="status"
+                    >
+                        This browser does not support fullscreen. You can
+                        continue, and this is recorded for faculty review.
+                    </p>
 
                     <p
                         v-if="timeExpired"
@@ -1698,6 +1877,7 @@ onBeforeUnmount(() => {
                     <textarea
                         id="essay-response"
                         v-model="essayContent"
+                        :disabled="fullscreenLost"
                         rows="16"
                         required
                         minlength="10"
@@ -1717,7 +1897,7 @@ onBeforeUnmount(() => {
                     <Button
                         type="submit"
                         class="w-full sm:w-auto"
-                        :disabled="submitting"
+                        :disabled="submitting || fullscreenLost"
                     >
                         {{
                             submitting
@@ -1764,6 +1944,7 @@ onBeforeUnmount(() => {
                     <textarea
                         id="code-response"
                         v-model="essayContent"
+                        :disabled="fullscreenLost"
                         rows="20"
                         required
                         placeholder="# Write your code here…"
@@ -1783,7 +1964,7 @@ onBeforeUnmount(() => {
                     <Button
                         type="submit"
                         class="w-full sm:w-auto"
-                        :disabled="submitting"
+                        :disabled="submitting || fullscreenLost"
                     >
                         {{
                             submitting
@@ -1856,6 +2037,7 @@ onBeforeUnmount(() => {
 
                     <section
                         v-if="currentQuestion"
+                        v-show="!fullscreenLost"
                         id="question-panel"
                         tabindex="-1"
                         class="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm focus:outline-none"
@@ -1867,7 +2049,9 @@ onBeforeUnmount(() => {
                                 :model-value="answerFor(currentQuestion.id)"
                                 :question="currentQuestion"
                                 :number="currentQuestionIndex + 1"
-                                :disabled="timeExpired || submitting"
+                                :disabled="
+                                    timeExpired || submitting || fullscreenLost
+                                "
                                 @update:model-value="
                                     setAnswer(currentQuestion.id, $event)
                                 "
@@ -1881,7 +2065,9 @@ onBeforeUnmount(() => {
                                 type="button"
                                 variant="outline"
                                 class="w-full sm:w-auto"
-                                :disabled="currentQuestionIndex === 0"
+                                :disabled="
+                                    currentQuestionIndex === 0 || fullscreenLost
+                                "
                                 @click="previousQuestion"
                             >
                                 Previous
@@ -1900,7 +2086,9 @@ onBeforeUnmount(() => {
                                 v-else
                                 type="button"
                                 class="w-full sm:w-auto"
-                                :disabled="submitting || timeExpired"
+                                :disabled="
+                                    submitting || timeExpired || fullscreenLost
+                                "
                                 @click="openReview"
                             >
                                 Review and submit
@@ -1910,6 +2098,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <aside
+                    v-show="!fullscreenLost"
                     class="min-w-0 space-y-4 rounded-2xl border bg-card p-4 shadow-sm lg:sticky lg:top-4"
                 >
                     <h2 class="text-sm font-semibold">Questions</h2>
@@ -1933,7 +2122,7 @@ onBeforeUnmount(() => {
                         type="button"
                         variant="secondary"
                         class="w-full"
-                        :disabled="submitting || timeExpired"
+                        :disabled="submitting || timeExpired || fullscreenLost"
                         @click="openReview"
                     >
                         Review and submit

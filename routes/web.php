@@ -86,9 +86,9 @@ Route::middleware(['auth', 'verified', 'role:faculty,admin', 'faculty.resource']
     Route::get('/subjects/data', [SubjectController::class, 'subjects_data'])->name('subjects.data');
     Route::get('/subjects/create', [SubjectController::class, 'create'])->name('subjects.create');
     Route::post('/subjects/store', [SubjectController::class, 'store'])->name('subjects.store');
-    Route::get('/subjects/edit/{id}', [SubjectController::class, 'edit'])->name('subjects.edit');
-    Route::put('/subjects/update/{id}', [SubjectController::class, 'update'])->name('subjects.update');
-    Route::delete('/subjects/delete/{id}', [SubjectController::class, 'destroy'])->name('subjects.destroy');
+    Route::get('/subjects/edit/{id}', [SubjectController::class, 'edit'])->name('subjects.edit')->middleware('role:admin');
+    Route::put('/subjects/update/{id}', [SubjectController::class, 'update'])->name('subjects.update')->middleware('role:admin');
+    Route::delete('/subjects/delete/{id}', [SubjectController::class, 'destroy'])->name('subjects.destroy')->middleware('role:admin');
 
     // Sections
     Route::get('/sections', [SectionController::class, 'index'])->name('sections.index');
@@ -161,9 +161,9 @@ Route::middleware(['auth', 'verified', 'role:faculty,admin', 'faculty.resource']
     Route::get('/students/create', [StudentController::class, 'create'])->name('students.create');
     Route::post('/students/store', [StudentController::class, 'store'])->name('students.store');
     Route::get('/students/{id}', [StudentController::class, 'show'])->name('students.show');
-    Route::get('/students/edit/{id}', [StudentController::class, 'edit'])->name('students.edit');
-    Route::put('/students/update/{id}', [StudentController::class, 'update'])->name('students.update');
-    Route::delete('/students/delete/{id}', [StudentController::class, 'destroy'])->name('students.destroy');
+    Route::get('/students/edit/{id}', [StudentController::class, 'edit'])->name('students.edit')->middleware('role:admin');
+    Route::put('/students/update/{id}', [StudentController::class, 'update'])->name('students.update')->middleware('role:admin');
+    Route::delete('/students/delete/{id}', [StudentController::class, 'destroy'])->name('students.destroy')->middleware('role:admin');
 
     Route::delete('enrollments/{id}', [StudentController::class, 'unenroll'])->name('enrollments.destroy');
 

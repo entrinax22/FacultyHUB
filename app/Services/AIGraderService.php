@@ -47,6 +47,12 @@ class AIGraderService
 
     private int $maxOutputTokens = 4096;
 
+    /** A full quiz as JSON needs more room than a grading reply. */
+    private const DRAFT_MAX_OUTPUT_TOKENS = 8192;
+
+    /** A retry gets a little more room when a long question set is truncated. */
+    private const DRAFT_RETRY_MAX_OUTPUT_TOKENS = 12288;
+
     private bool $includeAssignmentInstructions = true;
 
     private bool $includeRubric = true;
@@ -247,55 +253,103 @@ You are an instructional designer. Analyze the following PDF and classify it bef
 Return ONLY valid JSON in this exact format:
 {
   "title": "short assignment title",
-    "type": "essay|mcq|code",
-    "category": "quiz|exam|activity|project|null",
-    "language": "python|javascript|java|cpp|csharp|php|ruby|go|null",
+  "type": "essay|mcq|mixed|code",
+  "category": "quiz|exam|activity|project|null",
+  "language": "python|javascript|java|cpp|csharp|php|ruby|go|null",
   "instructions": "clear student-facing instructions",
-    "rubric": "concise grading criteria, especially important for essay and code assignments",
-    "questions": [
-        {
-            "question": "question text",
-            "points": 1,
-            "choices": [
-                {"choice_text": "answer choice", "is_correct": true}
-            ]
-        }
-    ]
+  "rubric": "concise grading criteria, especially important for essay and code assignments",
+  "questions": [
+    {
+      "type": "multiple_choice|identification|enumeration|essay",
+      "question": "question text",
+      "points": 1,
+      "choices": [
+        {"choice_text": "answer choice", "is_correct": true}
+      ],
+      "accepted_answers": ["answer"],
+      "items": [["accepted answer for item 1"], ["accepted answer for item 2"]],
+      "ordered": false,
+      "guidelines": "what a good answer contains"
+    }
+  ]
 }
 
+Question fields by type:
+- multiple_choice: "choices" with every option; set exactly one "is_correct" to true.
+- identification: "accepted_answers" with the expected short answer(s); empty "choices".
+- enumeration: "items", one list of accepted answers per expected item; "ordered" true only when order matters.
+- essay: "guidelines" describing a good answer; empty "choices".
+
 Classification rules:
-- Use "mcq" only when the document contains multiple-choice questions with answer options.
+- Use "mcq" when every question is multiple choice with answer options.
+- Use "mixed" when the document is a quiz, test, or exam whose questions include identification, fill-in-the-blank, true/false, enumeration, or short essay items, alone or together with multiple-choice questions. Return true/false items as multiple_choice with "True" and "False" choices.
 - Use "code" when it asks students to write, debug, or submit software/code. Infer the language only when supported by the document.
-- Otherwise use "essay".
+- Use "essay" only for a single writing task or project brief with no separate questions.
 - Use "quiz" for a short test, "exam" for a formal examination, and otherwise choose activity/project/null based on the document.
-- If the text contains numbered questions followed by options such as A., B., C., or D., it MUST be classified as "mcq" and every question and option must be returned in "questions".
-- For "mcq", extract every question and its choices. Predict the most likely correct answer from the question and your general knowledge, then set exactly one choice's "is_correct" to true. If the question is genuinely ambiguous, still select the best-supported answer and let the teacher review it.
+- If the text contains numbered questions followed by options such as A., B., C., or D., those questions MUST be returned as multiple_choice questions.
+- For "mcq" and "mixed", extract every question in order and copy its text faithfully. Predict the most likely answers from the question and your general knowledge; the teacher will review them.
 - For "essay" and "code", return an empty questions array and create a useful grading rubric from the document.
-- Do not invent requirements, answer keys, or programming languages that are not supported by the document.
+- Do not invent requirements or programming languages that are not supported by the document.
 
 PDF TEXT:
 {$documentText}
 PROMPT;
 
-        $draft = $this->call($prompt);
+        $draft = $this->call(
+            $prompt,
+            max($this->maxOutputTokens, self::DRAFT_MAX_OUTPUT_TOKENS),
+            null,
+            true
+        );
 
-        $containsChoiceOptions = preg_match(
-            '/(?:^|\n)\s*(?:\d+[.)]|question\s+\d+[:.)]).*(?:\n\s*[A-D][.)]\s+)/ims',
-            $documentText
-        ) === 1;
+        if (($draft['error_code'] ?? null) === 'invalid_response') {
+            // Long PDFs can exhaust the JSON response budget. A single retry
+            // keeps the normal request inexpensive while giving the model
+            // room to finish the document-shaped response.
+            $retryPrompt = $prompt . "\n\nIMPORTANT: Return one complete, compact JSON object. Do not use markdown fences or commentary. Keep every question and answer choice, but omit unnecessary wording in instructions, rubric, and guidelines.";
+            $draft = $this->call(
+                $retryPrompt,
+                max($this->maxOutputTokens, self::DRAFT_RETRY_MAX_OUTPUT_TOKENS),
+                90,
+                true
+            );
+        }
 
-        if (($draft['type'] ?? null) === 'mcq' || $containsChoiceOptions) {
-            if (empty($draft['questions'])) {
-                $draft['questions'] = $this->extractMultipleChoiceQuestions($documentText);
-            }
+        if (isset($draft['error'])) {
+            return $draft;
+        }
+
+        if (empty($draft['questions']) && $this->containsMultipleChoiceOptions($documentText)) {
+            $draft['questions'] = $this->extractMultipleChoiceQuestions($documentText);
 
             if (! empty($draft['questions'])) {
                 $draft['type'] = 'mcq';
-                $draft['category'] = $draft['category'] ?? 'quiz';
             }
         }
 
+        if (! empty($draft['questions'])) {
+            $draft['category'] = $draft['category'] ?? 'quiz';
+        }
+
         return $draft;
+    }
+
+    /**
+     * True when the text looks like a multiple-choice quiz: a numbered
+     * question and at least options A and B, whether the options sit on
+     * their own lines or on the question's line, with or without a space
+     * or brackets ("A. x", "A.x", "a) x", "(a) x").
+     */
+    public function containsMultipleChoiceOptions(string $documentText): bool
+    {
+        if (preg_match('/(?:^|\n)\s*(?:\d+\s*[.)]|question\s+\d+)/i', $documentText) !== 1) {
+            return false;
+        }
+
+        preg_match_all('/(?:^|[\s(])\(?([A-Da-d])\s*[.)]\s*(?=\S)/m', $documentText, $matches);
+        $letters = array_unique(array_map('strtoupper', $matches[1]));
+
+        return in_array('A', $letters, true) && in_array('B', $letters, true);
     }
 
     private function extractMultipleChoiceQuestions(string $documentText): array
@@ -587,13 +641,15 @@ PROMPT;
 
             $text = $response['candidates'][0]['content']['parts'][0]['text'] ?? '';
 
-            $decoded = json_decode($text, true);
+            if (($response['candidates'][0]['finishReason'] ?? null) === 'MAX_TOKENS') {
+                Log::warning('AIGraderService received a truncated JSON response.', [
+                    'finish_reason' => 'MAX_TOKENS',
+                ]);
 
-            if (json_last_error() !== JSON_ERROR_NONE) {
-                // Fallback: extract JSON from text if mime type was ignored
-                preg_match('/(\{.*\}|\[.*\])/s', $text, $matches);
-                $decoded = json_decode($matches[0] ?? '{}', true) ?? [];
+                return $this->providerError('invalid_response', $includeErrorCode);
             }
+
+            $decoded = $this->decodeJsonResponse($text);
 
             return $decoded ?: $this->providerError('invalid_response', $includeErrorCode);
         } catch (RequestException $e) {
@@ -618,6 +674,82 @@ PROMPT;
 
             return $this->providerError('provider_request_failed', $includeErrorCode);
         }
+    }
+
+    /**
+     * Decode provider JSON while tolerating a markdown fence or short
+     * explanatory wrapper. The scanner avoids greedy regex matches that can
+     * consume multiple JSON blocks or braces inside quoted text.
+     */
+    private function decodeJsonResponse(string $text): ?array
+    {
+        $text = trim($text);
+
+        if (str_starts_with($text, '```')) {
+            $text = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $text) ?? $text;
+            $text = trim($text);
+        }
+
+        $decoded = json_decode($text, true);
+
+        if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+            return $decoded;
+        }
+
+        $length = strlen($text);
+        $start = null;
+        $depth = 0;
+        $inString = false;
+        $escaped = false;
+
+        for ($index = 0; $index < $length; $index++) {
+            $character = $text[$index];
+
+            if ($inString) {
+                if ($escaped) {
+                    $escaped = false;
+                } elseif ($character === '\\') {
+                    $escaped = true;
+                } elseif ($character === '"') {
+                    $inString = false;
+                }
+
+                continue;
+            }
+
+            if ($character === '"') {
+                $inString = true;
+
+                continue;
+            }
+
+            if ($character === '{' || $character === '[') {
+                if ($depth === 0) {
+                    $start = $index;
+                }
+
+                $depth++;
+            } elseif ($character === '}' || $character === ']') {
+                if ($depth === 0) {
+                    continue;
+                }
+
+                $depth--;
+
+                if ($depth === 0 && $start !== null) {
+                    $candidate = substr($text, $start, $index - $start + 1);
+                    $decoded = json_decode($candidate, true);
+
+                    if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                        return $decoded;
+                    }
+
+                    $start = null;
+                }
+            }
+        }
+
+        return null;
     }
 
     private function providerError(string $code, bool $includeErrorCode): array

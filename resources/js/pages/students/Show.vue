@@ -120,6 +120,7 @@ defineOptions({
 
             <!-- Edit -->
             <Button
+                v-if="usePage().props.auth.role === 'admin'"
                 variant="outline"
                 size="sm"
                 as-child

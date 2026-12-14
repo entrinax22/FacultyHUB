@@ -405,6 +405,33 @@ test('monitoring events are refused once the attempt is submitted', function () 
     expect($attempt->proctoringEvents()->count())->toBe($count);
 });
 
+test('fullscreen denial and recovery events are persisted for an open attempt', function () {
+    $exam = remediationTextAssignment($this->room);
+    $this->actingAs($this->room['studentUser']);
+    remediationStart($this, $exam)->assertOk();
+    $attempt = remediationAttempt($exam, $this->room['student']);
+
+    $this->postJson(route('submissions.proctoring-events', F::enc($attempt->id)), [
+        'events' => [
+            ['event_type' => 'fullscreen_denied', 'metadata' => ['source' => 'start_button']],
+            ['event_type' => 'fullscreen_recovered', 'metadata' => ['source' => 'fullscreenchange']],
+        ],
+    ])->assertCreated()
+        ->assertJsonPath('data.stored', 2);
+
+    expect($attempt->proctoringEvents()
+        ->whereIn('event_type', ['fullscreen_denied', 'fullscreen_recovered'])
+        ->orderBy('event_type')
+        ->pluck('event_type')
+        ->all())->toBe(['fullscreen_denied', 'fullscreen_recovered']);
+});
+
+test('pages allow the camera for this origin so exam permission checks can run', function () {
+    $this->actingAs($this->room['studentUser'])
+        ->get(route('student.dashboard'))
+        ->assertHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+});
+
 test('monitoring events are refused after the due date closes the attempt', function () {
     $exam = remediationTextAssignment($this->room, ['due_date' => now()->addHour()]);
     $this->actingAs($this->room['studentUser']);

@@ -286,7 +286,12 @@ watch(
     (type, previous) => {
         if (type === 'mixed' && previous === 'mcq') {
             questions.value = questions.value.map((question) =>
-                toEditableQuestion({ ...question, type: 'multiple_choice' }),
+                question.type
+                    ? question
+                    : toEditableQuestion({
+                          ...question,
+                          type: 'multiple_choice',
+                      }),
             );
         } else if (type === 'mcq' && previous === 'mixed') {
             const kept = questions.value.filter(
@@ -992,9 +997,9 @@ const publishLabel = wasPublished
 function applyPdfDraft(draft: AssignmentDraft) {
     form.value.title = draft.title;
 
-    if (!props.assignment) {
-        form.value.type = draft.type;
-    }
+    // The source document determines the assignment type for both new and
+    // existing assignments so the matching question builder is displayed.
+    form.value.type = draft.type;
 
     form.value.category = draft.category ?? 'none';
     form.value.instructions = draft.instructions;
@@ -1011,6 +1016,8 @@ function applyPdfDraft(draft: AssignmentDraft) {
     );
 
     toast.success('Draft applied. You can continue editing before saving.');
+
+    return true;
 }
 </script>
 
@@ -1301,11 +1308,6 @@ function applyPdfDraft(draft: AssignmentDraft) {
                             />
                         </FormField>
 
-                        <AssignmentDraftImport
-                            :section-id="section.id"
-                            @apply="applyPdfDraft"
-                        />
-
                         <div
                             v-if="
                                 components.length ||
@@ -1584,6 +1586,11 @@ function applyPdfDraft(draft: AssignmentDraft) {
                     <!-- 3. Questions / grading -->
                     <!-- ============================================== -->
                     <div v-show="currentStep === 'questions'" class="space-y-6">
+                        <AssignmentDraftImport
+                            :section-id="section.id"
+                            :apply="applyPdfDraft"
+                        />
+
                         <p
                             v-if="structureLocked && form.type === 'mcq'"
                             class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"

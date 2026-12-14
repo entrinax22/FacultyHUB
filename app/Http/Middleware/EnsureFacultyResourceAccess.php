@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Assignment;
 use App\Models\AttendanceSession;
+use App\Models\Enrollment;
 use App\Models\GradingComponent;
 use App\Models\GradingItem;
 use App\Models\Module;
@@ -38,6 +39,7 @@ class EnsureFacultyResourceAccess
             'items.',
             'attendance.',
             'class-record.',
+            'enrollments.',
         ])) {
             return $next($request);
         }
@@ -75,6 +77,8 @@ class EnsureFacultyResourceAccess
         }
 
         return match (true) {
+            str_starts_with($routeName, 'enrollments.')
+                => $this->find(Enrollment::class, $id)?->section,
             str_starts_with($routeName, 'sections.')
                 => $this->find(Section::class, $id),
             str_starts_with($routeName, 'modules.')
