@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class SessionParticipant extends Model
 {
     /** Seconds without a ping before a participant counts as offline. */
-    public const ONLINE_SECONDS = 15;
+    public const ONLINE_SECONDS = 30;
 
     /** Characters drawn by resources/js/components/LobbyAvatar.vue. */
     public const AVATARS = ['sprout', 'bolt', 'cub', 'bot', 'ghost', 'owl', 'cat', 'frog'];

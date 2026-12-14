@@ -555,6 +555,19 @@ class SubmissionController extends Controller
                 ], 422);
             }
 
+            // Older open pages still send a timed heartbeat. Nothing reads it,
+            // so it is acknowledged without a row or a lock.
+            $events = array_values(array_filter($events, fn (array $event) => $event['event_type'] !== 'heartbeat'
+                || ! empty($event['metadata']['source'])));
+
+            if ($events === []) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Proctoring events recorded successfully.',
+                    'data' => ['stored' => 0],
+                ], 201);
+            }
+
             // Re-check under the attempt's row lock (same lock order as
             // submit and autosave) so a late batch cannot land after the
             // attempt was finalized by a concurrent request.

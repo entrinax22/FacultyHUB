@@ -27,7 +27,8 @@ class LobbyService
 
     public function join(AssessmentSession $session, int $studentId): SessionParticipant
     {
-        $participant = $session->participants()->createOrFirst(
+        // Looks first: this runs on every poll, and a failed insert is costly.
+        $participant = $session->participants()->firstOrCreate(
             ['student_id' => $studentId],
             ['joined_at' => now(), 'last_seen_at' => now()]
         );
@@ -36,12 +37,22 @@ class LobbyService
         return $participant;
     }
 
+    /** Eager load for violations(), leaving the other events in the database. */
+    public static function withViolations(): array
+    {
+        return ['proctoringEvents' => fn ($query) => $query->whereIn('event_type', self::VIOLATIONS)];
+    }
+
     public function violations(Submission $submission): int
     {
         $count = 0;
         $last = null;
 
-        foreach ($submission->proctoringEvents()->whereIn('event_type', self::VIOLATIONS)->orderBy('created_at')->pluck('created_at') as $at) {
+        $events = $submission->relationLoaded('proctoringEvents')
+            ? $submission->proctoringEvents->whereIn('event_type', self::VIOLATIONS)->sortBy('created_at')->pluck('created_at')
+            : $submission->proctoringEvents()->whereIn('event_type', self::VIOLATIONS)->orderBy('created_at')->pluck('created_at');
+
+        foreach ($events as $at) {
             if ($last === null || $at->getTimestamp() - $last > self::INCIDENT_SECONDS) {
                 $count++;
                 $last = $at->getTimestamp();
@@ -93,7 +104,7 @@ class LobbyService
             ->where('assignment_id', $assignment->id)
             ->whereNotNull('finalized_at')
             ->whereHas('grade', fn ($grade) => $grade->when($releasedOnly, fn ($query) => $query->where('is_released', true)))
-            ->with('grade', 'student', 'proctoringEvents')
+            ->with(['grade', 'student', ...self::withViolations()])
             ->get()
             ->map(fn (Submission $submission) => [
                 'student_id' => $submission->student_id,

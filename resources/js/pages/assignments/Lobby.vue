@@ -77,7 +77,7 @@ function apply(data: Board) {
     board.value = data;
 }
 
-usePolling(async () => apply((await axios.get(url)).data.data));
+usePolling(async () => apply((await axios.get(url)).data.data), 5000);
 
 async function send(request: () => Promise<any>) {
     busy.value = true;

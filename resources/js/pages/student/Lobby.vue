@@ -50,7 +50,7 @@ usePolling(async () => {
             ? ''
             : data.me.nickname;
     }
-});
+}, 8000);
 
 async function save() {
     saving.value = true;
