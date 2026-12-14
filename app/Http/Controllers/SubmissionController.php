@@ -288,6 +288,12 @@ class SubmissionController extends Controller
 
             $submission->refresh();
 
+            // Questions are intentionally withheld before consent. Return
+            // them now so the student page can continue without a reload,
+            // which would exit browser fullscreen.
+            $assignment->load('questions.choices');
+            $studentAssignment = $this->transformAssignmentForStudent($assignment);
+
             return response()->json([
                 'success' => true,
 
@@ -320,6 +326,9 @@ class SubmissionController extends Controller
 
                     'status' =>
                         $submission->status,
+
+                    'questions' =>
+                        $studentAssignment['questions'],
 
                     'server_now' =>
                         now()->toIso8601String(),
@@ -469,7 +478,7 @@ class SubmissionController extends Controller
 
                 'events.*.event_type' => [
                     'required_with:events',
-                    'in:heartbeat,tab_hidden,tab_visible,window_resized,fullscreen_entered,fullscreen_exited,copy_detected,paste_detected,cut_detected,context_menu_used,print_screen_suspected,camera_permission_denied',
+                    'in:heartbeat,tab_hidden,tab_visible,window_resized,fullscreen_entered,fullscreen_exited,fullscreen_denied,fullscreen_recovered,copy_detected,paste_detected,cut_detected,context_menu_used,print_screen_suspected,camera_permission_denied',
                 ],
 
                 'events.*.metadata' => [
@@ -479,7 +488,7 @@ class SubmissionController extends Controller
 
                 'event_type' => [
                     'nullable',
-                    'in:heartbeat,tab_hidden,tab_visible,window_resized,fullscreen_entered,fullscreen_exited,copy_detected,paste_detected,cut_detected,context_menu_used,print_screen_suspected,camera_permission_denied',
+                    'in:heartbeat,tab_hidden,tab_visible,window_resized,fullscreen_entered,fullscreen_exited,fullscreen_denied,fullscreen_recovered,copy_detected,paste_detected,cut_detected,context_menu_used,print_screen_suspected,camera_permission_denied',
                 ],
 
                 'metadata' => [

@@ -586,6 +586,8 @@ function eventLabel(eventType: string): string {
                 heartbeat: 'Connection heartbeat',
                 fullscreen_entered: 'Fullscreen enabled',
                 fullscreen_exited: 'Fullscreen exited',
+                fullscreen_denied: 'Fullscreen permission denied',
+                fullscreen_recovered: 'Returned to fullscreen',
                 copy_detected: 'Content copied',
                 paste_detected: 'Content pasted',
                 cut_detected: 'Content cut',

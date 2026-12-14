@@ -326,6 +326,7 @@ class AssignmentController extends Controller
                                 'tab_hidden',
                                 'window_resized',
                                 'fullscreen_exited',
+                                'fullscreen_denied',
                                 'copy_detected',
                                 'paste_detected',
                                 'cut_detected',
