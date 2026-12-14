@@ -117,8 +117,8 @@ const label = computed(() => `question ${props.index + 1}`);
                             ),
                         )
                     "
-                    rows="1"
-                    class="min-h-9 min-w-0 flex-1 py-1.5 font-mono whitespace-pre"
+                    :rows="choice.choice_text.split('\n').length"
+                    class="field-sizing-content min-h-9 min-w-0 flex-1 py-1.5 font-mono whitespace-pre-wrap"
                 />
                 <Button
                     v-if="question.choices.length > 2"
