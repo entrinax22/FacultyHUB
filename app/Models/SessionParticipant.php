@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class SessionParticipant extends Model
+{
+    /** Seconds without a ping before a participant counts as offline. */
+    public const ONLINE_SECONDS = 15;
+
+    /** Characters drawn by resources/js/components/LobbyAvatar.vue. */
+    public const AVATARS = ['sprout', 'bolt', 'cub', 'bot', 'ghost', 'owl', 'cat', 'frog'];
+
+    protected $fillable = [
+        'assessment_session_id', 'student_id', 'joined_at', 'last_seen_at',
+        'nickname', 'avatar', 'locked_at', 'forgiven_violations',
+        'makeup_started_at',
+    ];
+
+    protected $casts = [
+        'joined_at' => 'datetime',
+        'last_seen_at' => 'datetime',
+        'locked_at' => 'datetime',
+        'makeup_started_at' => 'datetime',
+        'forgiven_violations' => 'integer',
+    ];
+
+    public function messages()
+    {
+        return $this->hasMany(SessionMessage::class);
+    }
+
+    /** What classmates see: never the student's real name. */
+    public function card(): array
+    {
+        return [
+            'nickname' => $this->nickname ?? 'Player '.$this->id,
+            'avatar' => $this->avatar ?? self::AVATARS[$this->id % count(self::AVATARS)],
+        ];
+    }
+
+    public function student()
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    public function isOnline(): bool
+    {
+        return $this->last_seen_at->greaterThan(now()->subSeconds(self::ONLINE_SECONDS));
+    }
+}

@@ -19,6 +19,8 @@ import BaseTable from '@/components/BaseTable.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
+import SectionStandings from '@/components/SectionStandings.vue';
+import type { StandingRow } from '@/components/SectionStandings.vue';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -77,6 +79,7 @@ type AssignmentsResponse = {
 
 const props = defineProps<{
     section: Section;
+    standings?: StandingRow[];
 }>();
 
 defineOptions({
@@ -547,5 +550,7 @@ onMounted(() => {
         <p v-if="error" class="text-sm text-destructive" role="alert">
             {{ error }}
         </p>
+
+        <SectionStandings v-if="standings?.length" :rows="standings" />
     </div>
 </template>

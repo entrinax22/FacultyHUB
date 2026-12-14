@@ -3,6 +3,8 @@ import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft, Loader2 } from 'lucide-vue-next';
 
 import StatusPill from '@/components/assignments/StatusPill.vue';
+import LobbyLeaderboard from '@/components/LobbyLeaderboard.vue';
+import type { LeaderboardRow } from '@/components/LobbyLeaderboard.vue';
 import SubmissionQuestionReview from '@/components/student/SubmissionQuestionReview.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -114,6 +116,7 @@ type Submission = {
 const props = defineProps<{
     submission: Submission;
     answersReleased: boolean;
+    leaderboard?: LeaderboardRow[];
 }>();
 
 defineOptions({
@@ -230,7 +233,7 @@ const codeMetrics = [
     <Head :title="`Result — ${submission.assignment.title}`" />
 
     <div
-        class="flex min-h-full w-full flex-1 flex-col gap-6"
+        class="flex min-h-full w-full flex-1 flex-col gap-6 lg:max-w-none"
         :class="isMcq ? 'max-w-5xl' : 'max-w-4xl'"
     >
         <!-- Header -->
@@ -263,208 +266,235 @@ const codeMetrics = [
             </div>
         </div>
 
-        <!-- Result summary -->
-        <section
-            class="rounded-xl border bg-card p-4 sm:p-6"
-            aria-labelledby="result-heading"
+        <div
+            class="grid gap-6 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start"
         >
-            <div
-                class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
-            >
-                <div class="min-w-0">
-                    <h2
-                        id="result-heading"
-                        class="text-sm font-medium text-muted-foreground"
+            <div class="min-w-0 space-y-6">
+                <LobbyLeaderboard
+                    v-if="leaderboard?.length"
+                    :rows="leaderboard"
+                />
+
+                <!-- Result summary -->
+                <section
+                    class="rounded-xl border bg-card p-4 sm:p-6"
+                    aria-labelledby="result-heading"
+                >
+                    <div
+                        class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
                     >
-                        {{
-                            isProvisional
-                                ? 'Provisional AI score'
-                                : 'Your grade'
-                        }}
+                        <div class="min-w-0">
+                            <h2
+                                id="result-heading"
+                                class="text-sm font-medium text-muted-foreground"
+                            >
+                                {{
+                                    isProvisional
+                                        ? 'Provisional AI score'
+                                        : 'Your grade'
+                                }}
+                            </h2>
+
+                            <p
+                                v-if="hasDisplayedGrade()"
+                                class="mt-1 flex flex-wrap items-baseline gap-x-2"
+                            >
+                                <span
+                                    class="text-4xl font-semibold tracking-tight tabular-nums"
+                                >
+                                    {{ getDisplayedRawScore() }}
+                                </span>
+                                <span
+                                    class="text-lg text-muted-foreground tabular-nums"
+                                >
+                                    / {{ getDisplayedMaxScore() }}
+                                </span>
+                                <span
+                                    v-if="getDisplayedPercentage() !== null"
+                                    class="text-sm text-muted-foreground tabular-nums"
+                                >
+                                    ({{
+                                        formatPercentage(
+                                            getDisplayedPercentage(),
+                                        )
+                                    }})
+                                </span>
+                            </p>
+
+                            <p v-else class="mt-1 text-base">
+                                {{ pendingMessage }}
+                            </p>
+
+                            <p class="mt-2 text-xs text-muted-foreground">
+                                Submitted
+                                {{ formatDateTime(submission.submitted_at) }}
+                            </p>
+                        </div>
+
+                        <StatusPill :tone="status.tone" class="text-sm">
+                            <Loader2
+                                v-if="submission.status === 'grading'"
+                                class="animate-spin"
+                                aria-hidden="true"
+                            />
+                            {{ status.label }}
+                        </StatusPill>
+                    </div>
+
+                    <div
+                        v-if="submission.grade?.remarks && released"
+                        class="mt-5 border-t pt-4"
+                    >
+                        <h3 class="text-sm font-medium">Instructor remarks</h3>
+                        <p
+                            class="mt-1 text-sm leading-relaxed break-words whitespace-pre-line"
+                        >
+                            {{ submission.grade.remarks }}
+                        </p>
+                    </div>
+
+                    <p
+                        v-if="isProvisional"
+                        class="mt-5 border-t pt-4 text-sm text-muted-foreground"
+                    >
+                        This score comes from automatic AI grading and may
+                        change. Your final grade appears here once your
+                        instructor releases it.
+                    </p>
+                </section>
+            </div>
+
+            <div class="min-w-0 space-y-6">
+                <!-- AI feedback (essay / code) -->
+                <section
+                    v-if="isAiGraded && submission.ai_feedback"
+                    class="space-y-4 rounded-xl border bg-card p-4 sm:p-6"
+                    aria-labelledby="feedback-heading"
+                >
+                    <h2 id="feedback-heading" class="text-base font-semibold">
+                        Feedback
                     </h2>
 
                     <p
-                        v-if="hasDisplayedGrade()"
-                        class="mt-1 flex flex-wrap items-baseline gap-x-2"
+                        v-if="aiFeedback?.overall_comment"
+                        class="text-sm leading-relaxed break-words"
                     >
-                        <span
-                            class="text-4xl font-semibold tracking-tight tabular-nums"
-                        >
-                            {{ getDisplayedRawScore() }}
-                        </span>
-                        <span
-                            class="text-lg text-muted-foreground tabular-nums"
-                        >
-                            / {{ getDisplayedMaxScore() }}
-                        </span>
-                        <span
-                            v-if="getDisplayedPercentage() !== null"
-                            class="text-sm text-muted-foreground tabular-nums"
-                        >
-                            ({{ formatPercentage(getDisplayedPercentage()) }})
-                        </span>
+                        {{ aiFeedback.overall_comment }}
                     </p>
 
-                    <p v-else class="mt-1 text-base">
-                        {{ pendingMessage }}
-                    </p>
+                    <dl
+                        v-if="submission.assignment.type === 'code'"
+                        class="grid grid-cols-3 divide-x rounded-lg border text-center"
+                    >
+                        <div
+                            v-for="metric in codeMetrics"
+                            :key="metric.label"
+                            class="flex flex-col-reverse p-3"
+                        >
+                            <dt class="text-xs text-muted-foreground">
+                                {{ metric.label }}
+                            </dt>
+                            <dd class="text-lg font-semibold tabular-nums">
+                                {{ metric.value ?? '—' }}
+                            </dd>
+                        </div>
+                    </dl>
 
-                    <p class="mt-2 text-xs text-muted-foreground">
-                        Submitted {{ formatDateTime(submission.submitted_at) }}
-                    </p>
-                </div>
+                    <div
+                        v-if="aiFeedback?.inline_comments?.length"
+                        class="space-y-2"
+                    >
+                        <h3 class="text-sm font-medium">Comments</h3>
+                        <ul class="space-y-2">
+                            <li
+                                v-for="(
+                                    comment, index
+                                ) in aiFeedback.inline_comments"
+                                :key="index"
+                                class="rounded-lg bg-muted/40 px-3 py-2 text-sm leading-relaxed break-words"
+                            >
+                                {{ comment }}
+                            </li>
+                        </ul>
+                    </div>
 
-                <StatusPill :tone="status.tone" class="text-sm">
-                    <Loader2
-                        v-if="submission.status === 'grading'"
-                        class="animate-spin"
-                        aria-hidden="true"
+                    <p
+                        v-if="
+                            !aiFeedback?.overall_comment &&
+                            !aiFeedback?.inline_comments?.length &&
+                            submission.assignment.type !== 'code'
+                        "
+                        class="text-sm text-muted-foreground"
+                    >
+                        No written feedback was provided.
+                    </p>
+                </section>
+
+                <!-- Answers (MCQ / mixed) -->
+                <section
+                    v-if="isMcq && submission.questions?.length"
+                    class="min-w-0 space-y-3"
+                    aria-labelledby="answers-heading"
+                >
+                    <div>
+                        <h2
+                            id="answers-heading"
+                            class="text-base font-semibold"
+                        >
+                            Your answers
+                        </h2>
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            {{
+                                answersReleased
+                                    ? 'Correct answers are shown.'
+                                    : 'The answer key has not been released yet, so only your answers are shown.'
+                            }}
+                        </p>
+                    </div>
+
+                    <SubmissionQuestionReview
+                        :questions="submission.questions"
+                        :answers-released="answersReleased"
                     />
-                    {{ status.label }}
-                </StatusPill>
-            </div>
+                </section>
 
-            <div
-                v-if="submission.grade?.remarks && released"
-                class="mt-5 border-t pt-4"
-            >
-                <h3 class="text-sm font-medium">Instructor remarks</h3>
                 <p
-                    class="mt-1 text-sm leading-relaxed break-words whitespace-pre-line"
+                    v-else-if="isMcq"
+                    class="rounded-xl border bg-card p-4 text-sm text-muted-foreground"
                 >
-                    {{ submission.grade.remarks }}
+                    No question details are available for this submission.
                 </p>
-            </div>
 
-            <p
-                v-if="isProvisional"
-                class="mt-5 border-t pt-4 text-sm text-muted-foreground"
-            >
-                This score comes from automatic AI grading and may change. Your
-                final grade appears here once your instructor releases it.
-            </p>
-        </section>
-
-        <!-- AI feedback (essay / code) -->
-        <section
-            v-if="isAiGraded && submission.ai_feedback"
-            class="space-y-4 rounded-xl border bg-card p-4 sm:p-6"
-            aria-labelledby="feedback-heading"
-        >
-            <h2 id="feedback-heading" class="text-base font-semibold">
-                Feedback
-            </h2>
-
-            <p
-                v-if="aiFeedback?.overall_comment"
-                class="text-sm leading-relaxed break-words"
-            >
-                {{ aiFeedback.overall_comment }}
-            </p>
-
-            <dl
-                v-if="submission.assignment.type === 'code'"
-                class="grid grid-cols-3 divide-x rounded-lg border text-center"
-            >
-                <div
-                    v-for="metric in codeMetrics"
-                    :key="metric.label"
-                    class="flex flex-col-reverse p-3"
+                <!-- Essay / code content -->
+                <section
+                    v-if="!isMcq && submission.content"
+                    class="min-w-0 space-y-2"
+                    aria-labelledby="work-heading"
                 >
-                    <dt class="text-xs text-muted-foreground">
-                        {{ metric.label }}
-                    </dt>
-                    <dd class="text-lg font-semibold tabular-nums">
-                        {{ metric.value ?? '—' }}
-                    </dd>
-                </div>
-            </dl>
+                    <h2 id="work-heading" class="text-base font-semibold">
+                        Your submission
+                    </h2>
 
-            <div v-if="aiFeedback?.inline_comments?.length" class="space-y-2">
-                <h3 class="text-sm font-medium">Comments</h3>
-                <ul class="space-y-2">
-                    <li
-                        v-for="(comment, index) in aiFeedback.inline_comments"
-                        :key="index"
-                        class="rounded-lg bg-muted/40 px-3 py-2 text-sm leading-relaxed break-words"
+                    <div
+                        v-if="submission.assignment.type === 'code'"
+                        class="min-w-0 overflow-hidden rounded-xl border bg-zinc-950 p-3 sm:p-4"
                     >
-                        {{ comment }}
-                    </li>
-                </ul>
+                        <pre
+                            class="max-w-full overflow-x-auto font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-zinc-100 sm:text-sm"
+                            >{{ submission.content }}</pre
+                        >
+                    </div>
+
+                    <div
+                        v-else
+                        class="min-w-0 rounded-xl border bg-card p-4 text-sm leading-7 sm:p-6"
+                    >
+                        <p class="break-words whitespace-pre-wrap">
+                            {{ submission.content }}
+                        </p>
+                    </div>
+                </section>
             </div>
-
-            <p
-                v-if="
-                    !aiFeedback?.overall_comment &&
-                    !aiFeedback?.inline_comments?.length &&
-                    submission.assignment.type !== 'code'
-                "
-                class="text-sm text-muted-foreground"
-            >
-                No written feedback was provided.
-            </p>
-        </section>
-
-        <!-- Answers (MCQ / mixed) -->
-        <section
-            v-if="isMcq && submission.questions?.length"
-            class="min-w-0 space-y-3"
-            aria-labelledby="answers-heading"
-        >
-            <div>
-                <h2 id="answers-heading" class="text-base font-semibold">
-                    Your answers
-                </h2>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    {{
-                        answersReleased
-                            ? 'Correct answers are shown.'
-                            : 'The answer key has not been released yet, so only your answers are shown.'
-                    }}
-                </p>
-            </div>
-
-            <SubmissionQuestionReview
-                :questions="submission.questions"
-                :answers-released="answersReleased"
-            />
-        </section>
-
-        <p
-            v-else-if="isMcq"
-            class="rounded-xl border bg-card p-4 text-sm text-muted-foreground"
-        >
-            No question details are available for this submission.
-        </p>
-
-        <!-- Essay / code content -->
-        <section
-            v-if="!isMcq && submission.content"
-            class="min-w-0 space-y-2"
-            aria-labelledby="work-heading"
-        >
-            <h2 id="work-heading" class="text-base font-semibold">
-                Your submission
-            </h2>
-
-            <div
-                v-if="submission.assignment.type === 'code'"
-                class="min-w-0 overflow-hidden rounded-xl border bg-zinc-950 p-3 sm:p-4"
-            >
-                <pre
-                    class="max-w-full overflow-x-auto font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-zinc-100 sm:text-sm"
-                    >{{ submission.content }}</pre
-                >
-            </div>
-
-            <div
-                v-else
-                class="min-w-0 rounded-xl border bg-card p-4 text-sm leading-7 sm:p-6"
-            >
-                <p class="break-words whitespace-pre-wrap">
-                    {{ submission.content }}
-                </p>
-            </div>
-        </section>
+        </div>
     </div>
 </template>

@@ -999,6 +999,24 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
             </section>
         </div>
 
+        <div
+            v-if="assignment.type === 'mcq' || assignment.type === 'mixed'"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
+        >
+            <div class="min-w-0">
+                <h2 class="text-sm font-semibold">Live lobby</h2>
+                <p class="text-xs text-muted-foreground">
+                    Gather students, start them together and monitor the
+                    attempt.
+                </p>
+            </div>
+            <Button as-child>
+                <Link :href="`/assignments/${assignment.id}/lobby/room`">
+                    Open lobby page
+                </Link>
+            </Button>
+        </div>
+
         <!-- Work at a glance: unfiltered counts for the whole assignment -->
         <section aria-label="Submission summary">
             <dl

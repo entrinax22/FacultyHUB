@@ -9,6 +9,7 @@ use App\Http\Controllers\AttendanceSessionController;
 use App\Http\Controllers\ClassRecordController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GradingComponentController;
+use App\Http\Controllers\AssessmentLobbyController;
 use App\Http\Controllers\AssignmentBulkGradingController;
 use App\Http\Controllers\GradingController;
 use App\Http\Controllers\GradingItemController;
@@ -126,6 +127,17 @@ Route::middleware(['auth', 'verified', 'role:faculty,admin', 'faculty.resource']
     Route::post('sections/{sectionId}/assignments/import-pdf', [AssignmentController::class, 'importPdf'])->middleware('throttle:uploads')->name('sections.assignments.import-pdf');
     Route::post('sections/{sectionId}/assignments', [AssignmentController::class, 'store'])->name('sections.assignments.store');
     Route::get('assignments/{id}', [AssignmentController::class, 'show'])->name('assignments.show');
+    Route::get('assignments/{id}/lobby', [AssessmentLobbyController::class, 'show'])->name('assignments.lobby.show');
+    Route::post('assignments/{id}/lobby', [AssessmentLobbyController::class, 'store'])->name('assignments.lobby.store');
+    Route::post('assignments/{id}/lobby/start', [AssessmentLobbyController::class, 'start'])->name('assignments.lobby.start');
+    Route::post('assignments/{id}/lobby/makeup', [AssessmentLobbyController::class, 'makeup'])->name('assignments.lobby.makeup');
+    Route::delete('assignments/{id}/lobby', [AssessmentLobbyController::class, 'destroy'])->name('assignments.lobby.destroy');
+    Route::post('assignments/{id}/lobby/end', [AssessmentLobbyController::class, 'end'])->name('assignments.lobby.end');
+    Route::get('assignments/{id}/lobby/room', [AssessmentLobbyController::class, 'room'])->name('assignments.lobby.room');
+    Route::post('assignments/{id}/lobby/participants/{participant}/warn', [AssessmentLobbyController::class, 'warn'])->name('assignments.lobby.warn');
+    Route::post('assignments/{id}/lobby/participants/{participant}/unlock', [AssessmentLobbyController::class, 'unlock'])->name('assignments.lobby.unlock');
+    Route::post('assignments/{id}/lobby/participants/{participant}/submit', [AssessmentLobbyController::class, 'submit'])->name('assignments.lobby.submit');
+    Route::delete('assignments/{id}/lobby/participants/{participant}/nickname', [AssessmentLobbyController::class, 'resetNickname'])->name('assignments.lobby.nickname');
     Route::get('assignments/{id}/submissions/data', [AssignmentController::class, 'submissionsData'])->name('assignments.submissions.data');
     Route::post('assignments/{id}/submissions/bulk-approve', AssignmentBulkGradingController::class)->name('assignments.submissions.bulk-approve');
     Route::get('assignments/{id}/edit', [AssignmentController::class, 'edit'])->name('assignments.edit');
@@ -291,6 +303,9 @@ Route::middleware(['auth', 'verified', 'role:student'])->group(function () {
 
     Route::get('my-sections/{sectionId}/assignments', [SubmissionController::class, 'studentAssignments'])->name('student.submissions');
     Route::get('assignments/{assignmentId}/submit', [SubmissionController::class, 'create'])->name('assignments.submit');
+    Route::get('assignments/{assignmentId}/waiting-room', [AssessmentLobbyController::class, 'join'])->name('assignments.lobby.join');
+    Route::post('assignments/{assignmentId}/waiting-room', [AssessmentLobbyController::class, 'profile'])->middleware('throttle:20,1,lobby-profile')->name('assignments.lobby.profile');
+    Route::post('assignments/{assignmentId}/lobby/ping', [AssessmentLobbyController::class, 'ping'])->middleware('throttle:60,1,lobby')->name('assignments.lobby.ping');
     Route::post('assignments/{assignmentId}/start', [SubmissionController::class, 'startExam'])->name('assignments.start');
     Route::post('assignments/{assignmentId}/draft', [SubmissionController::class, 'saveDraft'])->middleware('throttle:120,1')->name('assignments.draft');
     Route::post('assignments/{assignmentId}/submit', [SubmissionController::class, 'store'])->middleware('throttle:ai')->name('assignments.submit.store');

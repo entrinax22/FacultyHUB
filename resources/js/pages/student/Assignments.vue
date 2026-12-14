@@ -6,6 +6,8 @@ import { computed } from 'vue';
 import CategoryBadge from '@/components/assignments/CategoryBadge.vue';
 import StatusPill from '@/components/assignments/StatusPill.vue';
 import EmptyState from '@/components/EmptyState.vue';
+import SectionStandings from '@/components/SectionStandings.vue';
+import type { StandingRow } from '@/components/SectionStandings.vue';
 import { Button } from '@/components/ui/button';
 import type { Tone } from '@/lib/assignmentDisplay';
 import {
@@ -61,6 +63,7 @@ type Section = {
 const props = defineProps<{
     section: Section;
     assignments: Assignment[];
+    standings?: StandingRow[];
 }>();
 
 defineOptions({
@@ -221,7 +224,10 @@ function dueClass(row: Row): string {
 <template>
     <Head :title="`Assignments — ${section.name}`" />
 
-    <div class="flex min-h-full w-full max-w-4xl flex-1 flex-col gap-6">
+    <div
+        class="flex min-h-full w-full max-w-4xl flex-1 flex-col gap-6"
+        :class="standings?.length ? 'lg:max-w-none' : ''"
+    >
         <!-- Header -->
         <div class="flex min-w-0 items-start gap-2 sm:gap-3">
             <Button
@@ -259,122 +265,148 @@ function dueClass(row: Row): string {
             description="New work from your instructor will appear here."
         />
 
-        <section
-            v-for="group in groups"
-            :key="group.key"
-            class="space-y-3"
-            :aria-labelledby="`group-${group.key}`"
+        <div
+            class="grid gap-6"
+            :class="
+                standings?.length
+                    ? 'lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start'
+                    : ''
+            "
         >
-            <h2
-                :id="`group-${group.key}`"
-                class="flex items-center gap-2 text-sm font-semibold"
-            >
-                {{ group.title }}
-                <span
-                    class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
+            <div class="min-w-0 space-y-6">
+                <section
+                    v-for="group in groups"
+                    :key="group.key"
+                    class="space-y-3"
+                    :aria-labelledby="`group-${group.key}`"
                 >
-                    {{ group.rows.length }}
-                </span>
-            </h2>
-
-            <ul class="divide-y overflow-hidden rounded-xl border bg-card">
-                <li
-                    v-for="row in group.rows"
-                    :key="row.assignment.id"
-                    class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-                >
-                    <div class="min-w-0 flex-1 space-y-1.5">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <CategoryBadge
-                                :category="row.assignment.category"
-                            />
-                            <StatusPill :tone="row.status.tone">
-                                {{ row.status.label }}
-                            </StatusPill>
-                        </div>
-
-                        <h3 class="font-medium break-words">
-                            {{ row.assignment.title }}
-                        </h3>
-
-                        <p
-                            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                    <h2
+                        :id="`group-${group.key}`"
+                        class="flex items-center gap-2 text-sm font-semibold"
+                    >
+                        {{ group.title }}
+                        <span
+                            class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
                         >
-                            <span
-                                class="flex items-center gap-1"
-                                :class="dueClass(row)"
-                                :title="dueInfo(row.assignment.due_date).full"
-                            >
-                                <Clock
-                                    class="size-3.5 shrink-0"
-                                    aria-hidden="true"
-                                />
-                                {{
-                                    row.assignment.due_date
-                                        ? `${dueInfo(row.assignment.due_date).label} · ${dueInfo(row.assignment.due_date).full}`
-                                        : 'No deadline'
-                                }}
-                            </span>
-                            <span>{{
-                                assignmentTypeLabel(row.assignment.type)
-                            }}</span>
-                            <span
-                                v-if="row.assignment.duration_minutes"
-                                class="flex items-center gap-1"
-                            >
-                                <Timer
-                                    class="size-3.5 shrink-0"
-                                    aria-hidden="true"
-                                />
-                                {{ row.assignment.duration_minutes }} min limit
-                            </span>
-                        </p>
-                    </div>
+                            {{ group.rows.length }}
+                        </span>
+                    </h2>
 
-                    <div class="flex shrink-0 flex-col gap-2 sm:items-end">
-                        <p
-                            v-if="row.assignment.my_grade?.is_released"
-                            class="text-lg font-semibold tabular-nums"
+                    <ul
+                        class="divide-y overflow-hidden rounded-xl border bg-card"
+                    >
+                        <li
+                            v-for="row in group.rows"
+                            :key="row.assignment.id"
+                            class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
                         >
-                            {{ row.assignment.my_grade.raw_score }}
-                            <span
-                                class="text-sm font-normal text-muted-foreground"
-                            >
-                                / {{ row.assignment.my_grade.max_score }}
-                            </span>
-                        </p>
-                        <p
-                            v-else
-                            class="text-xs text-muted-foreground tabular-nums"
-                        >
-                            {{ row.assignment.max_score }} points
-                        </p>
+                            <div class="min-w-0 flex-1 space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <CategoryBadge
+                                        :category="row.assignment.category"
+                                    />
+                                    <StatusPill :tone="row.status.tone">
+                                        {{ row.status.label }}
+                                    </StatusPill>
+                                </div>
 
-                        <div
-                            v-if="row.actions.length"
-                            class="flex flex-col gap-2 sm:flex-row"
-                        >
-                            <Button
-                                v-for="action in row.actions"
-                                :key="action.label"
-                                size="sm"
-                                :variant="
-                                    action.primary ? 'default' : 'outline'
-                                "
-                                class="w-full sm:w-auto"
-                                as-child
-                            >
-                                <Link
-                                    :href="action.href"
-                                    :aria-label="`${action.label}: ${row.assignment.title}`"
+                                <h3 class="font-medium break-words">
+                                    {{ row.assignment.title }}
+                                </h3>
+
+                                <p
+                                    class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
                                 >
-                                    {{ action.label }}
-                                </Link>
-                            </Button>
-                        </div>
-                    </div>
-                </li>
-            </ul>
-        </section>
+                                    <span
+                                        class="flex items-center gap-1"
+                                        :class="dueClass(row)"
+                                        :title="
+                                            dueInfo(row.assignment.due_date)
+                                                .full
+                                        "
+                                    >
+                                        <Clock
+                                            class="size-3.5 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        {{
+                                            row.assignment.due_date
+                                                ? `${dueInfo(row.assignment.due_date).label} · ${dueInfo(row.assignment.due_date).full}`
+                                                : 'No deadline'
+                                        }}
+                                    </span>
+                                    <span>{{
+                                        assignmentTypeLabel(row.assignment.type)
+                                    }}</span>
+                                    <span
+                                        v-if="row.assignment.duration_minutes"
+                                        class="flex items-center gap-1"
+                                    >
+                                        <Timer
+                                            class="size-3.5 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        {{
+                                            row.assignment.duration_minutes
+                                        }}
+                                        min limit
+                                    </span>
+                                </p>
+                            </div>
+
+                            <div
+                                class="flex shrink-0 flex-col gap-2 sm:items-end"
+                            >
+                                <p
+                                    v-if="row.assignment.my_grade?.is_released"
+                                    class="text-lg font-semibold tabular-nums"
+                                >
+                                    {{ row.assignment.my_grade.raw_score }}
+                                    <span
+                                        class="text-sm font-normal text-muted-foreground"
+                                    >
+                                        /
+                                        {{ row.assignment.my_grade.max_score }}
+                                    </span>
+                                </p>
+                                <p
+                                    v-else
+                                    class="text-xs text-muted-foreground tabular-nums"
+                                >
+                                    {{ row.assignment.max_score }} points
+                                </p>
+
+                                <div
+                                    v-if="row.actions.length"
+                                    class="flex flex-col gap-2 sm:flex-row"
+                                >
+                                    <Button
+                                        v-for="action in row.actions"
+                                        :key="action.label"
+                                        size="sm"
+                                        :variant="
+                                            action.primary
+                                                ? 'default'
+                                                : 'outline'
+                                        "
+                                        class="w-full sm:w-auto"
+                                        as-child
+                                    >
+                                        <Link
+                                            :href="action.href"
+                                            :aria-label="`${action.label}: ${row.assignment.title}`"
+                                        >
+                                            {{ action.label }}
+                                        </Link>
+                                    </Button>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+
+            <SectionStandings v-if="standings?.length" :rows="standings" />
+        </div>
     </div>
 </template>

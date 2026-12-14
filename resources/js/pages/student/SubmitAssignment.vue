@@ -11,15 +11,17 @@ import {
     Timer,
 } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+
 import { toast } from 'vue-sonner';
 
 import AutosaveStatus from '@/components/assessment/player/AutosaveStatus.vue';
 import QuestionInput from '@/components/assessment/player/QuestionInput.vue';
-import QuestionNavigator from '@/components/assessment/player/QuestionNavigator.vue';
 import SubmitReviewDialog from '@/components/assessment/player/SubmitReviewDialog.vue';
+import LobbyWatch from '@/components/student/LobbyWatch.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useExamDraft } from '@/composables/useExamDraft';
+import { useFocusMode } from '@/composables/useFocusMode';
 import { assignmentTypeLabel, formatDateTime } from '@/lib/assignmentDisplay';
 import { isAnswered } from '@/lib/assignmentTypes';
 import type {
@@ -39,6 +41,7 @@ import {
     toPositions,
 } from '@/lib/examBackup';
 import { showApiError, showApiToast } from '@/lib/flashToast';
+import type { LobbySnapshot } from '@/lib/lobby';
 import { sanitizeRichText } from '@/lib/richText';
 
 /*
@@ -97,6 +100,7 @@ type Exam = {
     server_now?: string;
     draft_saved_at?: string | null;
     grace_seconds?: number;
+    lobby?: LobbySnapshot | null;
 };
 
 type MonitorEvent =
@@ -133,6 +137,9 @@ const props = defineProps<{
     draft_key?: string | null;
     structure_key?: string;
 }>();
+
+// Set when the teacher runs this assessment from a lobby.
+const lobby = props.exam?.lobby ?? null;
 
 // Questions are withheld until a timed exam is started. The start response
 // supplies them without reloading the document, so fullscreen can remain
@@ -311,6 +318,29 @@ watch(fullscreenLost, (lost) => {
 });
 
 const submitting = ref(false);
+const lockedByTeacher = ref(false);
+const blocked = computed(() => fullscreenLost.value || lockedByTeacher.value);
+
+function setLocked(locked: boolean) {
+    lockedByTeacher.value = locked;
+
+    // Save what was typed just before the lock.
+    if (!locked) {
+        draft.touch();
+    }
+}
+
+// The teacher or the violation limit submitted the attempt. A full reload is
+// fine here: there is nothing left to answer.
+async function closedByServer() {
+    if (submitting.value) {
+        return;
+    }
+
+    await draft.halt();
+    detachMonitoring();
+    window.location.reload();
+}
 const startingExam = ref(false);
 
 /*
@@ -388,6 +418,8 @@ const furthestReached = ref(0);
 
 watch(currentQuestionIndex, (index) => {
     furthestReached.value = Math.max(furthestReached.value, index);
+    // Each question starts at the top, even after a long one.
+    window.scrollTo(0, 0);
 });
 
 watch(
@@ -426,6 +458,21 @@ const isPastDue = computed(() =>
         new Date(assignment.value.due_date) < new Date(),
     ),
 );
+
+/*
+ * Answering questions takes over the screen: no portal header or tabs, the
+ * progress stays on top and the navigation stays at the bottom.
+ */
+const answering = computed(
+    () =>
+        isQuestionBased &&
+        (!props.exam || examStarted.value) &&
+        !(isPastDue.value && !props.existing) &&
+        props.existing?.status !== 'approved' &&
+        !alreadySubmitted.value,
+);
+
+useFocusMode(answering);
 
 /*
 |--------------------------------------------------------------------------
@@ -504,7 +551,7 @@ function formatRemainingTime() {
 */
 
 async function submitEssayCode() {
-    if (submitting.value || fullscreenLost.value) {
+    if (submitting.value || blocked.value) {
         return;
     }
 
@@ -553,7 +600,7 @@ const requireAllAnswers = computed(
 );
 
 function openReview() {
-    if (fullscreenLost.value) {
+    if (blocked.value) {
         return;
     }
 
@@ -564,7 +611,7 @@ function openReview() {
 async function submitMcq() {
     if (
         submitting.value ||
-        fullscreenLost.value ||
+        blocked.value ||
         (requireAllAnswers.value && !allAnswered.value)
     ) {
         return;
@@ -1419,14 +1466,83 @@ onBeforeUnmount(() => {
 <template>
     <Head :title="`Submit — ${assignment.title}`" />
 
-    <div class="min-h-full w-full min-w-0 flex-1 bg-muted/20">
+    <div
+        class="w-full min-w-0 flex-1 bg-muted/20"
+        :class="answering ? 'flex min-h-dvh flex-col' : 'min-h-full'"
+    >
+        <!-- ==========================================================
+             ANSWERING: TOP BAR
+        =========================================================== -->
         <div
-            class="mx-auto flex w-full max-w-6xl flex-col gap-5 p-3 sm:gap-6 sm:p-5 lg:p-8"
+            v-if="answering"
+            class="sticky top-0 z-30 border-b bg-background/95 px-3 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6"
+        >
+            <div class="flex items-center gap-3">
+                <Button
+                    variant="outline"
+                    size="icon"
+                    as-child
+                    class="h-9 w-9 shrink-0"
+                >
+                    <Link
+                        :href="`/my-sections/${assignment.section.id}/assignments`"
+                    >
+                        <ArrowLeft class="h-4 w-4" />
+                        <span class="sr-only"> Back </span>
+                    </Link>
+                </Button>
+
+                <div class="min-w-0 flex-1">
+                    <h1 class="truncate text-sm font-semibold sm:text-base">
+                        {{ assignment.title }}
+                    </h1>
+                    <p class="text-xs text-muted-foreground sm:text-sm">
+                        {{
+                            `Question ${currentQuestionIndex + 1} of ${assignment.questions.length} · ${answeredCount} answered`
+                        }}
+                    </p>
+                </div>
+
+                <p
+                    v-if="exam && hasTimer"
+                    class="flex shrink-0 items-center gap-1.5 font-mono text-lg font-bold tabular-nums"
+                    :class="
+                        remainingSeconds < 60
+                            ? 'text-red-600 dark:text-red-400'
+                            : remainingSeconds < 300
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : ''
+                    "
+                >
+                    <Clock class="size-4" aria-hidden="true" />
+                    <span class="sr-only">Time remaining</span>
+                    {{ formatRemainingTime() }}
+                </p>
+            </div>
+            <div
+                class="mt-2 h-1 overflow-hidden rounded-full bg-muted"
+                aria-hidden="true"
+            >
+                <div
+                    class="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+                    :style="{
+                        width: `${assignment.questions.length ? (answeredCount / assignment.questions.length) * 100 : 0}%`,
+                    }"
+                />
+            </div>
+        </div>
+
+        <div
+            class="flex w-full flex-col gap-5 p-3 sm:p-5"
+            :class="answering ? 'flex-1' : 'mx-auto max-w-6xl sm:gap-6 lg:p-8'"
         >
             <!-- ==========================================================
                  HEADER
             =========================================================== -->
-            <div class="rounded-2xl border bg-card px-4 py-4 shadow-sm sm:px-6">
+            <div
+                v-if="!answering"
+                class="rounded-2xl border bg-card px-4 py-4 shadow-sm sm:px-6"
+            >
                 <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                     <Button
                         variant="outline"
@@ -1553,10 +1669,15 @@ onBeforeUnmount(() => {
             =========================================================== -->
             <section
                 v-if="exam"
-                class="overflow-hidden rounded-2xl border border-amber-200 bg-card shadow-sm dark:border-amber-900"
+                :class="
+                    answering
+                        ? ''
+                        : 'overflow-hidden rounded-2xl border border-amber-200 bg-card shadow-sm dark:border-amber-900'
+                "
             >
                 <!-- Exam Header -->
                 <div
+                    v-if="!answering"
                     class="border-b border-amber-200 bg-amber-50/70 px-4 py-4 sm:px-6 dark:border-amber-900 dark:bg-amber-950/20"
                 >
                     <div
@@ -1684,7 +1805,18 @@ onBeforeUnmount(() => {
                 </div>
 
                 <!-- Active Exam -->
-                <div v-else class="space-y-3 px-4 py-4 sm:px-6">
+                <div
+                    v-else
+                    class="space-y-3"
+                    :class="answering ? '' : 'px-4 py-4 sm:px-6'"
+                >
+                    <LobbyWatch
+                        v-if="lobby"
+                        :assignment-id="assignment.id"
+                        @locked="setLocked"
+                        @closed="closedByServer"
+                    />
+
                     <div
                         v-if="fullscreenLost"
                         class="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-500/50 dark:bg-red-950/30 dark:text-red-200"
@@ -1877,7 +2009,7 @@ onBeforeUnmount(() => {
                     <textarea
                         id="essay-response"
                         v-model="essayContent"
-                        :disabled="fullscreenLost"
+                        :disabled="blocked"
                         rows="16"
                         required
                         minlength="10"
@@ -1897,7 +2029,7 @@ onBeforeUnmount(() => {
                     <Button
                         type="submit"
                         class="w-full sm:w-auto"
-                        :disabled="submitting || fullscreenLost"
+                        :disabled="submitting || blocked"
                     >
                         {{
                             submitting
@@ -1944,7 +2076,7 @@ onBeforeUnmount(() => {
                     <textarea
                         id="code-response"
                         v-model="essayContent"
-                        :disabled="fullscreenLost"
+                        :disabled="blocked"
                         rows="20"
                         required
                         placeholder="# Write your code here…"
@@ -1964,7 +2096,7 @@ onBeforeUnmount(() => {
                     <Button
                         type="submit"
                         class="w-full sm:w-auto"
-                        :disabled="submitting || fullscreenLost"
+                        :disabled="submitting || blocked"
                     >
                         {{
                             submitting
@@ -1982,152 +2114,40 @@ onBeforeUnmount(() => {
             =========================================================== -->
             <div
                 v-else-if="isQuestionBased && (!exam || examStarted)"
-                class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start"
+                class="min-w-0 space-y-4"
             >
-                <div class="min-w-0 space-y-4">
-                    <div
-                        class="sticky top-0 z-20 -mx-3 border-b bg-background/95 px-3 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:mx-0 sm:rounded-xl sm:border sm:px-4"
-                    >
-                        <div class="flex items-center justify-between gap-3">
-                            <p class="text-sm">
-                                <span class="font-medium">{{
-                                    `Question ${currentQuestionIndex + 1} of ${assignment.questions.length}`
-                                }}</span>
-                                <span class="text-muted-foreground">{{
-                                    ` · ${answeredCount} answered`
-                                }}</span>
-                            </p>
-                            <p
-                                v-if="exam && hasTimer"
-                                class="flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums"
-                                :class="
-                                    remainingSeconds < 60
-                                        ? 'text-red-600 dark:text-red-400'
-                                        : remainingSeconds < 300
-                                          ? 'text-amber-700 dark:text-amber-300'
-                                          : ''
-                                "
-                            >
-                                <Clock class="size-4" aria-hidden="true" />
-                                <span class="sr-only">Time remaining</span>
-                                {{ formatRemainingTime() }}
-                            </p>
-                        </div>
-                        <div
-                            class="mt-2 h-1 overflow-hidden rounded-full bg-muted"
-                            aria-hidden="true"
-                        >
-                            <div
-                                class="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-                                :style="{
-                                    width: `${assignment.questions.length ? (answeredCount / assignment.questions.length) * 100 : 0}%`,
-                                }"
-                            />
-                        </div>
-                    </div>
-
-                    <p
-                        v-if="navigationError"
-                        class="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-                        role="alert"
-                        aria-live="assertive"
-                    >
-                        {{ navigationError }}
-                    </p>
-
-                    <section
-                        v-if="currentQuestion"
-                        v-show="!fullscreenLost"
-                        id="question-panel"
-                        tabindex="-1"
-                        class="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm focus:outline-none"
-                        :aria-label="`Question ${currentQuestionIndex + 1} of ${assignment.questions.length}`"
-                    >
-                        <div class="p-4 sm:p-6">
-                            <QuestionInput
-                                :key="currentQuestion.id"
-                                :model-value="answerFor(currentQuestion.id)"
-                                :question="currentQuestion"
-                                :number="currentQuestionIndex + 1"
-                                :disabled="
-                                    timeExpired || submitting || fullscreenLost
-                                "
-                                @update:model-value="
-                                    setAnswer(currentQuestion.id, $event)
-                                "
-                            />
-                        </div>
-
-                        <div
-                            class="flex flex-col-reverse gap-3 border-t bg-muted/20 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-                        >
-                            <Button
-                                type="button"
-                                variant="outline"
-                                class="w-full sm:w-auto"
-                                :disabled="
-                                    currentQuestionIndex === 0 || fullscreenLost
-                                "
-                                @click="previousQuestion"
-                            >
-                                Previous
-                            </Button>
-
-                            <Button
-                                v-if="!isLastQuestion"
-                                type="button"
-                                class="w-full sm:w-auto"
-                                @click="nextQuestion"
-                            >
-                                Next
-                            </Button>
-
-                            <Button
-                                v-else
-                                type="button"
-                                class="w-full sm:w-auto"
-                                :disabled="
-                                    submitting || timeExpired || fullscreenLost
-                                "
-                                @click="openReview"
-                            >
-                                Review and submit
-                            </Button>
-                        </div>
-                    </section>
-                </div>
-
-                <aside
-                    v-show="!fullscreenLost"
-                    class="min-w-0 space-y-4 rounded-2xl border bg-card p-4 shadow-sm lg:sticky lg:top-4"
+                <p
+                    v-if="navigationError"
+                    class="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                    role="alert"
+                    aria-live="assertive"
                 >
-                    <h2 class="text-sm font-semibold">Questions</h2>
+                    {{ navigationError }}
+                </p>
 
-                    <QuestionNavigator
-                        :answered="answeredFlags"
-                        :current="currentQuestionIndex"
-                        :reachable="
-                            questionSkippingRestricted
-                                ? furthestReached
-                                : undefined
+                <section
+                    v-if="currentQuestion"
+                    v-show="!blocked"
+                    id="question-panel"
+                    tabindex="-1"
+                    class="min-w-0 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm focus:outline-none sm:p-6"
+                    :aria-label="`Question ${currentQuestionIndex + 1} of ${assignment.questions.length}`"
+                >
+                    <QuestionInput
+                        :key="currentQuestion.id"
+                        :model-value="answerFor(currentQuestion.id)"
+                        :question="currentQuestion"
+                        :number="currentQuestionIndex + 1"
+                        :disabled="timeExpired || submitting || blocked"
+                        @update:model-value="
+                            setAnswer(currentQuestion.id, $event)
                         "
-                        @go="goToQuestion"
                     />
+                </section>
 
-                    <p v-if="!exam" class="text-xs text-muted-foreground">
-                        Your answers are kept on this device until you submit.
-                    </p>
-
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="w-full"
-                        :disabled="submitting || timeExpired || fullscreenLost"
-                        @click="openReview"
-                    >
-                        Review and submit
-                    </Button>
-                </aside>
+                <p v-if="!exam" class="text-xs text-muted-foreground">
+                    Your answers are kept on this device until you submit.
+                </p>
 
                 <SubmitReviewDialog
                     v-model:open="reviewOpen"
@@ -2138,6 +2158,44 @@ onBeforeUnmount(() => {
                     @go="goToQuestion"
                 />
             </div>
+        </div>
+
+        <!-- ==========================================================
+             ANSWERING: BOTTOM BAR
+        =========================================================== -->
+        <div
+            v-if="answering && currentQuestion"
+            v-show="!blocked"
+            class="sticky bottom-0 z-30 flex items-center justify-between gap-2 border-t bg-background/95 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6"
+        >
+            <Button
+                type="button"
+                variant="outline"
+                :disabled="currentQuestionIndex === 0 || blocked"
+                @click="previousQuestion"
+            >
+                Previous
+            </Button>
+
+            <template v-if="!isLastQuestion">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    :disabled="submitting || timeExpired || blocked"
+                    @click="openReview"
+                >
+                    Review and submit
+                </Button>
+                <Button type="button" @click="nextQuestion">Next</Button>
+            </template>
+            <Button
+                v-else
+                type="button"
+                :disabled="submitting || timeExpired || blocked"
+                @click="openReview"
+            >
+                Review and submit
+            </Button>
         </div>
     </div>
 </template>

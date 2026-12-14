@@ -1,0 +1,246 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AssessmentSession;
+use App\Models\Assignment;
+use App\Models\Section;
+use App\Models\SessionParticipant;
+use App\Models\Submission;
+use Illuminate\Support\Collection;
+
+/** Joining a lobby and acting on proctoring violations. */
+class LobbyService
+{
+    /** Events that count against the limit (window resizing does not). */
+    private const VIOLATIONS = ['tab_hidden', 'fullscreen_exited', 'copy_detected', 'paste_detected', 'cut_detected'];
+
+    /** One action, such as switching apps, fires several events at once. */
+    private const INCIDENT_SECONDS = 3;
+
+    /** Share of the points that counts as passing when none is set. */
+    private const DEFAULT_PASSING = 0.75;
+
+    public const LIMIT_WARNING = 'You reached the violation limit. Your teacher has been notified.';
+
+    public function __construct(private ExamAttemptService $attempts) {}
+
+    public function join(AssessmentSession $session, int $studentId): SessionParticipant
+    {
+        $participant = $session->participants()->createOrFirst(
+            ['student_id' => $studentId],
+            ['joined_at' => now(), 'last_seen_at' => now()]
+        );
+        $participant->update(['last_seen_at' => now()]);
+
+        return $participant;
+    }
+
+    public function violations(Submission $submission): int
+    {
+        $count = 0;
+        $last = null;
+
+        foreach ($submission->proctoringEvents()->whereIn('event_type', self::VIOLATIONS)->orderBy('created_at')->pluck('created_at') as $at) {
+            if ($last === null || $at->getTimestamp() - $last > self::INCIDENT_SECONDS) {
+                $count++;
+                $last = $at->getTimestamp();
+            }
+        }
+
+        return $count;
+    }
+
+    /** Applies the exam's violation action once the limit is reached. */
+    public function enforce(Submission $submission): void
+    {
+        $session = $submission->assignment?->lobby;
+
+        if (! $session?->violation_limit) {
+            return;
+        }
+
+        $participant = $this->join($session, $submission->student_id);
+
+        if ($this->violations($submission) - $participant->forgiven_violations < $session->violation_limit) {
+            return;
+        }
+
+        match ($session->violation_action) {
+            'lock' => $participant->locked_at || $participant->update(['locked_at' => now()]),
+            'submit' => $this->attempts->submitNow($submission, 'violation_limit_reached'),
+            default => $participant->messages()->firstOrCreate(['body' => self::LIMIT_WARNING]),
+        };
+    }
+
+    /**
+     * Highest score first; the faster finish (from the shared start) breaks
+     * ties. Speed never changes a grade.
+     *
+     * @return list<array{student_id: int, name: string, rank: int, nickname: string, avatar: string, score: float, max_score: float, seconds: int, released: bool, makeup: bool}>
+     */
+    public function leaderboard(Assignment $assignment, bool $releasedOnly): array
+    {
+        $session = $assignment->lobby;
+
+        if (! $session?->started_at) {
+            return [];
+        }
+
+        $players = $session->participants()->get()->keyBy('student_id');
+
+        $rows = Submission::query()
+            ->where('assignment_id', $assignment->id)
+            ->whereNotNull('finalized_at')
+            ->whereHas('grade', fn ($grade) => $grade->when($releasedOnly, fn ($query) => $query->where('is_released', true)))
+            ->with('grade', 'student', 'proctoringEvents')
+            ->get()
+            ->map(fn (Submission $submission) => [
+                'student_id' => $submission->student_id,
+                'name' => $submission->student->full_name,
+                ...($players->get($submission->student_id)?->card() ?? ['nickname' => 'Player', 'avatar' => SessionParticipant::AVATARS[0]]),
+                'score' => (float) $submission->grade->raw_score,
+                'max_score' => (float) $submission->grade->max_score,
+                // Timed from the start of the round the student sat in.
+                'seconds' => (int) max(0, ($players->get($submission->student_id)?->makeup_started_at ?? $session->started_at)
+                    ->diffInSeconds($submission->submitted_at)),
+                'makeup' => $players->get($submission->student_id)?->makeup_started_at !== null,
+                'released' => (bool) $submission->grade->is_released,
+                'clean' => $assignment->proctoring_enabled && $this->violations($submission) === 0,
+            ])
+            ->sort(fn ($a, $b) => [$b['score'], $a['seconds']] <=> [$a['score'], $b['seconds']])
+            ->values();
+
+        // Speed only earns a badge together with a passing score.
+        $passing = fn (array $row) => $row['score'] > 0
+            && $row['score'] >= ($assignment->passing_score ?? $row['max_score'] * self::DEFAULT_PASSING);
+        $fastest = $rows->filter($passing)->min('seconds');
+
+        return $this->ranked($rows->map(function (array $row) use ($passing, $fastest) {
+            $row['badges'] = array_values(array_filter([
+                $row['max_score'] > 0 && $row['score'] >= $row['max_score'] ? 'perfect' : null,
+                $passing($row) && $row['seconds'] === $fastest ? 'fastest' : null,
+                $row['clean'] ? 'clean' : null,
+            ]));
+            unset($row['clean']);
+
+            return $row;
+        }), fn (array $row) => [$row['score'], $row['seconds']]);
+    }
+
+    /**
+     * Term ranking for a section: each released lobby assessment adds its
+     * percentage.
+     *
+     * @return list<array{student_id: int, name: string, rank: int, nickname: string, avatar: string, points: float, played: int, badges: array<string, int>}>
+     */
+    public function standings(Section $section): array
+    {
+        $students = [];
+        $enrolled = $section->enrollments()->where('status', 'active')->pluck('student_id')->flip();
+
+        // Oldest first, so the newest nickname and character win.
+        $sessions = AssessmentSession::query()
+            ->whereNotNull('started_at')
+            ->whereHas('assignment', fn ($query) => $query->where('section_id', $section->id))
+            ->with('assignment')
+            ->orderBy('started_at')
+            ->get();
+
+        foreach ($sessions as $session) {
+            $assignment = $session->assignment->setRelation('lobby', $session);
+
+            foreach ($this->leaderboard($assignment, releasedOnly: true) as $row) {
+                if (! $enrolled->has($row['student_id'])) {
+                    continue;
+                }
+
+                $total = $students[$row['student_id']] ?? ['points' => 0.0, 'played' => 0, 'badges' => []];
+
+                foreach ($row['badges'] as $badge) {
+                    $total['badges'][$badge] = ($total['badges'][$badge] ?? 0) + 1;
+                }
+
+                $students[$row['student_id']] = [
+                    'student_id' => $row['student_id'],
+                    'name' => $row['name'],
+                    'nickname' => $row['nickname'],
+                    'avatar' => $row['avatar'],
+                    'points' => round($total['points'] + ($row['max_score'] > 0 ? $row['score'] / $row['max_score'] * 100 : 0), 1),
+                    'played' => $total['played'] + 1,
+                    'badges' => $total['badges'],
+                ];
+            }
+        }
+
+        return $this->ranked(
+            collect($students)->sortByDesc('points')->values(),
+            fn (array $row) => [$row['points']]
+        );
+    }
+
+    /** By nickname only: the top ten and the student's own place. */
+    public function standingsFor(Section $section, int $studentId): array
+    {
+        $rows = $this->standings($section);
+
+        // Nothing to show a student who has no released score yet.
+        if (! collect($rows)->contains('student_id', $studentId)) {
+            return [];
+        }
+
+        return $this->publicRows($rows, $studentId);
+    }
+
+    private function publicRows(array $rows, int $studentId): array
+    {
+        return collect($rows)
+            ->map(fn (array $row) => [
+                ...array_diff_key($row, array_flip(['student_id', 'name', 'released'])),
+                'you' => $row['student_id'] === $studentId,
+            ])
+            ->filter(fn (array $row, int $index) => $index < 10 || $row['you'])
+            ->values()
+            ->all();
+    }
+
+    /** Numbers sorted rows; equal keys share a rank. */
+    private function ranked(Collection $rows, callable $key): array
+    {
+        $rank = 0;
+        $previous = null;
+
+        return $rows->values()->map(function (array $row, int $index) use (&$rank, &$previous, $key) {
+            if ($key($row) !== $previous) {
+                $rank = $index + 1;
+                $previous = $key($row);
+            }
+
+            return ['rank' => $rank, ...$row];
+        })->all();
+    }
+
+    /**
+     * What a student may see: nothing until their own score is released,
+     * then the top ten and their own place, by nickname only.
+     */
+    public function leaderboardFor(Submission $submission): array
+    {
+        if (! ($submission->grade?->is_released ?? false)) {
+            return [];
+        }
+
+        return $this->publicRows(
+            $this->leaderboard($submission->assignment, releasedOnly: true),
+            $submission->student_id
+        );
+    }
+
+    /** Questions answered so far, from the saved draft or the submission. */
+    public function answered(?Submission $submission): int
+    {
+        $answers = $submission?->finalized_at ? $submission->answers : ($submission?->draft['answers'] ?? null);
+
+        return is_array($answers) ? count($answers['answers'] ?? $answers) : 0;
+    }
+}

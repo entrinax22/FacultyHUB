@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Toaster } from '@/components/ui/sonner';
 import UserMenuContent from '@/components/UserMenuContent.vue';
+import { focusMode } from '@/composables/useFocusMode';
 
 import type { BreadcrumbItem } from '@/types';
 
@@ -44,7 +45,7 @@ const inBrowse = computed(() =>
 
 <template>
     <div class="min-h-screen bg-background text-foreground">
-        <header class="bg-sidebar text-sidebar-foreground">
+        <header v-if="!focusMode" class="bg-sidebar text-sidebar-foreground">
             <div
                 class="mx-auto flex h-[72px] max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
             >
@@ -92,6 +93,7 @@ const inBrowse = computed(() =>
         </header>
 
         <nav
+            v-if="!focusMode"
             class="border-b border-border bg-card"
             aria-label="Student navigation"
         >
@@ -128,10 +130,14 @@ const inBrowse = computed(() =>
         </nav>
 
         <main
-            class="mx-auto w-full max-w-screen-2xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8"
+            :class="
+                focusMode
+                    ? 'w-full'
+                    : 'mx-auto w-full max-w-screen-2xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8'
+            "
         >
             <nav
-                v-if="breadcrumbs.length > 1"
+                v-if="!focusMode && breadcrumbs.length > 1"
                 class="mb-5"
                 aria-label="Breadcrumb"
             >

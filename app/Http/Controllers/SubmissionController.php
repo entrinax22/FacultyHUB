@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Concerns\ResolvesStudent;
+use App\Models\AssessmentSession;
 use App\Models\Assignment;
 use App\Models\Enrollment;
 use App\Models\Grade;
@@ -10,8 +11,10 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Models\Submission;
 use App\Services\ExamAttemptService;
+use App\Services\LobbyService;
 use App\Services\StudentNotificationService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Crypt;
@@ -33,7 +36,7 @@ class SubmissionController extends Controller
     public function create(
         Request $request,
         string $assignmentId
-    ): Response {
+    ): Response|RedirectResponse {
         $student = $this->resolveStudent($request);
 
         $assignment = $this->resolveAssignment($assignmentId);
@@ -51,6 +54,11 @@ class SubmissionController extends Controller
             ->where('assignment_id', $assignment->id)
             ->where('student_id', $student->id)
             ->first();
+
+        // Until the teacher presses Start, students belong in the lobby.
+        if (! $existing?->started_at && $assignment->lobby?->state() === AssessmentSession::WAITING) {
+            return redirect()->route('assignments.lobby.join', $assignmentId);
+        }
 
         // An attempt whose time ran out while the student was away is
         // submitted from its last saved draft before the page is shown.
@@ -113,7 +121,10 @@ class SubmissionController extends Controller
                 'exam' => $isTimedExam
                     ? [
                         'duration_minutes' =>
-                            $assignment->duration_minutes,
+                            $assignment->lobby?->duration_minutes
+                                ?? $assignment->duration_minutes,
+
+                        'lobby' => $assignment->lobby?->snapshot(),
 
                         'started_at' =>
                             $existing?->started_at
@@ -216,6 +227,12 @@ class SubmissionController extends Controller
                         return [null, false, 'past_due'];
                     }
 
+                    $lobbyState = $locked->lobby?->state();
+
+                    if (! $existing?->started_at && $lobbyState && $lobbyState !== AssessmentSession::RUNNING) {
+                        return [null, false, 'lobby_'.$lobbyState];
+                    }
+
                     $submission = $existing ?? Submission::create([
                         'assignment_id' => $locked->id,
                         'student_id' => $student->id,
@@ -255,6 +272,15 @@ class SubmissionController extends Controller
                 ], 422);
             }
 
+            if (str_starts_with((string) $error, 'lobby_')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $error === 'lobby_waiting'
+                        ? 'Wait in the lobby until your teacher starts the assessment.'
+                        : 'This assessment session has ended.',
+                ], 422);
+            }
+
             if ($submission->isApproved()) {
                 return response()->json([
                     'success' => false,
@@ -264,6 +290,12 @@ class SubmissionController extends Controller
             }
 
             if ($startedNow) {
+                // Anyone who starts shows on the teacher's board.
+                if ($lobby = $assignment->lobby) {
+                    app(LobbyService::class)->join($lobby, $student->id)
+                        ->update(['makeup_started_at' => $lobby->makeup_started_at]);
+                }
+
                 $submission
                     ->proctoringEvents()
                     ->create([
@@ -541,6 +573,8 @@ class SubmissionController extends Controller
 
             abort_unless($stored, 422, 'This exam attempt is not active.');
 
+            app(LobbyService::class)->enforce($submission->fresh());
+
             return response()->json([
                 'success' => true,
 
@@ -801,6 +835,9 @@ class SubmissionController extends Controller
 
                 'assignments' =>
                     $assignments,
+
+                'standings' =>
+                    app(LobbyService::class)->standingsFor($section, $student->id),
             ]
         );
     }
@@ -851,6 +888,9 @@ class SubmissionController extends Controller
 
                 'answersReleased' =>
                     $answersReleased,
+
+                'leaderboard' =>
+                    app(LobbyService::class)->leaderboardFor($submission),
             ]
         );
     }
