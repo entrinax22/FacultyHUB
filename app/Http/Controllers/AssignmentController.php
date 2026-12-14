@@ -10,6 +10,7 @@ use App\Models\Section;
 use App\Models\Module;
 use App\Services\AIGraderService;
 use App\Services\AssessmentQuestionService;
+use App\Services\PdfCodeLayout;
 use App\Services\RichTextSanitizer;
 use App\Services\StudentNotificationService;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Smalot\PdfParser\Document;
 use Smalot\PdfParser\Parser;
 
 class AssignmentController extends Controller
@@ -835,6 +837,9 @@ class AssignmentController extends Controller
             ],
         ]);
 
+        // A long quiz can take more than PHP's default time limit.
+        set_time_limit(300);
+
         try {
             $document = $parser->parseFile(
                 $validated['document']->getRealPath()
@@ -876,7 +881,10 @@ class AssignmentController extends Controller
                 'success' => true,
                 'message' =>
                     'Assignment draft generated successfully.',
-                'data' => $this->transformImportedDraft($draft),
+                'data' => $this->restoreCodeChoices(
+                    $this->transformImportedDraft($draft),
+                    $document
+                ),
             ]);
         } catch (\Throwable $e) {
             report($e);
@@ -1802,6 +1810,28 @@ class AssignmentController extends Controller
     |--------------------------------------------------------------------------
     */
 
+    /** Repairs code layout and wrapped sentences using the PDF. */
+    private function restoreCodeChoices(array $draft, Document $document): array
+    {
+        try {
+            $layout = app(PdfCodeLayout::class);
+            $lines = $layout->lines($document);
+
+            foreach ($draft['questions'] as &$question) {
+                $question['question'] = $layout->repairQuestion($question['question'], $lines);
+
+                foreach ($question['choices'] as &$choice) {
+                    $choice['choice_text'] = $layout->unwrap($layout->restore($choice['choice_text'], $lines));
+                }
+            }
+        } catch (\Throwable $e) {
+            // The draft is still usable; the review flags flattened code.
+            report($e);
+        }
+
+        return $draft;
+    }
+
     private function transformImportedDraft(
         array $draft
     ): array {
@@ -1853,6 +1883,32 @@ class AssignmentController extends Controller
     }
 
     /**
+     * Removes the document's "A.", "B." labels, only when every option has
+     * the letter matching its position, so real content is not cut.
+     */
+    private function withoutChoiceLetters(array $choices): array
+    {
+        if (count($choices) < 2) {
+            return $choices;
+        }
+
+        $stripped = [];
+
+        foreach ($choices as $i => $choice) {
+            $label = '/^\(?'.chr(ord('A') + $i).'[.)](?:\s+|(?=```))/i';
+            $text = preg_replace($label, '', $choice['choice_text'], 1, $found);
+
+            if ($found !== 1) {
+                return $choices;
+            }
+
+            $stripped[] = [...$choice, 'choice_text' => $text];
+        }
+
+        return $stripped;
+    }
+
+    /**
      * One AI-extracted question in the form builder's shape, or null when
      * it has no text. Field names the model commonly uses instead of the
      * requested ones are accepted.
@@ -1879,6 +1935,8 @@ class AssignmentController extends Controller
             ->filter(fn ($choice) => $choice['choice_text'] !== '')
             ->values()
             ->all();
+
+        $choices = $this->withoutChoiceLetters($choices);
 
         $answer = $raw['answer'] ?? $raw['correct_answer'] ?? null;
         $answers = array_values(array_filter(
@@ -1927,8 +1985,10 @@ class AssignmentController extends Controller
                     $key = strtoupper(trim((string) $answer));
                     $index = strlen($key) === 1 && ctype_alpha($key) ? ord($key) - ord('A') : null;
 
+                    $answerText = preg_replace('/^\(?[A-H][.)]\s+/i', '', trim((string) $answer));
+
                     foreach ($choices as $i => $choice) {
-                        if ($i === $index || strcasecmp($choice['choice_text'], trim((string) $answer)) === 0) {
+                        if ($i === $index || strcasecmp($choice['choice_text'], $answerText) === 0) {
                             $choices[$i]['is_correct'] = true;
                             break;
                         }

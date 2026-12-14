@@ -116,6 +116,17 @@ async function applyDraft() {
 }
 
 /** Read-only answer key summary for non multiple-choice questions. */
+// A Python block header followed by more code on the same line.
+const FLAT_CODE =
+    /(?:^|\s)(?:(?:def|class|if|elif|for|while|with|except)\s[^\n]*?|try|else|finally):[ \t]+\S/;
+
+function hasFlattenedCode(question: AssignmentQuestion): boolean {
+    return question.choices.some(
+        ({ choice_text: text }) =>
+            !text.includes('\n') && /[()=]/.test(text) && FLAT_CODE.test(text),
+    );
+}
+
 function answerSummary(question: AssignmentQuestion): string {
     const config = question.answer_config ?? {};
 
@@ -289,8 +300,8 @@ function answerSummary(question: AssignmentQuestion): string {
                         >
                         <Textarea
                             v-model="question.question"
-                            rows="2"
-                            class="min-h-[60px] flex-1"
+                            :rows="Math.max(2, question.question.split('\n').length)"
+                            class="field-sizing-content min-h-[60px] flex-1"
                         />
                         <Input
                             v-model="question.points"
@@ -300,6 +311,13 @@ function answerSummary(question: AssignmentQuestion): string {
                             class="w-20"
                         />
                     </div>
+                    <p
+                        v-if="hasFlattenedCode(question)"
+                        class="pl-6 text-xs font-medium text-amber-600 dark:text-amber-400"
+                    >
+                        Code in an option may have lost its line breaks.
+                        Compare it with the PDF and fix it before saving.
+                    </p>
                     <p class="pl-6 text-xs text-muted-foreground">
                         {{
                             QUESTION_TYPE_LABELS[
@@ -387,8 +405,8 @@ function answerSummary(question: AssignmentQuestion): string {
                         />
                         <Textarea
                             v-model="choice.choice_text"
-                            rows="1"
-                            class="min-h-9 flex-1 py-1.5 font-mono whitespace-pre"
+                            :rows="choice.choice_text.split('\n').length"
+                            class="field-sizing-content min-h-9 flex-1 py-1.5 font-mono whitespace-pre-wrap"
                         />
                     </div>
                 </div>

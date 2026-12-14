@@ -200,9 +200,9 @@ const guidelines = computed({
                 <Textarea
                     :id="`${domId}-text`"
                     v-model="question.question"
-                    rows="2"
+                    :rows="Math.max(2, question.question.split('\n').length)"
                     maxlength="5000"
-                    class="min-h-[64px]"
+                    class="field-sizing-content min-h-[64px]"
                     :aria-invalid="
                         Boolean(fieldError(props.errors, `${base}.question`))
                     "

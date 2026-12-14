@@ -48,10 +48,10 @@ class AIGraderService
     private int $maxOutputTokens = 4096;
 
     /** A full quiz as JSON needs more room than a grading reply. */
-    private const DRAFT_MAX_OUTPUT_TOKENS = 8192;
+    private const DRAFT_MAX_OUTPUT_TOKENS = 32768;
 
     /** A retry gets a little more room when a long question set is truncated. */
-    private const DRAFT_RETRY_MAX_OUTPUT_TOKENS = 12288;
+    private const DRAFT_RETRY_MAX_OUTPUT_TOKENS = 49152;
 
     private bool $includeAssignmentInstructions = true;
 
@@ -252,6 +252,8 @@ class AIGraderService
 Formatting rules for "question" and "choice_text":
 - Keep the document's line breaks and indentation exactly, using \n inside JSON strings.
 - Wrap every piece of program code in triple backtick fences, with the code on its own lines.
+- Code in "choice_text" keeps one statement per line, exactly as in the document. Never join code lines into one line.
+- When several questions share one block of code or a passage (for example "For items 36-37, refer to the code below"), repeat that instruction and the whole block in the "question" of every one of those items.
 - Take the layout from the attached PDF when there is one. Never reformat, fix, or complete the code.
 RULES;
 
@@ -286,7 +288,7 @@ Return ONLY valid JSON in this exact format:
   ]
 }
 
-Question fields by type:
+Question fields by type (leave out the fields a type does not use):
 - multiple_choice: "choices" with every option; set exactly one "is_correct" to true.
 - identification: "accepted_answers" with the expected short answer(s); empty "choices".
 - enumeration: "items", one list of accepted answers per expected item; "ordered" true only when order matters.
@@ -314,7 +316,8 @@ PROMPT;
             max($this->maxOutputTokens, self::DRAFT_MAX_OUTPUT_TOKENS),
             null,
             true,
-            $pdf
+            $pdf,
+            true
         );
 
         if (($draft['error_code'] ?? null) === 'invalid_response') {
@@ -327,7 +330,8 @@ PROMPT;
                 max($this->maxOutputTokens, self::DRAFT_RETRY_MAX_OUTPUT_TOKENS),
                 90,
                 true,
-                $pdf
+                $pdf,
+                true
             );
         }
 
@@ -393,7 +397,7 @@ TEXT:
 {$documentText}
 PROMPT;
 
-        $result = $this->call($prompt, 8192, pdf: $pdf);
+        $result = $this->call($prompt, self::DRAFT_MAX_OUTPUT_TOKENS, pdf: $pdf, retryWhenBusy: true);
 
         return is_array($result) && array_is_list($result) ? $result : [];
     }
@@ -623,7 +627,8 @@ PROMPT;
         ?int $maxOutputTokens = null,
         ?int $timeoutSeconds = null,
         bool $includeErrorCode = false,
-        ?string $pdf = null
+        ?string $pdf = null,
+        bool $retryWhenBusy = false
     ): array {
         if (! $this->enabled) {
             return $this->providerError('ai_disabled', $includeErrorCode);
@@ -646,7 +651,14 @@ PROMPT;
             // keys are rejected in the URL), which also keeps it out of logs.
             $url = GeminiRequest::url("v1beta/models/{$this->model}:generateContent");
 
+            // Gemini answers 503 during short demand spikes. Grading has its
+            // own backoff, so only imports retry here.
             $response = GeminiRequest::client($this->apiKey, $timeoutSeconds ?? 60)
+                ->when($retryWhenBusy, fn ($request) => $request->retry(
+                    3,
+                    2000,
+                    fn (\Throwable $e) => $e instanceof RequestException && $e->response->status() === 503
+                ))
                 ->post($url, [
                     'contents' => [
                         ['parts' => [
@@ -782,7 +794,7 @@ PROMPT;
             'provider_not_configured' => 'AI API key not configured.',
             'provider_rate_limited' => 'Gemini rate limit or quota reached. Please try again later.',
             'invalid_response' => 'Could not parse AI response.',
-            'provider_unavailable' => 'Gemini could not process the request. Please try again later.',
+            'provider_unavailable' => 'Gemini is busy or unavailable right now. Please try again in a minute.',
             'provider_request_failed' => 'The AI request could not be completed. Please try again.',
         ];
 

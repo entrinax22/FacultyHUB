@@ -98,10 +98,10 @@ function setCorrect(questionIndex: number, choiceIndex: number) {
                     <Textarea
                         :id="'question_' + questionIndex"
                         v-model="question.question"
-                        rows="2"
+                        :rows="Math.max(2, question.question.split('\n').length)"
                         :placeholder="'Question ' + (questionIndex + 1)"
                         required
-                        class="min-h-[60px]"
+                        class="field-sizing-content min-h-[60px]"
                         :aria-invalid="
                             Boolean(
                                 props.errors[
@@ -171,8 +171,8 @@ function setCorrect(questionIndex: number, choiceIndex: number) {
                         v-model="choice.choice_text"
                         :placeholder="`Choice ${choiceIndex + 1}`"
                         :aria-label="'Choice ' + (choiceIndex + 1)"
-                        rows="1"
-                        class="min-h-9 min-w-0 flex-1 py-1.5 font-mono whitespace-pre"
+                        :rows="choice.choice_text.split('\n').length"
+                        class="field-sizing-content min-h-9 min-w-0 flex-1 py-1.5 font-mono whitespace-pre-wrap"
                         required
                     />
                     <InputError
