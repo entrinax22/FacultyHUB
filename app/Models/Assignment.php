@@ -72,6 +72,42 @@ class Assignment extends Model
         return $this->belongsTo(AiProcessingRun::class, 'plagiarism_published_run_id');
     }
 
+    /** Keep the class record column in step with the assignment's component. */
+    public function syncGradingItem(): void
+    {
+        $item = GradingItem::where('assignment_id', $this->id);
+
+        if (! $this->component_id) {
+            $item->delete();
+
+            return;
+        }
+
+        $attributes = [
+            'component_id' => $this->component_id,
+            'name' => $this->title,
+            'max_score' => $this->max_score,
+        ];
+
+        if ($existing = $item->first()) {
+            $existing->update($attributes);
+
+            return;
+        }
+
+        $order = GradingItem::where('section_id', $this->section_id)
+            ->where('component_id', $this->component_id)
+            ->max('order');
+
+        GradingItem::create([
+            ...$attributes,
+            'section_id' => $this->section_id,
+            'assignment_id' => $this->id,
+            'order' => ($order ?? 0) + 1,
+            'is_enabled' => true,
+        ]);
+    }
+
     public function isPastDue(): bool
     {
         return $this->due_date && now()->isAfter($this->due_date);

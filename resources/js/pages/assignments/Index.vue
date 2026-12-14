@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
     ClipboardList,
+    Copy,
     Eye,
     EyeOff,
     MoreHorizontal,
@@ -19,6 +20,7 @@ import BaseTable from '@/components/BaseTable.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
+import CopyAssignmentDialog from '@/components/sections/CopyAssignmentDialog.vue';
 import SectionStandings from '@/components/SectionStandings.vue';
 import type { StandingRow } from '@/components/SectionStandings.vue';
 import { Button } from '@/components/ui/button';
@@ -249,6 +251,8 @@ async function togglePublish(assignment: Assignment) {
     }
 }
 
+const copying = ref<Assignment | null>(null);
+
 /*
 |--------------------------------------------------------------------------
 | Delete Assignment
@@ -458,6 +462,10 @@ onMounted(() => {
                                 <Eye v-else class="size-4" />
                                 {{ row.is_published ? 'Unpublish' : 'Publish' }}
                             </DropdownMenuItem>
+                            <DropdownMenuItem @select="copying = row">
+                                <Copy class="size-4" />
+                                Copy to sections
+                            </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                                 variant="destructive"
@@ -533,6 +541,10 @@ onMounted(() => {
                                 <Eye v-else class="size-4" />
                                 {{ row.is_published ? 'Unpublish' : 'Publish' }}
                             </DropdownMenuItem>
+                            <DropdownMenuItem @select="copying = row">
+                                <Copy class="size-4" />
+                                Copy to sections
+                            </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                                 variant="destructive"
@@ -552,5 +564,7 @@ onMounted(() => {
         </p>
 
         <SectionStandings v-if="standings?.length" :rows="standings" />
+
+        <CopyAssignmentDialog v-model="copying" :section-id="section.id" />
     </div>
 </template>

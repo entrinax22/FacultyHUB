@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Assignment;
 use App\Models\AssignmentQuestion;
 use App\Models\GradingComponent;
-use App\Models\GradingItem;
 use App\Models\Section;
 use App\Models\Module;
 use App\Services\AIGraderService;
@@ -576,7 +575,7 @@ class AssignmentController extends Controller
                     );
                 }
 
-                $this->syncGradingItem($assignment);
+                $assignment->syncGradingItem();
 
                 return $assignment;
             }
@@ -683,7 +682,7 @@ class AssignmentController extends Controller
                     $locked->questions()->delete();
                 }
 
-                $this->syncGradingItem($locked);
+                $locked->syncGradingItem();
 
                 return $locked;
             }
@@ -1221,78 +1220,6 @@ class AssignmentController extends Controller
         }
 
         return $validated;
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Grading Item
-    |--------------------------------------------------------------------------
-    */
-
-    private function syncGradingItem(
-        Assignment $assignment
-    ): void {
-        if (! $assignment->component_id) {
-            GradingItem::where(
-                'assignment_id',
-                $assignment->id
-            )->delete();
-
-            return;
-        }
-
-        $existing = GradingItem::where(
-            'assignment_id',
-            $assignment->id
-        )->first();
-
-        if ($existing) {
-            $existing->update([
-                'component_id' =>
-                    $assignment->component_id,
-
-                'name' =>
-                    $assignment->title,
-
-                'max_score' =>
-                    $assignment->max_score,
-            ]);
-
-            return;
-        }
-
-        $order = GradingItem::where(
-            'section_id',
-            $assignment->section_id
-        )
-            ->where(
-                'component_id',
-                $assignment->component_id
-            )
-            ->max('order');
-
-        GradingItem::create([
-            'section_id' =>
-                $assignment->section_id,
-
-            'component_id' =>
-                $assignment->component_id,
-
-            'assignment_id' =>
-                $assignment->id,
-
-            'name' =>
-                $assignment->title,
-
-            'max_score' =>
-                $assignment->max_score,
-
-            'order' =>
-                ($order ?? 0) + 1,
-
-            'is_enabled' =>
-                true,
-        ]);
     }
 
     /*

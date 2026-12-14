@@ -18,6 +18,7 @@ use App\Http\Controllers\GradingItemController;
 use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\PlagiarismController;
 use App\Http\Controllers\SectionController;
+use App\Http\Controllers\SectionCopyController;
 use App\Http\Controllers\SemesterController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentModuleController;
@@ -146,6 +147,7 @@ Route::middleware(['auth', 'verified', 'role:faculty,admin', 'faculty.resource']
     Route::post('assignments/{id}/submissions/bulk-approve', AssignmentBulkGradingController::class)->name('assignments.submissions.bulk-approve');
     Route::get('assignments/{id}/edit', [AssignmentController::class, 'edit'])->name('assignments.edit');
     Route::put('assignments/{id}', [AssignmentController::class, 'update'])->name('assignments.update');
+    Route::post('assignments/{id}/copy', [SectionCopyController::class, 'assignment'])->name('assignments.copy');
     Route::delete('assignments/{id}', [AssignmentController::class, 'destroy'])->name('assignments.destroy');
     Route::post('assignments/{id}/toggle-publish', [AssignmentController::class, 'togglePublish'])->name('assignments.toggle-publish');
 
@@ -198,6 +200,8 @@ Route::middleware(['auth', 'verified', 'role:faculty,admin', 'faculty.resource']
     Route::get('sections/{sectionId}/components', [GradingComponentController::class, 'index'])->name('sections.components');
     Route::get('sections/{sectionId}/components/data', [GradingComponentController::class, 'data'])->name('sections.components.data');
     Route::post('sections/{sectionId}/components', [GradingComponentController::class, 'store'])->name('sections.components.store');
+    Route::get('sections/{sectionId}/copy-targets', [SectionCopyController::class, 'targets'])->name('sections.copy-targets');
+    Route::post('sections/{sectionId}/components/copy', [SectionCopyController::class, 'components'])->name('sections.components.copy');
     Route::put('components/{componentId}', [GradingComponentController::class, 'update'])->name('components.update');
     Route::delete('components/{componentId}', [GradingComponentController::class, 'destroy'])->name('components.destroy');
     Route::post('components/{componentId}/toggle-lock', [GradingComponentController::class, 'toggleLock'])->name('components.toggle-lock');
