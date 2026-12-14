@@ -179,11 +179,14 @@ class ExamAttemptService
      */
     public function expiryFor(Assignment $assignment, CarbonInterface $startedAt): ?CarbonInterface
     {
-        if (! $assignment->duration_minutes) {
+        // A lobby attempt ends with everyone else's, however late it starts.
+        $sharedEnd = $assignment->lobby?->ends_at;
+
+        if (! $sharedEnd && ! $assignment->duration_minutes) {
             return null;
         }
 
-        $expiresAt = $startedAt->copy()->addMinutes($assignment->duration_minutes);
+        $expiresAt = $sharedEnd?->copy() ?? $startedAt->copy()->addMinutes($assignment->duration_minutes);
 
         return $assignment->due_date && $assignment->due_date->lessThan($expiresAt)
             ? $assignment->due_date
@@ -276,6 +279,12 @@ class ExamAttemptService
                 return $this->failure('You have already submitted this assessment.');
             }
 
+            // A locked student waits for the teacher, unless time is up.
+            if ($existing && $assignment->lobby?->isLocked($student->id)
+                && $this->deadline($existing, $assignment)?->isFuture()) {
+                return $this->failure('Your attempt is locked. Wait for your teacher.');
+            }
+
             $message = null;
             $submittedAt = null;
             $payload = null;
@@ -366,6 +375,10 @@ class ExamAttemptService
                 return $this->draftFailure($this->deadlineMessage($submission, $assignment), expired: true);
             }
 
+            if ($assignment->lobby?->isLocked($student->id)) {
+                return $this->draftFailure('Your attempt is locked. Wait for your teacher.');
+            }
+
             $submission->forceFill([
                 'draft' => $parsePayload($assignment),
                 'draft_saved_at' => now(),
@@ -394,11 +407,22 @@ class ExamAttemptService
      */
     public function finalizeIfExpired(Submission $submission): bool
     {
+        return $this->closeFromDraft($submission);
+    }
+
+    /** Submit the saved draft before time is up (violation limit, teacher). */
+    public function submitNow(Submission $submission, string $reason): bool
+    {
+        return $this->closeFromDraft($submission, $reason);
+    }
+
+    private function closeFromDraft(Submission $submission, ?string $reason = null): bool
+    {
         if (! $submission->started_at || $submission->finalized_at !== null || $this->hasResult($submission)) {
             return false;
         }
 
-        return DB::transaction(function () use ($submission) {
+        return DB::transaction(function () use ($submission, $reason) {
             // Same lock order as submit() and saveDraft(): assignment, then attempt.
             $assignment = Assignment::query()->whereKey($submission->assignment_id)->sharedLock()->first();
             $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->first();
@@ -409,7 +433,7 @@ class ExamAttemptService
                 || ! $locked->started_at
                 || $locked->finalized_at !== null
                 || $this->hasResult($locked)
-                || ! $this->isPastGrace($locked, $assignment)
+                || ($reason === null && ! $this->isPastGrace($locked, $assignment))
             ) {
                 return false;
             }
@@ -424,14 +448,14 @@ class ExamAttemptService
                 $locked,
                 $assignment,
                 $hasDraft ? $locked->draft : $this->emptyPayload($assignment),
-                $this->deadline($locked, $assignment)
+                $reason === null ? $this->deadline($locked, $assignment) : null
             );
 
             $locked->proctoringEvents()->create([
                 'event_type' => 'auto_submitted',
-                'metadata' => ['reason' => $hasDraft
+                'metadata' => ['reason' => $reason ?? ($hasDraft
                     ? 'time_expired_using_saved_draft'
-                    : 'time_expired_without_saved_answers'],
+                    : 'time_expired_without_saved_answers')],
             ]);
 
             $submission->setRawAttributes($locked->getAttributes(), true);

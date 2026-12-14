@@ -82,6 +82,11 @@ class Assignment extends Model
         return $this->answer_release_at && now()->isAfter($this->answer_release_at);
     }
 
+    public function lobby()
+    {
+        return $this->hasOne(AssessmentSession::class);
+    }
+
     /**
      * Runs as a timed exam attempt (start, server timer, autosave, one
      * attempt). Exams are always timed; question-based quizzes are timed when
@@ -91,7 +96,7 @@ class Assignment extends Model
     public function isTimedExam(): bool
     {
         return $this->category === 'exam'
-            || ($this->isQuestionBased() && (bool) $this->proctoring_enabled);
+            || ($this->isQuestionBased() && ((bool) $this->proctoring_enabled || $this->lobby !== null));
     }
 
     /** The time limit the server enforces; null when the assignment is not timed. */

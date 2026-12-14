@@ -10,6 +10,7 @@ use App\Models\Section;
 use App\Models\Module;
 use App\Services\AIGraderService;
 use App\Services\AssessmentQuestionService;
+use App\Services\LobbyService;
 use App\Services\PdfCodeLayout;
 use App\Services\RichTextSanitizer;
 use App\Services\StudentNotificationService;
@@ -118,6 +119,10 @@ class AssignmentController extends Controller
 
         return Inertia::render('assignments/Index', [
             'section' => $this->transformSection($section),
+            'standings' => array_map(
+                fn (array $row) => array_diff_key($row, ['student_id' => 0]),
+                app(LobbyService::class)->standings($section)
+            ),
         ]);
     }
 
