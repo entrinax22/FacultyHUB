@@ -27,6 +27,16 @@ class User extends Authenticatable implements MustVerifyEmail
         ];
     }
 
+    /**
+     * Students count as verified while the admin has verification turned off.
+     * The email_verified_at column is never written for that.
+     */
+    public function hasVerifiedEmail(): bool
+    {
+        return $this->email_verified_at !== null
+            || ($this->isStudent() && ! AppSetting::current()->require_student_email_verification);
+    }
+
     public function isFaculty(): bool
     {
         return $this->role === 'faculty';

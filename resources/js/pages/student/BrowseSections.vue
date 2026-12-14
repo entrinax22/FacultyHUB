@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 
 
 import axios from 'axios';
@@ -81,6 +81,7 @@ const sections = ref<SectionItem[]>(
 );
 
 const search = ref('');
+const page = usePage();
 const enrolling = ref<string | null>(null);
 
 // =====================================================
@@ -116,6 +117,12 @@ const filtered = computed(() => {
 // =====================================================
 
 async function enroll(sectionId: string) {
+    if (page.props.auth.needs_email_verification) {
+        router.visit('/email/verify');
+
+        return;
+    }
+
     enrolling.value = sectionId;
 
     try {
