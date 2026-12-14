@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import { Eye, GraduationCap, Pencil, Plus, Trash2 } from 'lucide-vue-next';
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 
 import BaseTable from '@/components/BaseTable.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -136,6 +136,8 @@ function handleSearch() {
     }, 300);
 }
 
+const isAdmin = computed(() => usePage().props.auth.role === 'admin');
+
 async function deleteStudent(id: string, name: string) {
     if (
         !(await confirmAction({
@@ -264,7 +266,7 @@ onMounted(() => {
                     </Button>
 
                     <!-- Edit -->
-                    <Button variant="ghost" size="sm" as-child>
+                    <Button v-if="isAdmin" variant="ghost" size="sm" as-child>
                         <Link
                             :href="`/students/edit/${row.id}`"
                             aria-label="Edit student"
@@ -275,6 +277,7 @@ onMounted(() => {
 
                     <!-- Delete -->
                     <Button
+                        v-if="isAdmin"
                         variant="ghost"
                         size="sm"
                         class="text-destructive hover:text-destructive"

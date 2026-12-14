@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
     AlertCircle,
@@ -9,7 +9,7 @@ import {
     Search,
     Trash2,
 } from 'lucide-vue-next';
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import BaseTable from '@/components/BaseTable.vue';
 
@@ -194,6 +194,8 @@ function changePerPage(perPage: number) {
 /**
  * Delete subject
  */
+const isAdmin = computed(() => usePage().props.auth.role === 'admin');
+
 async function deleteSubject(id: string) {
     if (
         !(await confirmAction({
@@ -353,6 +355,7 @@ onMounted(() => {
 
                     <!-- Edit -->
                     <Button
+                        v-if="isAdmin"
                         variant="ghost"
                         size="sm"
                         as-child
@@ -367,6 +370,7 @@ onMounted(() => {
 
                     <!-- Delete -->
                     <Button
+                        v-if="isAdmin"
                         variant="ghost"
                         size="sm"
                         class="text-destructive hover:text-destructive"

@@ -436,6 +436,8 @@ class ModuleController extends Controller
             if (! $enrolled || ! $module->is_published) {
                 abort(403);
             }
+        } elseif ($user->isFaculty()) {
+            abort_unless((int) $module->section?->faculty_id === (int) $user->id, 403);
         }
 
         $disk = $this->fileDisk();

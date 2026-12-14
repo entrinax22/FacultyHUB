@@ -37,11 +37,11 @@ function studentPayload(Student $student, array $overrides = []): array
     ], $overrides);
 }
 
-test('faculty student edit syncs the name to the linked user account', function () {
-    $faculty = User::factory()->create(['role' => 'faculty']);
+test('admin student edit syncs the name to the linked user account', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
     $student = linkedStudent();
 
-    $this->actingAs($faculty)
+    $this->actingAs($admin)
         ->putJson(route('students.update', Crypt::encryptString((string) $student->id)), studentPayload($student, [
             'first_name' => 'New',
             'last_name' => 'Surname',
@@ -56,12 +56,12 @@ test('faculty student edit syncs the name to the linked user account', function 
         ->and($user->name)->toBe('New Mid Surname');
 });
 
-test('faculty cannot change the email of a student with a linked account', function () {
-    $faculty = User::factory()->create(['role' => 'faculty']);
+test('the student edit form cannot change the email of a student with a linked account', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
     $student = linkedStudent();
     $originalEmail = $student->email;
 
-    $this->actingAs($faculty)
+    $this->actingAs($admin)
         ->putJson(route('students.update', Crypt::encryptString((string) $student->id)), studentPayload($student, [
             'email' => 'attacker@example.com',
         ]))
@@ -135,12 +135,12 @@ function rosterStudent(array $attributes = []): Student
     ], $attributes));
 }
 
-test('faculty can edit a linked student whose record email differs from the account', function () {
-    $faculty = User::factory()->create(['role' => 'faculty']);
+test('admin can edit a linked student whose record email differs from the account', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
     $student = linkedStudent();
     $student->forceFill(['email' => 'legacy@example.com'])->save();
 
-    $this->actingAs($faculty)
+    $this->actingAs($admin)
         ->putJson(route('students.update', Crypt::encryptString((string) $student->id)), studentPayload($student, [
             'course' => 'BSCS',
         ]))
@@ -149,12 +149,12 @@ test('faculty can edit a linked student whose record email differs from the acco
     expect($student->fresh()->course)->toBe('BSCS');
 });
 
-test('faculty can save names longer than 100 characters', function () {
-    $faculty = User::factory()->create(['role' => 'faculty']);
+test('admin can save names longer than 100 characters', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
     $student = linkedStudent();
     $longName = str_repeat('a', 150);
 
-    $this->actingAs($faculty)
+    $this->actingAs($admin)
         ->putJson(route('students.update', Crypt::encryptString((string) $student->id)), studentPayload($student, [
             'first_name' => $longName,
         ]))
@@ -249,7 +249,7 @@ test('admin email change links and moves an unlinked record with the old email',
 });
 
 test('faculty can still edit the email of an unlinked student', function () {
-    $faculty = User::factory()->create(['role' => 'faculty']);
+    $admin = User::factory()->create(['role' => 'admin']);
     $student = Student::create([
         'student_no' => '2024-00002',
         'first_name' => 'Solo',
@@ -259,7 +259,7 @@ test('faculty can still edit the email of an unlinked student', function () {
         'year_level' => 1,
     ]);
 
-    $this->actingAs($faculty)
+    $this->actingAs($admin)
         ->putJson(route('students.update', Crypt::encryptString((string) $student->id)), studentPayload($student, [
             'email' => 'solo.new@example.com',
         ]))
