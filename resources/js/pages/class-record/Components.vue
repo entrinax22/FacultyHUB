@@ -15,6 +15,7 @@ import { computed, onMounted, ref } from 'vue';
 
 import InputError from '@/components/InputError.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
+import CopySetupDialog from '@/components/sections/CopySetupDialog.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -605,7 +606,11 @@ function applyPreset(
                 </div>
             </div>
 
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
+                <CopySetupDialog
+                    :section-id="props.sectionId"
+                    :disabled="components.length === 0"
+                />
                 <Button
                     variant="outline"
                     size="sm"
