@@ -245,8 +245,20 @@ class AIGraderService
         }
     }
 
-    public function createAssignmentDraft(string $documentText): array
+    /** Largest PDF sent with the prompt; base64 must stay within relay limits. */
+    private const DRAFT_MAX_PDF_BYTES = 4 * 1024 * 1024;
+
+    private const DRAFT_FORMAT_RULES = <<<'RULES'
+Formatting rules for "question" and "choice_text":
+- Keep the document's line breaks and indentation exactly, using \n inside JSON strings.
+- Wrap every piece of program code in triple backtick fences, with the code on its own lines.
+- Take the layout from the attached PDF when there is one. Never reformat, fix, or complete the code.
+RULES;
+
+    public function createAssignmentDraft(string $documentText, ?string $pdf = null): array
     {
+        $pdf = $pdf !== null && strlen($pdf) <= self::DRAFT_MAX_PDF_BYTES ? $pdf : null;
+        $formatRules = self::DRAFT_FORMAT_RULES;
         $prompt = <<<PROMPT
 You are an instructional designer. Analyze the following PDF and classify it before creating a draft assignment for a teacher to review.
 
@@ -291,6 +303,8 @@ Classification rules:
 - For "essay" and "code", return an empty questions array and create a useful grading rubric from the document.
 - Do not invent requirements or programming languages that are not supported by the document.
 
+{$formatRules}
+
 PDF TEXT:
 {$documentText}
 PROMPT;
@@ -299,7 +313,8 @@ PROMPT;
             $prompt,
             max($this->maxOutputTokens, self::DRAFT_MAX_OUTPUT_TOKENS),
             null,
-            true
+            true,
+            $pdf
         );
 
         if (($draft['error_code'] ?? null) === 'invalid_response') {
@@ -311,7 +326,8 @@ PROMPT;
                 $retryPrompt,
                 max($this->maxOutputTokens, self::DRAFT_RETRY_MAX_OUTPUT_TOKENS),
                 90,
-                true
+                true,
+                $pdf
             );
         }
 
@@ -320,7 +336,7 @@ PROMPT;
         }
 
         if (empty($draft['questions']) && $this->containsMultipleChoiceOptions($documentText)) {
-            $draft['questions'] = $this->extractMultipleChoiceQuestions($documentText);
+            $draft['questions'] = $this->extractMultipleChoiceQuestions($documentText, $pdf);
 
             if (! empty($draft['questions'])) {
                 $draft['type'] = 'mcq';
@@ -352,8 +368,9 @@ PROMPT;
         return in_array('A', $letters, true) && in_array('B', $letters, true);
     }
 
-    private function extractMultipleChoiceQuestions(string $documentText): array
+    private function extractMultipleChoiceQuestions(string $documentText, ?string $pdf = null): array
     {
+        $formatRules = self::DRAFT_FORMAT_RULES;
         $prompt = <<<PROMPT
 Extract every multiple-choice question from the text below.
 
@@ -370,11 +387,13 @@ Return ONLY a JSON array. Do not summarize, omit, or rewrite questions:
 
 Copy all question and option text faithfully. Include options labelled A, B, C, D or similar. Predict the most likely correct answer from the question and your general knowledge, and set exactly one choice's is_correct value to true for every question. This is a suggested answer for teacher review, not an authoritative answer key.
 
+{$formatRules}
+
 TEXT:
 {$documentText}
 PROMPT;
 
-        $result = $this->call($prompt, 8192);
+        $result = $this->call($prompt, 8192, pdf: $pdf);
 
         return is_array($result) && array_is_list($result) ? $result : [];
     }
@@ -603,7 +622,8 @@ PROMPT;
         string $prompt,
         ?int $maxOutputTokens = null,
         ?int $timeoutSeconds = null,
-        bool $includeErrorCode = false
+        bool $includeErrorCode = false,
+        ?string $pdf = null
     ): array {
         if (! $this->enabled) {
             return $this->providerError('ai_disabled', $includeErrorCode);
@@ -629,7 +649,10 @@ PROMPT;
             $response = GeminiRequest::client($this->apiKey, $timeoutSeconds ?? 60)
                 ->post($url, [
                     'contents' => [
-                        ['parts' => [['text' => $prompt]]],
+                        ['parts' => [
+                            ['text' => $prompt],
+                            ...($pdf === null ? [] : [['inline_data' => ['mime_type' => 'application/pdf', 'data' => base64_encode($pdf)]]]),
+                        ]],
                     ],
                     'generationConfig' => [
                         'temperature' => $this->temperature,

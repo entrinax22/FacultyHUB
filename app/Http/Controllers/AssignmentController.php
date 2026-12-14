@@ -860,7 +860,10 @@ class AssignmentController extends Controller
                 );
             }
 
-            $draft = $ai->createAssignmentDraft($text);
+            $draft = $ai->createAssignmentDraft(
+                $text,
+                $validated['document']->get() ?: null
+            );
 
             if (isset($draft['error'])) {
                 return response()->json([

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check, X } from 'lucide-vue-next';
 import { computed } from 'vue';
+import FormattedText from '@/components/FormattedText.vue';
 
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
@@ -87,7 +88,7 @@ function format(value: number) {
                     {{ QUESTION_TYPE_LABELS[props.question.type] }}
                 </p>
                 <p class="mt-1 font-medium whitespace-pre-line">
-                    {{ props.question.question }}
+                    <FormattedText :text="props.question.question" />
                 </p>
             </div>
             <Badge
@@ -135,9 +136,9 @@ function format(value: number) {
                     aria-label="Incorrect selection"
                 />
                 <span v-else class="size-4 shrink-0" aria-hidden="true" />
-                <span class="min-w-0 flex-1 break-words">{{
-                    choice.choice_text
-                }}</span>
+                <span class="min-w-0 flex-1 break-words"
+                    ><FormattedText :text="choice.choice_text"
+                /></span>
                 <span
                     v-if="choice.is_selected"
                     class="shrink-0 text-xs text-muted-foreground"

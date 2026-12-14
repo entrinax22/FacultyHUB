@@ -12,6 +12,7 @@ import type {
     GradingQuestion,
 } from '@/components/assessment/grading/MixedGradingQuestion.vue';
 import StatusPill from '@/components/assignments/StatusPill.vue';
+import FormattedText from '@/components/FormattedText.vue';
 import InputError from '@/components/InputError.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
@@ -558,7 +559,12 @@ onMounted(() => {
                             <p class="text-sm font-medium">
                                 {{ questionIndex + 1 }}.
 
-                                {{ question.question || '(No question text)' }}
+                                <FormattedText
+                                    :text="
+                                        question.question ||
+                                        '(No question text)'
+                                    "
+                                />
                             </p>
 
                             <span
@@ -606,7 +612,7 @@ onMounted(() => {
                                 <!-- Choice Text -->
 
                                 <span class="flex-1">
-                                    {{ choice.choice_text }}
+                                    <FormattedText :text="choice.choice_text" />
                                 </span>
 
                                 <!-- Correct Label -->

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { nextTick, ref } from 'vue';
+import FormattedText from '@/components/FormattedText.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -146,7 +147,9 @@ async function showQuestion(index: number) {
                     <p
                         class="max-w-4xl text-sm leading-relaxed font-medium break-words whitespace-pre-wrap"
                     >
-                        {{ questions[currentIndex].question }}
+                        <FormattedText
+                            :text="questions[currentIndex].question"
+                        />
                     </p>
 
                     <!-- Mixed: answer keys for text questions -->
@@ -228,7 +231,7 @@ async function showQuestion(index: number) {
                                 {{ String.fromCharCode(65 + choiceIndex) }}
                             </span>
                             <span class="min-w-0 flex-1 break-words">
-                                {{ choice.choice_text }}
+                                <FormattedText :text="choice.choice_text" />
                             </span>
                             <span
                                 v-if="choice.is_correct"

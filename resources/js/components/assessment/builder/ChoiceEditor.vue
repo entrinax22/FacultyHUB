@@ -4,7 +4,7 @@ import { computed } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import type { AssignmentQuestion } from '@/lib/assignmentTypes';
 import { fieldError } from '@/lib/formErrors';
 import type { FormErrors } from '@/lib/formErrors';
@@ -104,7 +104,7 @@ const label = computed(() => `question ${props.index + 1}`);
                 >
                     <Check class="size-4" />
                 </button>
-                <Input
+                <Textarea
                     v-model="choice.choice_text"
                     maxlength="1000"
                     :placeholder="`Choice ${choiceIndex + 1}`"
@@ -117,7 +117,8 @@ const label = computed(() => `question ${props.index + 1}`);
                             ),
                         )
                     "
-                    class="min-w-0 flex-1"
+                    rows="1"
+                    class="min-h-9 min-w-0 flex-1 py-1.5 font-mono whitespace-pre"
                 />
                 <Button
                     v-if="question.choices.length > 2"

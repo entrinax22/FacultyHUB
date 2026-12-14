@@ -6,6 +6,7 @@ import {
     CircleX,
 } from 'lucide-vue-next';
 import { nextTick, ref } from 'vue';
+import FormattedText from '@/components/FormattedText.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -184,7 +185,7 @@ async function showQuestion(index: number) {
 
             <CardContent class="space-y-5 px-4 sm:px-6">
                 <p class="max-w-4xl text-sm leading-relaxed break-words">
-                    {{ questions[currentIndex].question }}
+                    <FormattedText :text="questions[currentIndex].question" />
                 </p>
 
                 <!-- Mixed: identification, enumeration, essay -->
@@ -322,7 +323,7 @@ async function showQuestion(index: number) {
                             {{ choice.is_selected ? '►' : '' }}
                         </span>
                         <span class="min-w-0 flex-1 break-words">
-                            {{ choice.choice_text }}
+                            <FormattedText :text="choice.choice_text" />
                         </span>
                         <span
                             v-if="choice.is_selected"

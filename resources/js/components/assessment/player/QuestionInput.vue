@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import FormattedText from '@/components/FormattedText.vue';
 
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -103,8 +104,8 @@ function setItem(index: number, value: string | number) {
             </span>
             <span
                 class="mt-1 block text-base leading-relaxed font-medium whitespace-pre-line"
-                >{{ props.question.question }}</span
-            >
+                ><FormattedText :text="props.question.question"
+            /></span>
         </legend>
 
         <!-- Multiple choice -->
@@ -132,9 +133,9 @@ function setItem(index: number, value: string | number) {
                         )
                     "
                 />
-                <span class="min-w-0 text-sm break-words">{{
-                    choice.choice_text
-                }}</span>
+                <span class="min-w-0 text-sm break-words"
+                    ><FormattedText :text="choice.choice_text"
+                /></span>
             </label>
         </div>
 
