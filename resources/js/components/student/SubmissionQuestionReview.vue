@@ -47,6 +47,38 @@ function selectedChoice(question: Question) {
     return question.choices.find((choice) => choice.is_selected);
 }
 
+type Choice = Question['choices'][number];
+
+function choiceTile(choice: Choice) {
+    if (!props.answersReleased) {
+        return choice.is_selected ? 'stage-tile-you' : 'stage-tile';
+    }
+
+    if (choice.is_correct === true) {
+        return 'stage-tile-you';
+    }
+
+    return choice.is_selected && choice.is_correct === false
+        ? 'stage-tile-wrong'
+        : 'stage-tile';
+}
+
+/** Says in words what the card colour shows. */
+function choiceNote(choice: Choice) {
+    const verdict =
+        props.answersReleased && choice.is_correct !== null
+            ? choice.is_correct
+                ? 'Correct'
+                : choice.is_selected
+                  ? 'Incorrect'
+                  : ''
+            : '';
+
+    return [choice.is_selected ? 'Your answer' : '', verdict]
+        .filter(Boolean)
+        .join(', ');
+}
+
 function hasTextAnswer(question: Question) {
     const answer = question.answer;
 
@@ -184,9 +216,11 @@ async function showQuestion(index: number) {
             </CardHeader>
 
             <CardContent class="space-y-5 px-4 sm:px-6">
-                <p class="max-w-4xl text-sm leading-relaxed break-words">
+                <div
+                    class="rounded-2xl bg-background/70 px-4 py-6 text-center text-lg leading-relaxed font-semibold break-words sm:px-8 sm:text-xl [&_code]:text-sm"
+                >
                     <FormattedText :text="questions[currentIndex].question" />
-                </p>
+                </div>
 
                 <!-- Mixed: identification, enumeration, essay -->
                 <div
@@ -289,68 +323,30 @@ async function showQuestion(index: number) {
                 <div v-else class="space-y-2">
                     <p
                         v-if="questions[currentIndex].multiple_answers"
-                        class="text-xs text-muted-foreground"
+                        class="text-center text-xs text-muted-foreground"
                     >
                         More than one answer could be selected.
                     </p>
-                    <div
-                        v-for="choice in questions[currentIndex].choices"
-                        :key="choice.id"
-                        class="flex min-w-0 items-start gap-2 rounded-lg border px-3 py-2.5 text-sm"
-                        :class="{
-                            'border-green-200 bg-green-50 text-green-900 dark:border-green-800 dark:bg-green-950 dark:text-green-100':
-                                props.answersReleased &&
-                                choice.is_correct === true,
-                            'border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100':
-                                props.answersReleased &&
-                                choice.is_selected &&
-                                choice.is_correct === false,
-                            'border-primary/30 bg-primary/5 text-slate-900 dark:text-slate-100':
-                                !props.answersReleased && choice.is_selected,
-                            'border-muted':
-                                props.answersReleased &&
-                                choice.is_correct !== true &&
-                                !(
-                                    choice.is_selected &&
-                                    choice.is_correct === false
-                                ),
-                        }"
-                    >
-                        <span
-                            class="w-4 shrink-0 text-xs font-semibold"
-                            aria-hidden="true"
+                    <ul class="grid gap-4 sm:grid-cols-2">
+                        <li
+                            v-for="choice in questions[currentIndex].choices"
+                            :key="choice.id"
+                            class="flex min-h-28 min-w-0 flex-col items-center justify-center gap-2 rounded-xl px-4 py-5 text-center text-white"
+                            :class="choiceTile(choice)"
                         >
-                            {{ choice.is_selected ? '►' : '' }}
-                        </span>
-                        <span class="min-w-0 flex-1 break-words">
-                            <FormattedText :text="choice.choice_text" />
-                        </span>
-                        <span
-                            v-if="choice.is_selected"
-                            class="shrink-0 text-xs font-medium"
-                        >
-                            Your answer
-                        </span>
-                        <span
-                            v-if="
-                                props.answersReleased &&
-                                choice.is_correct === true
-                            "
-                            class="shrink-0 text-xs font-medium text-green-600 dark:text-green-400"
-                        >
-                            Correct
-                        </span>
-                        <span
-                            v-else-if="
-                                props.answersReleased &&
-                                choice.is_selected &&
-                                choice.is_correct === false
-                            "
-                            class="shrink-0 text-xs font-medium text-red-600 dark:text-red-400"
-                        >
-                            Incorrect
-                        </span>
-                    </div>
+                            <span
+                                class="max-w-full min-w-0 text-base font-semibold break-words [&_code]:text-sm"
+                            >
+                                <FormattedText :text="choice.choice_text" />
+                            </span>
+                            <span
+                                v-if="choiceNote(choice)"
+                                class="rounded-full bg-black/25 px-3 py-0.5 text-xs font-semibold text-white"
+                            >
+                                {{ choiceNote(choice) }}
+                            </span>
+                        </li>
+                    </ul>
                 </div>
 
                 <div
@@ -411,7 +407,7 @@ async function showQuestion(index: number) {
             <CardContent class="space-y-3 px-4 sm:px-5">
                 <nav aria-label="Question navigator">
                     <div
-                        class="grid max-h-64 grid-cols-5 gap-2 overflow-y-auto pr-1 sm:grid-cols-8 lg:grid-cols-4"
+                        class="grid max-h-64 grid-cols-5 gap-2 overflow-y-auto p-1 sm:grid-cols-8 lg:grid-cols-4"
                     >
                         <Button
                             v-for="(question, index) in questions"

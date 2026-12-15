@@ -337,7 +337,9 @@
         hsl(142 30% 13%);
 }
 
-.choice-card {
+/* .choice-card can be picked; .stage-tile only shows something. */
+.choice-card,
+.stage-tile {
     background: linear-gradient(180deg, hsl(142 27% 38%), hsl(142 34% 23%));
     box-shadow:
         inset 0 1px 0 hsl(80 40% 90% / 0.25),
@@ -348,9 +350,29 @@
     filter: brightness(1.12);
 }
 
-.choice-card:has(:checked) {
+.choice-card:has(:checked),
+.stage-tile-you {
     background: linear-gradient(180deg, hsl(74 74% 87%), hsl(80 52% 73%));
     color: hsl(142 40% 11%);
+}
+
+/* The stage centres text, but code keeps its own left edge and indentation. */
+.exam-stage .formatted-block {
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+    text-align: left;
+}
+
+/* Code on a card takes the card's text colour, including the lime one. */
+.exam-stage :is(.choice-card, .stage-tile, .stage-tile-you) code {
+    background: hsl(0 0% 0% / 0.14);
+    border-color: currentColor;
+    color: inherit;
+}
+
+.stage-tile-wrong {
+    background: linear-gradient(180deg, hsl(0 52% 44%), hsl(0 58% 28%));
 }
 
 .choice-card:has(:focus-visible) {

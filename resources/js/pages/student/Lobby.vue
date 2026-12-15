@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import axios from 'axios';
+import { ArrowLeft } from 'lucide-vue-next';
 import { ref } from 'vue';
 
 import LobbyAvatar from '@/components/LobbyAvatar.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useFocusMode } from '@/composables/useFocusMode';
 import { showApiError, showApiToast } from '@/lib/flashToast';
 import { usePolling } from '@/lib/lobby';
 
@@ -22,6 +24,8 @@ const nickname = ref('');
 const avatar = ref('');
 const saving = ref(false);
 let leaving = false;
+
+useFocusMode(ref(true));
 
 usePolling(async () => {
     if (leaving) {
@@ -75,25 +79,67 @@ async function save() {
 <template>
     <Head :title="`Lobby — ${assignment.title}`" />
 
-    <div class="flex flex-1 flex-col gap-5 p-3 sm:p-5 lg:p-8">
-        <header class="text-center">
-            <p class="text-sm text-muted-foreground">
-                {{ assignment.section }}
-            </p>
-            <h1 class="text-2xl font-bold break-words">
-                {{ assignment.title }}
-            </h1>
-            <p class="mt-1 text-sm" role="status">
-                Waiting for your teacher to start · {{ players.length }} in the
-                lobby
-            </p>
-        </header>
-
+    <div class="dark exam-stage flex min-h-dvh w-full flex-col">
         <div
-            class="grid gap-5 lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)] lg:items-start"
+            class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-3 sm:p-5"
         >
+            <div>
+                <Button variant="outline" size="icon" as-child class="size-9">
+                    <Link href="/my-sections">
+                        <ArrowLeft class="size-4" />
+                        <span class="sr-only">Back to my classes</span>
+                    </Link>
+                </Button>
+            </div>
+
+            <header class="flex flex-col items-center text-center">
+                <p
+                    class="relative z-10 -mb-3 rounded-full bg-background px-4 py-1 text-sm font-bold text-primary tabular-nums"
+                    role="status"
+                >
+                    {{ players.length }} in the lobby
+                </p>
+                <div
+                    class="w-full rounded-2xl bg-background/70 px-5 pt-7 pb-6 sm:px-8"
+                >
+                    <h1 class="text-2xl font-bold break-words sm:text-3xl">
+                        {{ assignment.title }}
+                    </h1>
+                    <p class="mt-2 text-sm text-muted-foreground">
+                        {{ assignment.section }}
+                    </p>
+                    <p class="mt-3 font-semibold">
+                        Waiting for your teacher to start
+                    </p>
+                </div>
+            </header>
+
+            <ul class="flex flex-wrap justify-center gap-4">
+                <li
+                    v-for="(player, index) in players"
+                    :key="index"
+                    class="flex w-28 flex-col items-center gap-1 rounded-xl p-3 text-white sm:w-32"
+                    :class="player.you ? 'stage-tile-you' : 'stage-tile'"
+                >
+                    <LobbyAvatar
+                        :name="player.avatar"
+                        class="size-16 motion-safe:animate-bounce sm:size-20"
+                        :style="{
+                            animationDelay: `${(index % 6) * 150}ms`,
+                            animationDuration: '2s',
+                        }"
+                    />
+                    <span
+                        class="w-full truncate text-center text-sm font-semibold"
+                    >
+                        {{ player.nickname }}
+                    </span>
+                    <span v-if="player.you" class="text-xs">You</span>
+                </li>
+            </ul>
+
             <form
-                class="mx-auto w-full max-w-xl space-y-3 rounded-2xl border bg-card p-4"
+                class="mx-auto mt-auto w-full max-w-xl space-y-3 rounded-2xl border bg-card p-4"
                 @submit.prevent="save"
             >
                 <fieldset>
@@ -108,7 +154,7 @@ async function save() {
                             class="rounded-xl border-2 p-1"
                             :class="
                                 avatar === option
-                                    ? 'border-primary bg-primary/10'
+                                    ? 'border-primary bg-primary/20'
                                     : 'border-transparent'
                             "
                             :aria-pressed="avatar === option"
@@ -135,29 +181,6 @@ async function save() {
                     </Button>
                 </div>
             </form>
-
-            <ul class="flex flex-wrap justify-center gap-3 lg:justify-start">
-                <li
-                    v-for="(player, index) in players"
-                    :key="index"
-                    class="flex w-28 flex-col items-center gap-1 rounded-2xl border bg-card p-3"
-                    :class="player.you ? 'border-primary' : ''"
-                >
-                    <LobbyAvatar
-                        :name="player.avatar"
-                        class="size-16 motion-safe:animate-bounce"
-                        :style="{
-                            animationDelay: `${(index % 6) * 150}ms`,
-                            animationDuration: '2s',
-                        }"
-                    />
-                    <span
-                        class="w-full truncate text-center text-sm font-medium"
-                    >
-                        {{ player.nickname }}
-                    </span>
-                </li>
-            </ul>
         </div>
     </div>
 </template>
