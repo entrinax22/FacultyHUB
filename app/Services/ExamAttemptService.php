@@ -45,6 +45,9 @@ class ExamAttemptService
     /** Least time a reopened attempt gets back. */
     public const MIN_REOPEN_MINUTES = 5;
 
+    /** How long a reopened attempt waits for the student to come back. */
+    public const REOPEN_WAIT_HOURS = 24;
+
     public function __construct(private MixedAssessmentGrader $mixed) {}
 
     /*
@@ -538,8 +541,9 @@ class ExamAttemptService
     /**
      * Teacher undo of a submission made by accident: the answers go back to
      * being the saved draft, the score is removed, and a timed attempt gets
-     * the time it had left (at least MIN_REOPEN_MINUTES). The removed result
-     * is kept in the activity log. Returns an error message, or null.
+     * the time it had left (at least MIN_REOPEN_MINUTES), counted from when
+     * the student opens it again (see resumeReopened()). The removed result is
+     * kept in the activity log. Returns an error message, or null.
      */
     public function reopen(Submission $submission, int $teacherId): ?string
     {
@@ -568,13 +572,14 @@ class ExamAttemptService
             }
 
             $expiresAt = null;
+            $left = null;
 
             if ($locked->expires_at !== null) {
                 $left = max(
                     self::MIN_REOPEN_MINUTES * 60,
                     (int) $locked->submitted_at->diffInSeconds($locked->expires_at)
                 );
-                $expiresAt = now()->addSeconds($left);
+                $expiresAt = now()->addHours(self::REOPEN_WAIT_HOURS);
 
                 if ($assignment->due_date?->lessThan($expiresAt)) {
                     $expiresAt = $assignment->due_date;
@@ -585,6 +590,7 @@ class ExamAttemptService
                 'event_type' => 'attempt_reopened',
                 'metadata' => [
                     'by' => $teacherId,
+                    'seconds_left' => $left,
                     'submitted_at' => $locked->submitted_at?->toIso8601String(),
                     'answers' => $locked->answers,
                     'content' => $locked->content,
@@ -618,6 +624,34 @@ class ExamAttemptService
             $submission->setRawAttributes($locked->getAttributes(), true);
 
             return null;
+        });
+    }
+
+    /**
+     * Starts the clock of a reopened attempt when the student opens it, so it
+     * cannot run out (and be submitted) before they know it was reopened.
+     */
+    public function resumeReopened(Submission $submission): void
+    {
+        if ($submission->finalized_at !== null || $submission->reopenedSeconds() === null) {
+            return;
+        }
+
+        DB::transaction(function () use ($submission) {
+            $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->firstOrFail();
+            $left = $locked->reopenedSeconds();
+
+            if ($locked->finalized_at === null && $locked->expires_at !== null && $left !== null) {
+                $expiresAt = now()->addSeconds($left);
+
+                if ($expiresAt->lessThan($locked->expires_at)) {
+                    $locked->forceFill(['expires_at' => $expiresAt])->save();
+                }
+
+                $locked->proctoringEvents()->create(['event_type' => 'attempt_resumed']);
+            }
+
+            $submission->setRawAttributes($locked->getAttributes(), true);
         });
     }
 

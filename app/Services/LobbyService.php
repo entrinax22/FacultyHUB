@@ -21,6 +21,8 @@ class LobbyService
     /** Share of the points that counts as passing when none is set. */
     private const DEFAULT_PASSING = 0.75;
 
+    public const LAST_WARNING = 'One more violation will submit your exam automatically. Stay on this page.';
+
     public const LIMIT_WARNING = 'You reached the violation limit. Your teacher has been notified.';
 
     public function __construct(private ExamAttemptService $attempts) {}
@@ -35,6 +37,30 @@ class LobbyService
         $participant->update(['last_seen_at' => now()]);
 
         return $participant;
+    }
+
+    /**
+     * Why a student cannot start yet: 'closed' (required lobby not opened),
+     * 'waiting', 'ended' or 'excluded' (not picked for the make-up). Null when
+     * the assessment page applies: may start, has started, or is past due.
+     */
+    public function waitReason(Assignment $assignment, ?Submission $submission, int $studentId): ?string
+    {
+        if ($submission?->started_at || $submission?->finalized_at || $assignment->isPastDue()) {
+            return null;
+        }
+
+        $session = $assignment->lobby;
+
+        if (! $session) {
+            return $assignment->requires_lobby ? 'closed' : null;
+        }
+
+        return match (true) {
+            $session->state() !== AssessmentSession::RUNNING => $session->state(),
+            ! $session->admits($studentId) => 'excluded',
+            default => null,
+        };
     }
 
     /** Eager load for violations(), leaving the other events in the database. */
@@ -79,7 +105,13 @@ class LobbyService
 
         $participant = $this->join($session, $submission->student_id);
 
-        if ($this->violations($submission) - $participant->forgiven_violations < $session->violation_limit) {
+        $left = $session->violation_limit - ($this->violations($submission) - $participant->forgiven_violations);
+
+        if ($left > 0) {
+            if ($left === 1 && $session->violation_action === 'submit') {
+                $participant->messages()->firstOrCreate(['body' => self::LAST_WARNING]);
+            }
+
             return;
         }
 

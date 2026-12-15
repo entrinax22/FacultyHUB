@@ -81,6 +81,14 @@ class Submission extends Model
         return $event?->event_type === 'auto_submitted' ? ($event->metadata['reason'] ?? null) : null;
     }
 
+    /** Seconds a reopened attempt gets once the student returns; null after that. */
+    public function reopenedSeconds(): ?int
+    {
+        $event = $this->latestEvent(['attempt_reopened', 'attempt_resumed']);
+
+        return $event?->event_type === 'attempt_reopened' ? ($event->metadata['seconds_left'] ?? null) : null;
+    }
+
     private function latestEvent(array $types): ?ProctoringEvent
     {
         return $this->relationLoaded('proctoringEvents')

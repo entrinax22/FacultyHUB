@@ -156,8 +156,17 @@ test('the violation limit can submit the attempt automatically', function () {
     $submission = monitoredLobby($this, 'submit');
     leaveTab($this, $submission);
     expect(Submission::first()->finalized_at)->toBeNull();
+    $this->postJson(route('assignments.lobby.ping', $this->id))
+        ->assertJsonPath('data.warnings.0.body', App\Services\LobbyService::LAST_WARNING);
     leaveTab($this, $submission);
     expect(Submission::first()->finalized_at)->not->toBeNull();
+
+    // The submissions table counts like the lobby board and says why it closed.
+    Submission::first()->proctoringEvents()->create(['event_type' => 'window_resized']);
+    $this->actingAs($this->room['faculty'])
+        ->getJson(route('assignments.submissions.data', $this->id))->assertOk()
+        ->assertJsonPath('data.0.proctoring_alerts_count', 2)
+        ->assertJsonPath('data.0.closed_reason', 'violation_limit_reached');
 });
 
 test('another teacher cannot act on a participant', function () {

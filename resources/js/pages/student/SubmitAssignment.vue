@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
     ArrowLeft,
@@ -102,7 +102,6 @@ type Exam = {
     draft_saved_at?: string | null;
     grace_seconds?: number;
     lobby?: LobbySnapshot | null;
-    lobby_excluded?: boolean;
 };
 
 type MonitorEvent =
@@ -904,6 +903,18 @@ async function startExam() {
         }
     } catch (error) {
         showApiError(error);
+
+        // Opened before the lobby was: wait there instead of at the terms.
+        if (
+            axios.isAxiosError(error) &&
+            error.response?.data?.data?.lobby === true
+        ) {
+            if (document.fullscreenElement) {
+                void document.exitFullscreen().catch(() => undefined);
+            }
+
+            router.visit(`/assignments/${assignment.value.id}/submit`);
+        }
     } finally {
         startingExam.value = false;
     }
@@ -915,10 +926,14 @@ async function startExam() {
 |--------------------------------------------------------------------------
 */
 
+let askingCamera = false;
+
 async function checkCameraPermission() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         return null;
     }
+
+    askingCamera = true;
 
     try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -931,6 +946,8 @@ async function checkCameraPermission() {
         return true;
     } catch {
         return false;
+    } finally {
+        askingCamera = false;
     }
 }
 
@@ -1215,13 +1232,44 @@ async function requestFullscreen(): Promise<boolean> {
 |--------------------------------------------------------------------------
 */
 
+/*
+ * A notification, a permission prompt or the phone's status bar takes focus
+ * for a moment while the exam stays on screen. Only a lasting loss of focus
+ * counts; leaving the tab is reported at once by visibilitychange.
+ */
+const BLUR_MS = 2000;
+let blurTimer: number | undefined;
+
+function cancelBlur() {
+    window.clearTimeout(blurTimer);
+    blurTimer = undefined;
+}
+
 function handleWindowBlur() {
-    reportEvent('tab_hidden', {
-        source: 'window_blur',
-    });
+    if (askingCamera) {
+        return;
+    }
+
+    cancelBlur();
+    blurTimer = window.setTimeout(() => {
+        blurTimer = undefined;
+
+        if (!document.hidden && !document.hasFocus()) {
+            reportEvent('tab_hidden', {
+                source: 'window_blur',
+            });
+        }
+    }, BLUR_MS);
 }
 
 function handleWindowFocus() {
+    // Back before it counted, so there is no return to report either.
+    if (blurTimer !== undefined) {
+        cancelBlur();
+
+        return;
+    }
+
     reportEvent('tab_visible', {
         source: 'window_focus',
     });
@@ -1373,6 +1421,7 @@ function detachMonitoring() {
     }
 
     monitoringAttached = false;
+    cancelBlur();
 
     document.removeEventListener('visibilitychange', handleVisibilityChange);
 
@@ -1750,7 +1799,7 @@ onBeforeUnmount(() => {
 
                 <!-- Accept Terms -->
                 <div
-                    v-if="!examStarted"
+                    v-if="!examStarted && !isPastDue"
                     class="space-y-5 px-4 py-5 sm:px-6 sm:py-6"
                 >
                     <div class="rounded-xl border bg-muted/30 p-4">
@@ -1800,23 +1849,10 @@ onBeforeUnmount(() => {
                         </span>
                     </label>
 
-                    <p
-                        v-if="exam?.lobby_excluded"
-                        class="rounded-xl border border-amber-500 p-4 text-sm"
-                        role="alert"
-                    >
-                        This make-up session is only for students your teacher
-                        selected.
-                    </p>
-
                     <Button
                         type="button"
                         class="w-full sm:w-auto"
-                        :disabled="
-                            !termsAccepted ||
-                            startingExam ||
-                            exam?.lobby_excluded
-                        "
+                        :disabled="!termsAccepted || startingExam"
                         @click="startExam"
                     >
                         {{
@@ -1829,7 +1865,7 @@ onBeforeUnmount(() => {
 
                 <!-- Active Exam -->
                 <div
-                    v-else
+                    v-else-if="examStarted"
                     class="space-y-3"
                     :class="answering ? '' : 'px-4 py-4 sm:px-6'"
                 >

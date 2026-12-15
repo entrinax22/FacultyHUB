@@ -40,6 +40,7 @@ import {
     submissionStatus,
 } from '@/lib/assignmentDisplay';
 import { toggleEligibleSelection } from '@/lib/bulkSelection';
+import { closedReasonText } from '@/lib/closedReason';
 import { showApiError, showApiToast, showApiWarning } from '@/lib/flashToast';
 import { sanitizeRichText } from '@/lib/richText';
 
@@ -160,6 +161,7 @@ type Submission = {
     ai_feedback: AiFeedback | null;
 
     retake_request: string | null;
+    closed_reason: string | null;
 
     proctoring_events: ProctoringEvent[];
 
@@ -633,6 +635,7 @@ function eventLabel(eventType: string): string {
                 retake_requested: 'Retake requested',
                 retake_declined: 'Retake declined',
                 attempt_reopened: 'Attempt reopened by teacher',
+                attempt_resumed: 'Student returned to the reopened attempt',
             } as Record<string, string>
         )[eventType] ?? eventType
     );
@@ -1378,7 +1381,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                     <template #cell-proctoring_alerts="{ row }">
                         <div class="text-center">
                             <Button
-                                v-if="row.proctoring_alerts_count > 0"
+                                v-if="row.proctoring_events.length > 0"
                                 variant="outline"
                                 size="sm"
                                 class="text-amber-700 dark:text-amber-300"
@@ -1386,7 +1389,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                 @click="toggleAlerts(row.id)"
                             >
                                 {{ row.proctoring_alerts_count }}
-                                alert{{
+                                violation{{
                                     row.proctoring_alerts_count === 1 ? '' : 's'
                                 }}
                             </Button>
@@ -1502,7 +1505,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                     <button
                                         v-if="
                                             isMonitored &&
-                                            row.proctoring_alerts_count > 0
+                                            row.proctoring_events.length > 0
                                         "
                                         type="button"
                                         class="font-medium text-amber-700 underline underline-offset-2 dark:text-amber-300"
@@ -1512,7 +1515,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                         @click="toggleAlerts(row.id)"
                                     >
                                         {{ row.proctoring_alerts_count }}
-                                        alert{{
+                                        violation{{
                                             row.proctoring_alerts_count === 1
                                                 ? ''
                                                 : 's'
@@ -1522,6 +1525,12 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                 <p class="text-xs text-muted-foreground">
                                     Submitted
                                     {{ formatDateTime(row.submitted_at) }}
+                                </p>
+                                <p
+                                    v-if="closedReasonText(row.closed_reason)"
+                                    class="text-xs font-medium text-amber-700 dark:text-amber-300"
+                                >
+                                    {{ closedReasonText(row.closed_reason) }}
                                 </p>
                                 <div
                                     v-if="row.retake_request !== null"
@@ -1573,7 +1582,20 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                         {{ sub.student.first_name }}
                                     </p>
                                     <p class="text-xs text-muted-foreground">
-                                        Latest recorded events for this student.
+                                        Every recorded event. Violations are tab
+                                        switches, leaving fullscreen, and copy,
+                                        cut or paste; events seconds apart count
+                                        once, the same as in the lobby.
+                                    </p>
+                                    <p
+                                        v-if="
+                                            closedReasonText(sub.closed_reason)
+                                        "
+                                        class="mt-1 text-sm font-medium"
+                                    >
+                                        {{
+                                            closedReasonText(sub.closed_reason)
+                                        }}
                                     </p>
                                 </div>
                                 <Button
