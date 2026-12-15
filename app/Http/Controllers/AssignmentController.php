@@ -980,6 +980,10 @@ class AssignmentController extends Controller
             'allow_question_skipping' =>
                 ['required', 'boolean'],
 
+            // Left out, an edit keeps the stored setting.
+            'shuffle_questions' => 'sometimes|boolean',
+            'shuffle_choices' => 'sometimes|boolean',
+
             'questions' =>
                 'nullable|array',
 
@@ -1510,6 +1514,9 @@ class AssignmentController extends Controller
 
             'allow_question_skipping' =>
                 (bool) $assignment->allow_question_skipping,
+
+            'shuffle_questions' => (bool) $assignment->shuffle_questions,
+            'shuffle_choices' => (bool) $assignment->shuffle_choices,
 
             'submissions_count' =>
                 $assignment->submissions_count ?? 0,

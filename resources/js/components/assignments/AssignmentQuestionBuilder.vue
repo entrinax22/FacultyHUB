@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { confirmAction } from '@/composables/useConfirmDialog';
 import type { AssignmentQuestion } from '@/lib/assignmentTypes';
+import { withReference } from '@/lib/questionReference';
 
 const questions = defineModel<AssignmentQuestion[]>({ required: true });
 
@@ -41,6 +42,13 @@ async function removeQuestion(index: number) {
     }
 
     questions.value.splice(index, 1);
+}
+
+function referenceCopy(index: number) {
+    return withReference(
+        questions.value[index - 1]?.question ?? '',
+        questions.value[index].question,
+    );
 }
 
 function addChoice(questionIndex: number) {
@@ -98,7 +106,9 @@ function setCorrect(questionIndex: number, choiceIndex: number) {
                     <Textarea
                         :id="'question_' + questionIndex"
                         v-model="question.question"
-                        :rows="Math.max(2, question.question.split('\n').length)"
+                        :rows="
+                            Math.max(2, question.question.split('\n').length)
+                        "
                         :placeholder="'Question ' + (questionIndex + 1)"
                         required
                         class="field-sizing-content min-h-[60px]"
@@ -115,6 +125,27 @@ function setCorrect(questionIndex: number, choiceIndex: number) {
                             props.errors[`questions.${questionIndex}.question`]
                         "
                     />
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <p class="text-xs text-muted-foreground">
+                            Wrap code in ``` lines to keep its layout.
+                        </p>
+                        <Button
+                            v-if="
+                                referenceCopy(questionIndex) !==
+                                question.question
+                            "
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            @click="
+                                question.question = referenceCopy(questionIndex)
+                            "
+                        >
+                            Copy reference from question above
+                        </Button>
+                    </div>
                     <div class="flex items-center gap-2">
                         <Label class="text-xs text-muted-foreground"
                             >Points:</Label

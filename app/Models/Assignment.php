@@ -13,6 +13,8 @@ class Assignment extends Model
         'duration_minutes',
         'proctoring_enabled',
         'allow_question_skipping',
+        'shuffle_questions',
+        'shuffle_choices',
         'plagiarism_published_run_id',
     ];
 
@@ -25,6 +27,8 @@ class Assignment extends Model
         'duration_minutes' => 'integer',
         'proctoring_enabled' => 'boolean',
         'allow_question_skipping' => 'boolean',
+        'shuffle_questions' => 'boolean',
+        'shuffle_choices' => 'boolean',
     ];
 
     public function section()

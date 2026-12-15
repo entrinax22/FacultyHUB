@@ -168,6 +168,7 @@ async function remove(index: number) {
                 v-model="questions[index]"
                 :index="index"
                 :total="questions.length"
+                :previous="questions[index - 1]?.question"
                 :errors="props.errors"
                 @move-up="move(index, -1)"
                 @move-down="move(index, 1)"

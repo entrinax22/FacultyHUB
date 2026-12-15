@@ -350,6 +350,8 @@ const SCHEDULE_FIELDS = [
     'duration_minutes',
     'proctoring_enabled',
     'allow_question_skipping',
+    'shuffle_questions',
+    'shuffle_choices',
 ];
 
 const QUESTION_FIELDS = ['rubric', 'max_score', 'passing_score'];

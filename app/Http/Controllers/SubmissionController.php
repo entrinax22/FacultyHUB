@@ -12,6 +12,7 @@ use App\Models\Student;
 use App\Models\Submission;
 use App\Services\ExamAttemptService;
 use App\Services\LobbyService;
+use App\Services\QuestionShuffler;
 use App\Services\StudentNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -71,6 +72,8 @@ class SubmissionController extends Controller
             'section.semester',
             'questions.choices',
         ]);
+
+        app(QuestionShuffler::class)->apply($assignment, $student->id);
 
         $isTimedExam = $assignment->isTimedExam();
 
@@ -324,6 +327,7 @@ class SubmissionController extends Controller
             // them now so the student page can continue without a reload,
             // which would exit browser fullscreen.
             $assignment->load('questions.choices');
+            app(QuestionShuffler::class)->apply($assignment, $student->id);
             $studentAssignment = $this->transformAssignmentForStudent($assignment);
 
             return response()->json([
@@ -886,6 +890,9 @@ class SubmissionController extends Controller
             'aiFeedback',
             'assignment.questions.choices',
         ]);
+
+        // The result lists questions in the order the student answered them.
+        app(QuestionShuffler::class)->apply($submission->assignment, $student->id);
 
         $answersReleased =
             $this->answersReleasedFor($submission);
