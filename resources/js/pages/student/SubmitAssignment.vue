@@ -20,6 +20,7 @@ import SubmitReviewDialog from '@/components/assessment/player/SubmitReviewDialo
 import LobbyWatch from '@/components/student/LobbyWatch.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { confirmAction } from '@/composables/useConfirmDialog';
 import { useExamDraft } from '@/composables/useExamDraft';
 import { useFocusMode } from '@/composables/useFocusMode';
 import { assignmentTypeLabel, formatDateTime } from '@/lib/assignmentDisplay';
@@ -552,6 +553,20 @@ function formatRemainingTime() {
 
 async function submitEssayCode() {
     if (submitting.value || blocked.value) {
+        return;
+    }
+
+    const confirmed = await confirmAction({
+        title: 'Submit your answer?',
+        message: props.exam
+            ? 'You can submit only once. Check your work before continuing.'
+            : 'Your instructor will receive this version.',
+        confirmText: 'Submit',
+        initialFocus: 'cancel',
+    });
+
+    // Time may have run out, or the attempt been locked, while asking.
+    if (!confirmed || submitting.value || blocked.value || timeExpired.value) {
         return;
     }
 
@@ -1424,8 +1439,12 @@ onBeforeUnmount(() => {
     <Head :title="`Submit — ${assignment.title}`" />
 
     <div
-        class="w-full min-w-0 flex-1 bg-muted/20"
-        :class="answering ? 'flex min-h-dvh flex-col' : 'min-h-full'"
+        class="w-full min-w-0 flex-1"
+        :class="
+            answering
+                ? 'dark exam-stage flex min-h-dvh flex-col'
+                : 'min-h-full bg-muted/20'
+        "
     >
         <!-- ==========================================================
              ANSWERING: TOP BAR
@@ -1455,7 +1474,7 @@ onBeforeUnmount(() => {
                     </h1>
                     <p class="text-xs text-muted-foreground sm:text-sm">
                         {{
-                            `Question ${currentQuestionIndex + 1} of ${assignment.questions.length} · ${answeredCount} answered`
+                            `${answeredCount} of ${assignment.questions.length} answered`
                         }}
                     </p>
                 </div>
@@ -1475,6 +1494,18 @@ onBeforeUnmount(() => {
                     <span class="sr-only">Time remaining</span>
                     {{ formatRemainingTime() }}
                 </p>
+
+                <Button
+                    v-if="!isLastQuestion"
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    class="shrink-0"
+                    :disabled="submitting || timeExpired || blocked"
+                    @click="openReview"
+                >
+                    Finish
+                </Button>
             </div>
             <div
                 class="mt-2 h-1 overflow-hidden rounded-full bg-muted"
@@ -1491,7 +1522,11 @@ onBeforeUnmount(() => {
 
         <div
             class="flex w-full flex-col gap-5 p-3 sm:p-5"
-            :class="answering ? 'flex-1' : 'mx-auto max-w-6xl sm:gap-6 lg:p-8'"
+            :class="
+                answering
+                    ? 'mx-auto max-w-screen-2xl flex-1'
+                    : 'mx-auto max-w-6xl sm:gap-6 lg:p-8'
+            "
         >
             <!-- ==========================================================
                  HEADER
@@ -1590,7 +1625,7 @@ onBeforeUnmount(() => {
             =========================================================== -->
             <details
                 class="group rounded-2xl border bg-card shadow-sm"
-                :open="!examStarted"
+                :open="!answering && !examStarted"
             >
                 <summary
                     class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-6 [&::-webkit-details-marker]:hidden"
@@ -1796,7 +1831,27 @@ onBeforeUnmount(() => {
                         </Button>
                     </div>
 
+                    <p
+                        v-if="answering && exam.proctoring_enabled"
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{
+                            monitoringActive
+                                ? 'Monitoring active: tab, window, fullscreen, clipboard, and resize activity is being recorded.'
+                                : 'Monitoring is initializing...'
+                        }}
+                    </p>
+                    <p
+                        v-if="answering && eventDeliveryError"
+                        class="text-xs font-medium text-red-400"
+                    >
+                        Monitoring connection interrupted. Events will be
+                        retried automatically. Keep this page open and notify
+                        your instructor if the problem continues.
+                    </p>
+
                     <div
+                        v-if="!answering"
                         class="flex items-start gap-3 rounded-xl bg-muted/30 p-4"
                     >
                         <CheckCircle2
@@ -2071,7 +2126,7 @@ onBeforeUnmount(() => {
             =========================================================== -->
             <div
                 v-else-if="isQuestionBased && (!exam || examStarted)"
-                class="min-w-0 space-y-4"
+                class="flex min-w-0 flex-1 flex-col gap-4"
             >
                 <p
                     v-if="navigationError"
@@ -2087,7 +2142,7 @@ onBeforeUnmount(() => {
                     v-show="!blocked"
                     id="question-panel"
                     tabindex="-1"
-                    class="min-w-0 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm focus:outline-none sm:p-6"
+                    class="flex min-w-0 flex-1 flex-col pb-1 focus:outline-none"
                     :aria-label="`Question ${currentQuestionIndex + 1} of ${assignment.questions.length}`"
                 >
                     <QuestionInput
@@ -2096,13 +2151,18 @@ onBeforeUnmount(() => {
                         :question="currentQuestion"
                         :number="currentQuestionIndex + 1"
                         :disabled="timeExpired || submitting || blocked"
+                        :total="assignment.questions.length"
+                        stage
                         @update:model-value="
                             setAnswer(currentQuestion.id, $event)
                         "
                     />
                 </section>
 
-                <p v-if="!exam" class="text-xs text-muted-foreground">
+                <p
+                    v-if="!exam"
+                    class="text-center text-xs text-muted-foreground"
+                >
                     Your answers are kept on this device until you submit.
                 </p>
 
@@ -2134,17 +2194,9 @@ onBeforeUnmount(() => {
                 Previous
             </Button>
 
-            <template v-if="!isLastQuestion">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    :disabled="submitting || timeExpired || blocked"
-                    @click="openReview"
-                >
-                    Review and submit
-                </Button>
-                <Button type="button" @click="nextQuestion">Next</Button>
-            </template>
+            <Button v-if="!isLastQuestion" type="button" @click="nextQuestion">
+                Next
+            </Button>
             <Button
                 v-else
                 type="button"

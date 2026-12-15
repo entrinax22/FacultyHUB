@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -38,6 +38,13 @@ const unanswered = computed(() =>
 const blocked = computed(
     () => Boolean(props.requireAll) && unanswered.value.length > 0,
 );
+
+/* A second tap on the same spot must not be able to submit. */
+const sure = ref(false);
+
+watch(open, () => {
+    sure.value = false;
+});
 
 function goTo(index: number) {
     open.value = false;
@@ -104,6 +111,18 @@ function goTo(index: number) {
                         </ul>
                     </div>
                 </template>
+
+                <label
+                    v-if="!blocked"
+                    class="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+                >
+                    <input
+                        v-model="sure"
+                        type="checkbox"
+                        class="mt-0.5 size-4 shrink-0 accent-primary"
+                    />
+                    <span>I am finished and want to submit my answers.</span>
+                </label>
             </div>
 
             <DialogFooter class="gap-2">
@@ -117,7 +136,7 @@ function goTo(index: number) {
                 </Button>
                 <Button
                     type="button"
-                    :disabled="props.submitting || blocked"
+                    :disabled="props.submitting || blocked || !sure"
                     @click="emit('confirm')"
                 >
                     <Loader2

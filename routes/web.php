@@ -141,6 +141,7 @@ Route::middleware(['auth', 'verified', 'role:faculty,admin', 'faculty.resource']
     Route::get('assignments/{id}/lobby/room', [AssessmentLobbyController::class, 'room'])->name('assignments.lobby.room');
     Route::post('assignments/{id}/lobby/participants/{participant}/warn', [AssessmentLobbyController::class, 'warn'])->name('assignments.lobby.warn');
     Route::post('assignments/{id}/lobby/participants/{participant}/unlock', [AssessmentLobbyController::class, 'unlock'])->name('assignments.lobby.unlock');
+    Route::post('assignments/{id}/lobby/participants/{participant}/reopen', [AssessmentLobbyController::class, 'reopen'])->name('assignments.lobby.reopen');
     Route::post('assignments/{id}/lobby/participants/{participant}/submit', [AssessmentLobbyController::class, 'submit'])->name('assignments.lobby.submit');
     Route::delete('assignments/{id}/lobby/participants/{participant}/nickname', [AssessmentLobbyController::class, 'resetNickname'])->name('assignments.lobby.nickname');
     Route::get('assignments/{id}/submissions/data', [AssignmentController::class, 'submissionsData'])->name('assignments.submissions.data');
@@ -155,6 +156,7 @@ Route::middleware(['auth', 'verified', 'role:faculty,admin', 'faculty.resource']
     Route::get('submissions/{id}/grade', [GradingController::class, 'show'])->name('submissions.grade');
     Route::get('submissions/{id}/grade/data', [GradingController::class, 'data'])->name('submissions.grade.data');
     Route::post('submissions/{id}/approve', [GradingController::class, 'approve'])->name('submissions.approve');
+    Route::post('submissions/{id}/reopen', [GradingController::class, 'reopen'])->name('submissions.reopen');
     Route::post('grades/release', [GradingController::class, 'releaseGrades'])->name('grades.release');
     Route::post('assignments/{assignmentId}/ai-grading/start', [AiGradingController::class, 'start'])->middleware('admin.2fa')->name('assignments.ai-grading.start');
     Route::get('assignments/{assignmentId}/ai-grading/status', [AiGradingController::class, 'status'])->middleware('admin.2fa')->name('assignments.ai-grading.status');
