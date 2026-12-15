@@ -189,3 +189,21 @@ test('lobby answers are checked automatically and the teacher can change any sco
     $grade(null);
     expect($score(1))->toBe(0.0)->and((float) $submission->grade()->sole()->raw_score)->toBe(9.0);
 });
+
+test('monitoring events are limited in size and number', function () {
+    $this->quiz->update(['proctoring_enabled' => true]);
+    openAndStart($this);
+    start($this)->assertOk();
+    $url = route('submissions.proctoring-events', F::enc(Submission::sole()->id));
+    $send = fn (string $source) => $this->postJson($url, ['events' => [
+        ['event_type' => 'tab_visible', 'metadata' => ['source' => $source]],
+    ]]);
+
+    $send(str_repeat('x', 1001))->assertStatus(422);
+
+    foreach (range(1, 59) as $ignored) {
+        $send('window_focus')->assertCreated();
+    }
+
+    $send('window_focus')->assertStatus(429);
+});

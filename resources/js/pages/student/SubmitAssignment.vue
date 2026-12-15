@@ -222,6 +222,11 @@ const alreadySubmitted = computed(
             (isMixed || Boolean(props.exam))),
 );
 
+/** Nothing left to do here: no timer, monitoring or fullscreen prompt. */
+const closed = computed(
+    () => alreadySubmitted.value || props.existing?.status === 'approved',
+);
+
 /** One answer accessor for both formats, used by the shared player UI. */
 function answerFor(questionId: string): MixedAnswerValue | undefined {
     if (isMixed) {
@@ -365,8 +370,10 @@ const remainingSeconds = ref(0);
 const examStarted = computed(() => isAttemptStarted(examStartedAt.value));
 
 // Countdown only for an end time the server enforces.
-const hasTimer = computed(() =>
-    hasEnforcedEndTime(examStartedAt.value, examExpiresAt.value),
+const hasTimer = computed(
+    () =>
+        !closed.value &&
+        hasEnforcedEndTime(examStartedAt.value, examExpiresAt.value),
 );
 
 /*
@@ -993,6 +1000,9 @@ let monitoringAttached = false;
 
 let flushingEvents = false;
 
+/** The server refuses larger batches. */
+const MAX_EVENTS_PER_REQUEST = 20;
+
 const eventDeliveryError = ref(false);
 
 const pendingEvents = ref<PendingEvent[]>([]);
@@ -1102,7 +1112,7 @@ async function flushEvents() {
         while (submissionId.value && pendingEvents.value.length > 0) {
             const events = pendingEvents.value.splice(
                 0,
-                pendingEvents.value.length,
+                MAX_EVENTS_PER_REQUEST,
             );
 
             try {
@@ -1360,6 +1370,7 @@ function handleKeyDown(event: KeyboardEvent) {
 function attachMonitoring() {
     if (
         monitoringAttached ||
+        closed.value ||
         !examStarted.value ||
         !props.exam?.proctoring_enabled ||
         !submissionId.value
@@ -1477,9 +1488,14 @@ watch(
 */
 
 watch(
-    [examStarted, () => props.exam?.proctoring_enabled, submissionId],
-    ([started]) => {
-        if (started && props.exam?.proctoring_enabled && submissionId.value) {
+    [examStarted, () => props.exam?.proctoring_enabled, submissionId, closed],
+    ([started, , , isClosed]) => {
+        if (
+            !isClosed &&
+            started &&
+            props.exam?.proctoring_enabled &&
+            submissionId.value
+        ) {
             attachMonitoring();
         } else {
             detachMonitoring();
@@ -1727,7 +1743,7 @@ onBeforeUnmount(() => {
                  TIMED EXAM
             =========================================================== -->
             <section
-                v-if="exam"
+                v-if="exam && !closed"
                 :class="
                     answering
                         ? ''

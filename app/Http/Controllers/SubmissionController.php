@@ -27,6 +27,9 @@ class SubmissionController extends Controller
 {
     use ResolvesStudent;
 
+    /** The exam page sends well under 300 bytes of details per event. */
+    private const MAX_EVENT_METADATA_BYTES = 1000;
+
     /*
     |--------------------------------------------------------------------------
     | Submit Assignment Page
@@ -327,6 +330,7 @@ class SubmissionController extends Controller
                     ]);
             }
 
+            $attempts->resumeReopened($submission);
             $submission->refresh();
 
             // Questions are intentionally withheld before consent. Return
@@ -511,6 +515,16 @@ class SubmissionController extends Controller
                 'This exam attempt is not active.'
             );
 
+            $metadataRules = [
+                'nullable',
+                'array',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (strlen((string) json_encode($value)) > self::MAX_EVENT_METADATA_BYTES) {
+                        $fail('The event details are too large.');
+                    }
+                },
+            ];
+
             $validated = $request->validate([
                 'events' => [
                     'nullable',
@@ -523,20 +537,14 @@ class SubmissionController extends Controller
                     'in:heartbeat,tab_hidden,tab_visible,window_resized,fullscreen_entered,fullscreen_exited,fullscreen_denied,fullscreen_recovered,copy_detected,paste_detected,cut_detected,context_menu_used,print_screen_suspected,camera_permission_denied',
                 ],
 
-                'events.*.metadata' => [
-                    'nullable',
-                    'array',
-                ],
+                'events.*.metadata' => $metadataRules,
 
                 'event_type' => [
                     'nullable',
                     'in:heartbeat,tab_hidden,tab_visible,window_resized,fullscreen_entered,fullscreen_exited,fullscreen_denied,fullscreen_recovered,copy_detected,paste_detected,cut_detected,context_menu_used,print_screen_suspected,camera_permission_denied',
                 ],
 
-                'metadata' => [
-                    'nullable',
-                    'array',
-                ],
+                'metadata' => $metadataRules,
             ]);
 
             $events = $validated['events'] ?? [

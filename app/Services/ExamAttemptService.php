@@ -353,6 +353,10 @@ class ExamAttemptService
                 return $this->failure('You have already submitted this assessment.');
             }
 
+            if ($existing) {
+                $this->startReopenedClock($existing);
+            }
+
             // A locked student waits for the teacher, unless time is up.
             if ($existing && $assignment->lobby?->isLocked($student->id)
                 && $this->deadline($existing, $assignment)?->isFuture()) {
@@ -444,6 +448,8 @@ class ExamAttemptService
             if ($submission->finalized_at !== null || $this->hasResult($submission)) {
                 return $this->draftFailure('This attempt has already been submitted. Later changes were not saved.', expired: true, finalized: true);
             }
+
+            $this->startReopenedClock($submission);
 
             if ($this->isPastGrace($submission, $assignment)) {
                 return $this->draftFailure($this->deadlineMessage($submission, $assignment), expired: true);
@@ -639,20 +645,32 @@ class ExamAttemptService
 
         DB::transaction(function () use ($submission) {
             $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->firstOrFail();
-            $left = $locked->reopenedSeconds();
-
-            if ($locked->finalized_at === null && $locked->expires_at !== null && $left !== null) {
-                $expiresAt = now()->addSeconds($left);
-
-                if ($expiresAt->lessThan($locked->expires_at)) {
-                    $locked->forceFill(['expires_at' => $expiresAt])->save();
-                }
-
-                $locked->proctoringEvents()->create(['event_type' => 'attempt_resumed']);
-            }
+            $this->startReopenedClock($locked);
 
             $submission->setRawAttributes($locked->getAttributes(), true);
         });
+    }
+
+    /** Does nothing unless the attempt was reopened and its clock still waits. Needs the row lock. */
+    private function startReopenedClock(Submission $locked): void
+    {
+        if ($locked->finalized_at !== null || $locked->expires_at === null) {
+            return;
+        }
+
+        $left = $locked->reopenedSeconds();
+
+        if ($left === null) {
+            return;
+        }
+
+        $expiresAt = now()->addSeconds($left);
+
+        if ($expiresAt->lessThan($locked->expires_at)) {
+            $locked->forceFill(['expires_at' => $expiresAt])->save();
+        }
+
+        $locked->proctoringEvents()->create(['event_type' => 'attempt_resumed']);
     }
 
     /** Finalize every expired attempt with an unsubmitted draft (optionally for one assignment). */
