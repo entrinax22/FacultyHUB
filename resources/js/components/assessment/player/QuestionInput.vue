@@ -177,7 +177,7 @@ function setItem(index: number, value: string | number) {
                     class="block w-full rounded-2xl bg-background/70 px-5 pt-7 pb-6 text-center sm:px-8"
                 >
                     <span
-                        class="block text-lg leading-relaxed font-semibold whitespace-pre-line sm:text-2xl [&_code]:text-left [&_code]:text-sm"
+                        class="block text-lg leading-relaxed font-semibold whitespace-pre-line sm:text-2xl [&_code]:text-sm"
                         ><FormattedText :text="props.question.question"
                     /></span>
                     <span class="mt-3 block text-sm text-muted-foreground">
@@ -230,7 +230,7 @@ function setItem(index: number, value: string | number) {
                         <Check class="size-4" />
                     </span>
                     <span
-                        class="max-w-full min-w-0 text-lg font-semibold break-words sm:text-xl [&_code]:text-left [&_code]:text-sm [&_code]:text-white"
+                        class="max-w-full min-w-0 text-lg font-semibold break-words sm:text-xl [&_code]:text-sm"
                         ><FormattedText :text="choice.choice_text"
                     /></span>
                 </label>

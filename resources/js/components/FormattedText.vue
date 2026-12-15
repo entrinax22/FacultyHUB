@@ -18,10 +18,17 @@ const segments = computed(() =>
         }))
         .filter((segment) => segment.value !== ''),
 );
+
+// Code and other multi-line text must not be centred line by line.
+const multiline = computed(() =>
+    segments.value.some(
+        (segment) => segment.code || segment.value.includes('\n'),
+    ),
+);
 </script>
 
 <template>
-    <span class="block min-w-0">
+    <span class="block min-w-0" :class="{ 'formatted-block': multiline }">
         <template v-for="(segment, index) in segments" :key="index">
             <code
                 v-if="segment.code"
