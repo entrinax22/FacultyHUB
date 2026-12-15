@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AiGradingRunSubmission;
 use App\Models\Assignment;
 use App\Models\AssignmentQuestion;
 use App\Models\Grade;
@@ -40,6 +41,9 @@ class ExamAttemptService
     public const GRACE_SECONDS = 20;
 
     public const MAX_CONTENT_LENGTH = 65535;
+
+    /** Least time a reopened attempt gets back. */
+    public const MIN_REOPEN_MINUTES = 5;
 
     public function __construct(private MixedAssessmentGrader $mixed) {}
 
@@ -461,6 +465,92 @@ class ExamAttemptService
             $submission->setRawAttributes($locked->getAttributes(), true);
 
             return true;
+        });
+    }
+
+    /**
+     * Teacher undo of a submission made by accident: the answers go back to
+     * being the saved draft, the score is removed, and a timed attempt gets
+     * the time it had left (at least MIN_REOPEN_MINUTES). The removed result
+     * is kept in the activity log. Returns an error message, or null.
+     */
+    public function reopen(Submission $submission, int $teacherId): ?string
+    {
+        return DB::transaction(function () use ($submission, $teacherId) {
+            // Same lock order as submit() and saveDraft(): assignment, then attempt.
+            $assignment = Assignment::query()->whereKey($submission->assignment_id)->sharedLock()->firstOrFail();
+            $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->finalized_at === null) {
+                return 'This attempt has not been submitted.';
+            }
+
+            if (! $assignment->is_published) {
+                return 'Publish the assessment before reopening an attempt.';
+            }
+
+            if ($assignment->isPastDue()) {
+                return 'Extend the due date before reopening an attempt.';
+            }
+
+            if (AiGradingRunSubmission::query()
+                ->where('submission_id', $locked->id)
+                ->whereIn('status', [AiGradingRunSubmission::STATUS_PENDING, AiGradingRunSubmission::STATUS_PROCESSING])
+                ->exists()) {
+                return 'AI grading is running for this submission. Cancel it or wait for it to finish.';
+            }
+
+            $expiresAt = null;
+
+            if ($locked->expires_at !== null) {
+                $left = max(
+                    self::MIN_REOPEN_MINUTES * 60,
+                    (int) $locked->submitted_at->diffInSeconds($locked->expires_at)
+                );
+                $expiresAt = now()->addSeconds($left);
+
+                if ($assignment->due_date?->lessThan($expiresAt)) {
+                    $expiresAt = $assignment->due_date;
+                }
+            }
+
+            $locked->proctoringEvents()->create([
+                'event_type' => 'attempt_reopened',
+                'metadata' => [
+                    'by' => $teacherId,
+                    'submitted_at' => $locked->submitted_at?->toIso8601String(),
+                    'answers' => $locked->answers,
+                    'content' => $locked->content,
+                    'raw_score' => $locked->grade?->raw_score,
+                ],
+            ]);
+
+            $locked->grade()->delete();
+            $locked->aiFeedback()->delete();
+            $locked->questionResults()->delete();
+
+            $locked->forceFill([
+                'status' => 'pending',
+                'finalized_at' => null,
+                'expires_at' => $expiresAt,
+                'draft' => in_array($assignment->type, ['essay', 'code'], true)
+                    ? ['content' => (string) $locked->content]
+                    : ['answers' => $locked->answers ?? []],
+                'draft_saved_at' => now(),
+            ])->save();
+
+            // A lobby lock is lifted and earlier violations are forgiven, so
+            // the limit does not submit the attempt again straight away.
+            $assignment->lobby?->participants()
+                ->where('student_id', $locked->student_id)
+                ->update([
+                    'locked_at' => null,
+                    'forgiven_violations' => app(LobbyService::class)->violations($locked),
+                ]);
+
+            $submission->setRawAttributes($locked->getAttributes(), true);
+
+            return null;
         });
     }
 

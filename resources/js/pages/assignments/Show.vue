@@ -59,6 +59,7 @@ type Student = {
 type Submission = {
     id: string;
     status: string;
+    finalized: boolean;
     submitted_at: string;
     student: Student;
     grade: Grade | null;
@@ -343,6 +344,32 @@ async function releaseAll() {
 
 /*
 |--------------------------------------------------------------------------
+| Reopen (accidental submission)
+|--------------------------------------------------------------------------
+*/
+
+async function reopen(row: { id: string; student: Student }) {
+    const confirmed = await confirmAction({
+        title: 'Reopen this attempt?',
+        message: `${row.student?.first_name} ${row.student?.last_name} keeps their answers and, on a timed exam, gets back the time they had left (at least 5 minutes). The score is removed until they submit again.`,
+        confirmText: 'Reopen',
+        initialFocus: 'cancel',
+    });
+
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        showApiToast(await axios.post(`/submissions/${row.id}/reopen`));
+        await loadSubmissions(pagination.value?.current_page ?? 1);
+    } catch (error) {
+        showApiError(error);
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
 | Proctoring Alerts
 |--------------------------------------------------------------------------
 */
@@ -368,6 +395,7 @@ function eventLabel(
             camera_permission_denied:
                 'Camera permission denied',
             exam_started: 'Exam started',
+            attempt_reopened: 'Attempt reopened by teacher',
             heartbeat: 'Connection heartbeat',
             fullscreen_entered:
                 'Fullscreen enabled',
@@ -810,6 +838,15 @@ onMounted(async () => {
                 <div
                     class="flex justify-end gap-1"
                 >
+                    <Button
+                        v-if="row.finalized"
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        @click="reopen(row)"
+                    >
+                        Reopen
+                    </Button>
                     <Button
                         variant="outline"
                         size="sm"

@@ -1634,6 +1634,8 @@ class AssignmentController extends Controller
             'status' =>
                 $submission->status,
 
+            'finalized' => $submission->finalized_at !== null,
+
             'submitted_at' =>
                 $submission->submitted_at,
 

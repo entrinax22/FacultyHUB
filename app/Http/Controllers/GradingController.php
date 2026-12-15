@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Assignment;
 use App\Models\Grade;
 use App\Models\Submission;
+use App\Services\ExamAttemptService;
 use App\Services\MixedAssessmentGrader;
 use App\Services\StudentNotificationService;
 use Illuminate\Http\JsonResponse;
@@ -63,6 +64,22 @@ class GradingController extends Controller
                     $this->transformSubmission($submission),
             ],
         ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Reopen (accidental submission)
+    |--------------------------------------------------------------------------
+    */
+
+    public function reopen(Request $request, string $id, ExamAttemptService $attempts): JsonResponse
+    {
+        $error = $attempts->reopen($this->resolveSubmission($id), $request->user()->id);
+
+        return response()->json([
+            'success' => $error === null,
+            'message' => $error ?? 'Attempt reopened.',
+        ], $error === null ? 200 : 422);
     }
 
     /*

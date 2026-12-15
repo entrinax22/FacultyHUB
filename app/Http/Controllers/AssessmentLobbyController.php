@@ -222,6 +222,21 @@ class AssessmentLobbyController extends Controller
         return $this->board($assignment, 'Attempt submitted.');
     }
 
+    /** Undo an accidental submission. */
+    public function reopen(Request $request, string $id, string $participant, ExamAttemptService $attempts): JsonResponse
+    {
+        $assignment = $this->assignment($id);
+        $submission = $this->submission($assignment, $this->participant($assignment, $participant)->student_id);
+
+        if (! $submission) {
+            return $this->refuse('This attempt has not been submitted.');
+        }
+
+        $error = $attempts->reopen($submission, $request->user()->id);
+
+        return $error ? $this->refuse($error) : $this->board($assignment, 'Attempt reopened.');
+    }
+
     public function resetNickname(string $id, string $participant): JsonResponse
     {
         $assignment = $this->assignment($id);

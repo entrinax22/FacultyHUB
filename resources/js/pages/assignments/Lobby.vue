@@ -176,6 +176,18 @@ async function warn(participant: Participant) {
     }
 }
 
+async function reopen(participant: Participant) {
+    const confirmed = await confirmAction({
+        title: 'Reopen this attempt?',
+        message: `${participant.name} keeps their answers and gets back the time they had left (at least 5 minutes). Their score is removed until they submit again.`,
+        confirmText: 'Reopen',
+    });
+
+    if (confirmed) {
+        await act(participant, 'reopen');
+    }
+}
+
 async function submitFor(participant: Participant) {
     const confirmed = await confirmAction({
         title: 'Submit this attempt?',
@@ -414,6 +426,17 @@ async function submitFor(participant: Participant) {
                         }}
                     </span>
                 </div>
+
+                <Button
+                    v-if="participant.status === 'submitted'"
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    :disabled="busy"
+                    @click="reopen(participant)"
+                >
+                    Reopen attempt
+                </Button>
 
                 <div v-if="participant.locked" class="flex gap-2">
                     <Button
