@@ -205,6 +205,73 @@ class ExamAttemptService
             && now()->greaterThan($deadline->copy()->addSeconds(self::GRACE_SECONDS));
     }
 
+    /**
+     * The end of an open attempt that still has time left. The browser asks to
+     * submit "because time is up"; its clock is not trusted for that.
+     */
+    public function unexpiredDeadline(Assignment $assignment, Student $student): ?CarbonInterface
+    {
+        $submission = Submission::query()
+            ->where('assignment_id', $assignment->id)
+            ->where('student_id', $student->id)
+            ->whereNotNull('started_at')
+            ->whereNull('finalized_at')
+            ->first();
+
+        $deadline = $submission ? $this->deadline($submission, $assignment) : null;
+
+        return $deadline?->greaterThan(now()->addSeconds(5)) ? $deadline : null;
+    }
+
+    /** A student asks to take a submitted attempt again. Returns an error, or null. */
+    public function requestRetake(Submission $submission, string $reason): ?string
+    {
+        return DB::transaction(function () use ($submission, $reason) {
+            $assignment = Assignment::query()->whereKey($submission->assignment_id)->sharedLock()->firstOrFail();
+            $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->firstOrFail();
+
+            if ($error = $this->retakeBlockedReason($locked, $assignment)) {
+                return $error;
+            }
+
+            $locked->proctoringEvents()->create([
+                'event_type' => 'retake_requested',
+                'metadata' => ['reason' => $reason],
+            ]);
+
+            return null;
+        });
+    }
+
+    public function retakeBlockedReason(Submission $submission, Assignment $assignment): ?string
+    {
+        return match (true) {
+            $submission->finalized_at === null || ! $this->isClosed($submission, $assignment) => 'There is nothing to retake yet.',
+            ! $assignment->is_published || $assignment->isPastDue() => 'This assessment is closed.',
+            $submission->retakeStatus() === 'pending' => 'Your request is already with your teacher.',
+            $submission->retakeStatus() === 'declined' => 'Your teacher declined the request.',
+            default => null,
+        };
+    }
+
+    public function declineRetake(Submission $submission, int $teacherId): ?string
+    {
+        return DB::transaction(function () use ($submission, $teacherId) {
+            $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->retakeStatus() !== 'pending') {
+                return 'There is no pending retake request.';
+            }
+
+            $locked->proctoringEvents()->create([
+                'event_type' => 'retake_declined',
+                'metadata' => ['by' => $teacherId],
+            ]);
+
+            return null;
+        });
+    }
+
     /** Saved answers of an attempt that has not been finalized yet. */
     public function hasUnsubmittedDraft(Submission $submission): bool
     {

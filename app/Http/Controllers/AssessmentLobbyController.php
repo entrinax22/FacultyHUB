@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\Submission;
 use App\Services\ExamAttemptService;
 use App\Services\LobbyService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -108,27 +109,50 @@ class AssessmentLobbyController extends Controller
     }
 
     /** Reopens an ended session for the students who never started. */
-    public function makeup(string $id, ExamAttemptService $attempts): JsonResponse
+    public function makeup(Request $request, string $id, ExamAttemptService $attempts): JsonResponse
     {
+        $validated = $request->validate([
+            'students' => ['sometimes', 'array', 'min:1'],
+            'students.*' => ['string'],
+        ]);
         $assignment = $this->assignment($id);
+        // Left out, everyone who never started is admitted.
+        $selected = isset($validated['students'])
+            ? array_map(fn (string $student) => $this->decrypt($student), $validated['students'])
+            : null;
 
         // Close what the last round left behind, so it cannot be mixed up with this one.
         $attempts->finalizeExpired($assignment->id);
 
-        $error = DB::transaction(function () use ($assignment) {
+        $error = DB::transaction(function () use ($assignment, $selected) {
             $locked = Assignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
             $session = $locked->lobby()->lockForUpdate()->first();
+            $missed = $this->missed($locked)->pluck('student_id')->all();
 
-            return match (true) {
+            $reason = match (true) {
                 $session?->state() !== AssessmentSession::ENDED => 'A make-up session opens after the session has ended.',
                 ! $locked->is_published => 'Publish the assessment first.',
                 $locked->isPastDue() => 'Extend the due date before opening a make-up session.',
-                $this->missed($locked) === 0 => 'Every enrolled student has already started.',
-                default => $session->update([
-                    'makeup_started_at' => now(),
-                    'ends_at' => $session->endTime($locked),
-                ]) ? null : 'The make-up session could not be opened.',
+                $missed === [] => 'Every enrolled student has already started.',
+                $selected !== null && array_diff($selected, $missed) !== [] => 'Pick only students who have not started.',
+                default => null,
             };
+
+            if ($reason) {
+                return $reason;
+            }
+
+            $startedAt = now()->startOfSecond();
+            $session->update(['makeup_started_at' => $startedAt, 'ends_at' => $session->endTime($locked)]);
+
+            foreach ($selected ?? $missed as $studentId) {
+                $session->participants()
+                    // Not online until their page checks in.
+                    ->firstOrCreate(['student_id' => $studentId], ['joined_at' => $startedAt, 'last_seen_at' => $startedAt->copy()->subHour()])
+                    ->update(['makeup_started_at' => $startedAt]);
+            }
+
+            return null;
         });
 
         return $error ? $this->refuse($error) : $this->board($assignment, 'Make-up session opened. It has started.');
@@ -249,10 +273,13 @@ class AssessmentLobbyController extends Controller
 
     public function join(Request $request, string $assignmentId): Response|RedirectResponse
     {
-        [$assignment] = $this->enrolled($request, $assignmentId);
+        [$assignment, $student] = $this->enrolled($request, $assignmentId);
         $assignment->load('section.subject');
 
-        if ($assignment->lobby?->state() !== AssessmentSession::WAITING) {
+        $waitingToOpen = $assignment->requires_lobby && ! $assignment->lobby
+            && ! $this->submission($assignment, $student->id)?->started_at;
+
+        if (! $waitingToOpen && $assignment->lobby?->state() !== AssessmentSession::WAITING) {
             return redirect()->route('assignments.submit', $assignmentId);
         }
 
@@ -263,6 +290,7 @@ class AssessmentLobbyController extends Controller
                 'section' => $assignment->section->subject->code.' · '.$assignment->section->name,
             ],
             'avatars' => SessionParticipant::AVATARS,
+            'requiresLobby' => (bool) $assignment->requires_lobby,
         ]);
     }
 
@@ -377,7 +405,7 @@ class AssessmentLobbyController extends Controller
     }
 
     /** Actively enrolled students who have not started an attempt. */
-    private function missed(Assignment $assignment): int
+    private function missed(Assignment $assignment): Builder
     {
         return Enrollment::query()
             ->where('section_id', $assignment->section_id)
@@ -385,8 +413,7 @@ class AssessmentLobbyController extends Controller
             ->whereNotIn('student_id', Submission::query()
                 ->select('student_id')
                 ->where('assignment_id', $assignment->id)
-                ->whereNotNull('started_at'))
-            ->count();
+                ->whereNotNull('started_at'));
     }
 
     private function blockedReason(Assignment $assignment): ?string
@@ -412,11 +439,14 @@ class AssessmentLobbyController extends Controller
         $assignment->unsetRelation('lobby');
         $session = $assignment->lobby;
         $participants = [];
+        $missed = $session?->state() === AssessmentSession::ENDED
+            ? $this->missed($assignment)->with('student')->get()
+            : collect();
 
         if ($session) {
             $submissions = Submission::query()
                 ->where('assignment_id', $assignment->id)
-                ->with(LobbyService::withViolations())
+                ->with(LobbyService::withActivity())
                 ->get()
                 ->keyBy('student_id');
 
@@ -439,6 +469,9 @@ class AssessmentLobbyController extends Controller
                         },
                         'answered' => $this->lobbies->answered($submission),
                         'violations' => $submission ? $this->lobbies->violations($submission) : 0,
+                        'closed_reason' => $submission?->closedReason(),
+                        'retake_request' => $submission?->retakeRequest(),
+                        'submission_id' => $submission ? Crypt::encryptString((string) $submission->id) : null,
                     ];
                 })->all();
         }
@@ -462,7 +495,12 @@ class AssessmentLobbyController extends Controller
                     ->where('section_id', $assignment->section_id)
                     ->where('status', 'active')
                     ->count(),
-                'missed' => $session?->state() === AssessmentSession::ENDED ? $this->missed($assignment) : 0,
+                'missed' => $missed->count(),
+                'missed_students' => $missed->map(fn (Enrollment $enrollment) => [
+                    'id' => Crypt::encryptString((string) $enrollment->student_id),
+                    'key' => substr(hash_hmac('sha256', "student:{$enrollment->student_id}", (string) config('app.key')), 0, 16),
+                    'name' => $enrollment->student->full_name,
+                ])->sortBy('name')->values()->all(),
                 'blocked_reason' => $session ? null : $this->blockedReason($assignment),
                 'default_duration' => $assignment->duration_minutes,
             ],

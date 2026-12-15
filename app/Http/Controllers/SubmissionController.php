@@ -57,7 +57,9 @@ class SubmissionController extends Controller
             ->first();
 
         // Until the teacher presses Start, students belong in the lobby.
-        if (! $existing?->started_at && $assignment->lobby?->state() === AssessmentSession::WAITING) {
+        if (! $existing?->started_at && ($assignment->lobby
+            ? $assignment->lobby->state() === AssessmentSession::WAITING
+            : $assignment->requires_lobby)) {
             return redirect()->route('assignments.lobby.join', $assignmentId);
         }
 
@@ -76,6 +78,10 @@ class SubmissionController extends Controller
         app(QuestionShuffler::class)->apply($assignment, $student->id);
 
         $isTimedExam = $assignment->isTimedExam();
+
+        // Taken before the questions are withheld, so a backup made during the
+        // first visit still matches after a reload.
+        $structureKey = $this->structureKey($assignment);
 
         /*
          * For monitored exams, do not expose questions until
@@ -118,8 +124,7 @@ class SubmissionController extends Controller
                 // Fingerprint of the question/choice structure the backup
                 // positions refer to; a backup made against a different
                 // structure is discarded instead of being mis-mapped.
-                'structure_key' =>
-                    $this->structureKey($assignment),
+                'structure_key' => $structureKey,
 
                 'exam' => $isTimedExam
                     ? [
@@ -128,6 +133,10 @@ class SubmissionController extends Controller
                                 ?? $assignment->duration_minutes,
 
                         'lobby' => $assignment->lobby?->snapshot(),
+
+                        'lobby_excluded' => ! $existing?->started_at
+                            && $assignment->lobby?->state() === AssessmentSession::RUNNING
+                            && ! $assignment->lobby->admits($student->id),
 
                         'started_at' =>
                             $existing?->started_at
@@ -236,6 +245,14 @@ class SubmissionController extends Controller
                         return [null, false, 'lobby_'.$lobbyState];
                     }
 
+                    if (! $existing?->started_at && ! $lobbyState && $locked->requires_lobby) {
+                        return [null, false, 'lobby_closed'];
+                    }
+
+                    if (! $existing?->started_at && $lobbyState && ! $locked->lobby->admits($student->id)) {
+                        return [null, false, 'lobby_excluded'];
+                    }
+
                     $submission = $existing ?? Submission::create([
                         'assignment_id' => $locked->id,
                         'student_id' => $student->id,
@@ -278,9 +295,12 @@ class SubmissionController extends Controller
             if (str_starts_with((string) $error, 'lobby_')) {
                 return response()->json([
                     'success' => false,
-                    'message' => $error === 'lobby_waiting'
-                        ? 'Wait in the lobby until your teacher starts the assessment.'
-                        : 'This assessment session has ended.',
+                    'message' => match ($error) {
+                        'lobby_waiting' => 'Wait in the lobby until your teacher starts the assessment.',
+                        'lobby_closed' => 'Your teacher has not opened the lobby yet.',
+                        'lobby_excluded' => 'You are not on the list for this make-up session.',
+                        default => 'This assessment session has ended.',
+                    },
                 ], 422);
             }
 
@@ -650,6 +670,19 @@ class SubmissionController extends Controller
             );
 
             $attempts = app(ExamAttemptService::class);
+            $timeUp = $request->boolean('time_up');
+
+            // A device clock that jumped ahead must not end the attempt early.
+            if ($timeUp && ($deadline = $attempts->unexpiredDeadline($assignment, $student))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You still have time. Your answers were not submitted.',
+                    'data' => [
+                        'expires_at' => $deadline->toIso8601String(),
+                        'server_now' => now()->toIso8601String(),
+                    ],
+                ], 409);
+            }
 
             $result = $attempts->submit(
                 $assignment,
@@ -671,6 +704,13 @@ class SubmissionController extends Controller
             $submission = $result['submission'];
 
             $submission->refresh();
+
+            if ($timeUp && $submission->closedReason() === null) {
+                $submission->proctoringEvents()->create([
+                    'event_type' => 'auto_submitted',
+                    'metadata' => ['reason' => 'time_expired'],
+                ]);
+            }
 
             $submission->load('grade');
 
@@ -911,8 +951,38 @@ class SubmissionController extends Controller
 
                 'leaderboard' =>
                     app(LobbyService::class)->leaderboardFor($submission),
+
+                'closedReason' => $submission->closedReason(),
+
+                'retake' => [
+                    'status' => $submission->retakeStatus(),
+                    'reopened' => $submission->finalized_at === null && $submission->retakeStatus() === 'reopened',
+                    'canRequest' => app(ExamAttemptService::class)
+                        ->retakeBlockedReason($submission, $submission->assignment) === null,
+                ],
             ]
         );
+    }
+
+    public function requestRetake(Request $request, string $id, StudentNotificationService $notifications): JsonResponse
+    {
+        $validated = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:200']]);
+        $student = $this->resolveStudent($request);
+        $submission = $this->resolveSubmission($id);
+
+        abort_unless($submission->student_id === $student->id, 403);
+        $this->ensureStudentEnrolled($student->id, $submission->assignment->section_id);
+
+        $error = app(ExamAttemptService::class)->requestRetake($submission, $validated['reason']);
+
+        if ($error === null) {
+            $notifications->notifyRetakeRequest($submission->assignment, $student);
+        }
+
+        return response()->json([
+            'success' => $error === null,
+            'message' => $error ?? 'Retake request sent to your teacher.',
+        ], $error === null ? 200 : 422);
     }
 
     /*

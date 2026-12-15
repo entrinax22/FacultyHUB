@@ -157,6 +157,7 @@ Route::middleware(['auth', 'verified', 'role:faculty,admin', 'faculty.resource']
     Route::get('submissions/{id}/grade/data', [GradingController::class, 'data'])->name('submissions.grade.data');
     Route::post('submissions/{id}/approve', [GradingController::class, 'approve'])->name('submissions.approve');
     Route::post('submissions/{id}/reopen', [GradingController::class, 'reopen'])->name('submissions.reopen');
+    Route::post('submissions/{id}/retake-decline', [GradingController::class, 'declineRetake'])->name('submissions.retake-decline');
     Route::post('grades/release', [GradingController::class, 'releaseGrades'])->name('grades.release');
     Route::post('assignments/{assignmentId}/ai-grading/start', [AiGradingController::class, 'start'])->middleware('admin.2fa')->name('assignments.ai-grading.start');
     Route::get('assignments/{assignmentId}/ai-grading/status', [AiGradingController::class, 'status'])->middleware('admin.2fa')->name('assignments.ai-grading.status');
@@ -324,6 +325,7 @@ Route::middleware(['auth', 'verified', 'role:student'])->group(function () {
     Route::post('assignments/{assignmentId}/draft', [SubmissionController::class, 'saveDraft'])->middleware('throttle:120,1')->name('assignments.draft');
     Route::post('assignments/{assignmentId}/submit', [SubmissionController::class, 'store'])->middleware('throttle:ai')->name('assignments.submit.store');
     Route::post('submissions/{id}/proctoring-events', [SubmissionController::class, 'recordProctoringEvent'])->name('submissions.proctoring-events');
+    Route::post('submissions/{id}/retake-request', [SubmissionController::class, 'requestRetake'])->middleware('throttle:10,1,retake')->name('submissions.retake-request');
     Route::get('submissions/{id}', [SubmissionController::class, 'show'])->name('submissions.show');
 });
 

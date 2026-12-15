@@ -352,6 +352,7 @@ const SCHEDULE_FIELDS = [
     'allow_question_skipping',
     'shuffle_questions',
     'shuffle_choices',
+    'requires_lobby',
 ];
 
 const QUESTION_FIELDS = ['rubric', 'max_score', 'passing_score'];

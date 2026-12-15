@@ -47,6 +47,47 @@ class Submission extends Model
         return $this->hasMany(ProctoringEvent::class);
     }
 
+    /** Activity log entries behind retake requests and "why was this submitted". */
+    public const LOG_EVENTS = ['auto_submitted', 'retake_requested', 'retake_declined', 'attempt_reopened'];
+
+    /** 'pending', 'declined', 'reopened', or null when nothing was asked. */
+    public function retakeStatus(): ?string
+    {
+        return match ($this->latestEvent(['retake_requested', 'retake_declined', 'attempt_reopened'])?->event_type) {
+            'retake_requested' => 'pending',
+            'retake_declined' => 'declined',
+            'attempt_reopened' => 'reopened',
+            default => null,
+        };
+    }
+
+    /** The student's reason, while the request waits for the teacher. */
+    public function retakeRequest(): ?string
+    {
+        return $this->retakeStatus() === 'pending'
+            ? (string) ($this->latestEvent(['retake_requested'])?->metadata['reason'] ?? '')
+            : null;
+    }
+
+    /** Why the system or teacher submitted this attempt; null when the student did. */
+    public function closedReason(): ?string
+    {
+        if ($this->finalized_at === null) {
+            return null;
+        }
+
+        $event = $this->latestEvent(['auto_submitted', 'attempt_reopened']);
+
+        return $event?->event_type === 'auto_submitted' ? ($event->metadata['reason'] ?? null) : null;
+    }
+
+    private function latestEvent(array $types): ?ProctoringEvent
+    {
+        return $this->relationLoaded('proctoringEvents')
+            ? $this->proctoringEvents->whereIn('event_type', $types)->sortByDesc('id')->first()
+            : $this->proctoringEvents()->whereIn('event_type', $types)->latest('id')->first();
+    }
+
     public function questionResults()
     {
         return $this->hasMany(SubmissionQuestionResult::class);

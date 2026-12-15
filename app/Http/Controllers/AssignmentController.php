@@ -671,6 +671,10 @@ class AssignmentController extends Controller
                     );
                 }
 
+                if ($wasPublished && array_key_exists('is_published', $validated) && ! $validated['is_published']) {
+                    $this->assertNoOpenAttempts($locked);
+                }
+
                 $locked->update($validated);
 
                 if ($hasSubmissions) {
@@ -772,6 +776,10 @@ class AssignmentController extends Controller
         $assignment = $this->resolveAssignment($id);
         $wasPublished = $assignment->is_published;
 
+        if ($wasPublished) {
+            $this->assertNoOpenAttempts($assignment);
+        }
+
         $assignment->update([
             'is_published' => ! $assignment->is_published,
         ]);
@@ -794,6 +802,22 @@ class AssignmentController extends Controller
                     (bool) $assignment->is_published,
             ],
         ]);
+    }
+
+    /** Unpublishing would stop students in a running attempt from saving or submitting. */
+    private function assertNoOpenAttempts(Assignment $assignment): void
+    {
+        $open = $assignment->submissions()
+            ->whereNotNull('started_at')
+            ->whereNull('finalized_at')
+            ->where('expires_at', '>', now())
+            ->count();
+
+        if ($open > 0) {
+            throw ValidationException::withMessages([
+                'is_published' => "{$open} student(s) are taking this now. End the session or wait until they finish.",
+            ]);
+        }
     }
 
     private function notifyAssignmentStudents(
@@ -983,6 +1007,7 @@ class AssignmentController extends Controller
             // Left out, an edit keeps the stored setting.
             'shuffle_questions' => 'sometimes|boolean',
             'shuffle_choices' => 'sometimes|boolean',
+            'requires_lobby' => 'sometimes|boolean',
 
             'questions' =>
                 'nullable|array',
@@ -1017,6 +1042,10 @@ class AssignmentController extends Controller
                 ? (bool) $validated['allow_question_skipping']
                 : (bool) $assignment->allow_question_skipping)
             : ($isProctoredMcq && (bool) $validated['allow_question_skipping']);
+
+        if (! in_array($validated['type'] ?? null, ['mcq', 'mixed'], true) && array_key_exists('requires_lobby', $validated)) {
+            $validated['requires_lobby'] = false;
+        }
 
         $richText = app(RichTextSanitizer::class);
         $validated['instructions'] = $richText->sanitize($validated['instructions']);
@@ -1517,6 +1546,7 @@ class AssignmentController extends Controller
 
             'shuffle_questions' => (bool) $assignment->shuffle_questions,
             'shuffle_choices' => (bool) $assignment->shuffle_choices,
+            'requires_lobby' => (bool) $assignment->requires_lobby,
 
             'submissions_count' =>
                 $assignment->submissions_count ?? 0,
@@ -1642,6 +1672,7 @@ class AssignmentController extends Controller
                 $submission->status,
 
             'finalized' => $submission->finalized_at !== null,
+            'retake_request' => $submission->retakeRequest(),
 
             'submitted_at' =>
                 $submission->submitted_at,

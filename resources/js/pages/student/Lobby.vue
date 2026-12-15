@@ -17,6 +17,7 @@ type Player = { nickname: string; avatar: string; you?: boolean };
 const props = defineProps<{
     assignment: { id: string; title: string; section: string };
     avatars: string[];
+    requiresLobby?: boolean;
 }>();
 
 const players = ref<Player[]>([]);
@@ -24,6 +25,8 @@ const nickname = ref('');
 const avatar = ref('');
 const saving = ref(false);
 let leaving = false;
+// False until the teacher opens a required lobby.
+const joined = ref(false);
 
 useFocusMode(ref(true));
 
@@ -37,6 +40,13 @@ usePolling(async () => {
     );
     const data = response.data?.data;
 
+    if (!data && props.requiresLobby) {
+        joined.value = false;
+        players.value = [];
+
+        return;
+    }
+
     // Started (or closed): the assessment page takes over from here.
     if (!data || data.state !== 'waiting') {
         leaving = true;
@@ -45,6 +55,7 @@ usePolling(async () => {
         return;
     }
 
+    joined.value = true;
     players.value = data.players;
 
     // Filled once, so polling never overwrites what is being typed.
@@ -109,7 +120,11 @@ async function save() {
                         {{ assignment.section }}
                     </p>
                     <p class="mt-3 font-semibold">
-                        Waiting for your teacher to start
+                        {{
+                            joined
+                                ? 'Waiting for your teacher to start'
+                                : 'Waiting for your teacher to open the lobby'
+                        }}
                     </p>
                 </div>
             </header>
@@ -139,6 +154,7 @@ async function save() {
             </ul>
 
             <form
+                v-if="joined"
                 class="mx-auto mt-auto w-full max-w-xl space-y-3 rounded-2xl border bg-card p-4"
                 @submit.prevent="save"
             >

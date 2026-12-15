@@ -54,6 +54,7 @@ const maxPoints = computed(
 );
 const isEssay = computed(() => props.question.type === 'essay');
 const autoScore = computed(() => props.question.result?.auto_score ?? 0);
+const shownScore = computed(() => entry.value.score ?? autoScore.value);
 const enumerationAnswers = computed(() =>
     Array.isArray(props.question.answer) ? props.question.answer : [],
 );
@@ -96,12 +97,12 @@ function format(value: number) {
                 variant="outline"
                 class="shrink-0 tabular-nums"
                 :class="
-                    autoScore >= maxPoints
+                    shownScore >= maxPoints
                         ? 'border-emerald-600/40 text-emerald-700 dark:text-emerald-400'
                         : ''
                 "
             >
-                {{ format(autoScore) }} / {{ format(maxPoints) }}
+                {{ format(shownScore) }} / {{ format(maxPoints) }}
             </Badge>
             <Badge v-else variant="secondary" class="shrink-0 tabular-nums">
                 {{ format(maxPoints) }} points · you score
@@ -238,13 +239,12 @@ function format(value: number) {
         </div>
 
         <!-- Faculty input -->
-        <div
-            class="grid gap-3 border-t pt-3"
-            :class="isEssay ? 'sm:grid-cols-[8rem_1fr]' : ''"
-        >
-            <div v-if="isEssay" class="grid content-start gap-1.5">
+        <div class="grid gap-3 border-t pt-3 sm:grid-cols-[8rem_1fr]">
+            <div class="grid content-start gap-1.5">
                 <Label :for="`${domId}-score`">
-                    Score (0–{{ format(maxPoints) }})
+                    {{ isEssay ? 'Score' : 'Change score' }} (0–{{
+                        format(maxPoints)
+                    }})
                 </Label>
                 <Input
                     :id="`${domId}-score`"
@@ -254,6 +254,7 @@ function format(value: number) {
                     :max="maxPoints"
                     step="0.25"
                     inputmode="decimal"
+                    :placeholder="isEssay ? undefined : format(autoScore)"
                     :disabled="props.readonly"
                     :aria-invalid="props.scoreError ? true : undefined"
                     @update:model-value="

@@ -118,6 +118,7 @@ type Assignment = {
     allow_question_skipping: boolean;
     shuffle_questions: boolean;
     shuffle_choices: boolean;
+    requires_lobby: boolean;
     submissions_count?: number;
     questions: AssignmentQuestion[];
 };
@@ -142,6 +143,7 @@ type AssignmentForm = {
     allow_question_skipping: boolean;
     shuffle_questions: boolean;
     shuffle_choices: boolean;
+    requires_lobby: boolean;
     questions: AssignmentQuestion[];
 };
 
@@ -214,6 +216,7 @@ const form = ref<AssignmentForm>({
     allow_question_skipping: props.assignment?.allow_question_skipping ?? false,
     shuffle_questions: props.assignment?.shuffle_questions ?? false,
     shuffle_choices: props.assignment?.shuffle_choices ?? false,
+    requires_lobby: props.assignment?.requires_lobby ?? false,
     questions: [],
 });
 
@@ -896,6 +899,7 @@ function preparePayload(publish: boolean): AssignmentForm {
         allow_question_skipping: Boolean(form.value.allow_question_skipping),
         shuffle_questions: Boolean(form.value.shuffle_questions),
         shuffle_choices: Boolean(form.value.shuffle_choices),
+        requires_lobby: Boolean(form.value.requires_lobby),
 
         // Mixed totals always come from question points.
         max_score:
@@ -1502,8 +1506,8 @@ function applyPdfDraft(draft: AssignmentDraft) {
                             >
                                 Students have already started or submitted, so
                                 the time limit, monitoring, question skipping,
-                                and shuffling are locked. You can still change
-                                the due date.
+                                shuffling, and the lobby requirement are locked.
+                                You can still change the due date.
                             </p>
 
                             <label
@@ -1555,6 +1559,29 @@ function applyPdfDraft(draft: AssignmentDraft) {
                             </label>
 
                             <template v-if="isQuestionType">
+                                <label
+                                    class="flex items-start gap-3 rounded-lg border p-3"
+                                >
+                                    <input
+                                        id="requires_lobby"
+                                        v-model="form.requires_lobby"
+                                        name="requires_lobby"
+                                        type="checkbox"
+                                        class="mt-0.5 size-4 accent-primary"
+                                    />
+                                    <span>
+                                        <span class="block text-sm font-medium">
+                                            Require a lobby
+                                        </span>
+                                        <span
+                                            class="block text-xs text-muted-foreground"
+                                        >
+                                            No one can start until you open the
+                                            lobby and press Start.
+                                        </span>
+                                    </span>
+                                </label>
+
                                 <label
                                     class="flex items-start gap-3 rounded-lg border p-3"
                                 >
@@ -1967,6 +1994,16 @@ function applyPdfDraft(draft: AssignmentDraft) {
                                         </dd>
                                     </template>
                                     <template v-if="isQuestionType">
+                                        <dt class="text-muted-foreground">
+                                            Lobby
+                                        </dt>
+                                        <dd>
+                                            {{
+                                                form.requires_lobby
+                                                    ? 'Required'
+                                                    : 'Optional'
+                                            }}
+                                        </dd>
                                         <dt class="text-muted-foreground">
                                             Shuffle
                                         </dt>

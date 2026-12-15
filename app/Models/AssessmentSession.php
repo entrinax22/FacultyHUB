@@ -41,6 +41,15 @@ class AssessmentSession extends Model
         return $this->participants()->where('student_id', $studentId)->whereNotNull('locked_at')->exists();
     }
 
+    /** A make-up round admits only the students the teacher picked for it. */
+    public function admits(int $studentId): bool
+    {
+        return $this->makeup_started_at === null || $this->participants()
+            ->where('student_id', $studentId)
+            ->where('makeup_started_at', $this->makeup_started_at)
+            ->exists();
+    }
+
     public function state(): string
     {
         if ($this->started_at === null) {
