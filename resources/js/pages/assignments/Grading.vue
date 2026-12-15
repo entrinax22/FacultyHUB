@@ -206,11 +206,12 @@ const mixedQuestions = computed(
 
 const mixedTotal = computed(() =>
     mixedQuestions.value.reduce((sum, question) => {
-        if (question.type === 'essay') {
-            return sum + (mixedEntries.value[question.id]?.score ?? 0);
-        }
-
-        return sum + (question.result?.auto_score ?? 0);
+        return (
+            sum +
+            (mixedEntries.value[question.id]?.score ??
+                question.result?.auto_score ??
+                0)
+        );
     }, 0),
 );
 
@@ -955,7 +956,8 @@ onMounted(() => {
                             before saving.
                         </p>
                         <p v-else class="text-xs text-muted-foreground">
-                            Automatic scores plus your essay scores.
+                            Automatic scores, with your essay scores and
+                            changes.
                         </p>
                         <InputError
                             :message="

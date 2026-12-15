@@ -140,6 +140,7 @@ test('protected exam settings cannot change after an attempt starts', function (
     'monitoring off' => [['proctoring_enabled' => false], 'proctoring_enabled'],
     'time limit' => [['duration_minutes' => 45], 'duration_minutes'],
     'question skipping' => [['allow_question_skipping' => true], 'allow_question_skipping'],
+    'question shuffling' => [['shuffle_questions' => true], 'shuffle_questions'],
 ]);
 
 test('an essay exam cannot become untimed after an attempt starts', function () {

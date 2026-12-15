@@ -370,8 +370,8 @@ class MixedAssessmentGrader
 
     /**
      * Apply faculty scores and feedback, recompute the total, and update the
-     * authoritative Grade. Essay questions require a score; other questions
-     * accept feedback only (their automatic score stands).
+     * authoritative Grade. Essay questions require a score; on the others a
+     * score replaces the automatic one, and a blank one restores it.
      *
      * @param  array<int, array{score?: mixed, feedback?: ?string}>  $entries  keyed by question id
      */
@@ -399,9 +399,9 @@ class MixedAssessmentGrader
 
             $updates = ['feedback' => $feedback === '' ? null : $feedback];
 
-            if ($result->requires_manual_grading) {
-                $score = $entry['score'] ?? null;
+            $score = $entry['score'] ?? null;
 
+            if ($result->requires_manual_grading || $score !== null) {
                 if (! is_numeric($score) || (float) $score < 0 || (float) $score > (float) $result->max_points) {
                     $errors["questions.{$index}.score"] = "{$label}: enter a score from 0 to ".rtrim(rtrim(number_format((float) $result->max_points, 2, '.', ''), '0'), '.').'.';
 
@@ -410,6 +410,8 @@ class MixedAssessmentGrader
 
                 $updates['manual_score'] = round((float) $score, 2);
                 $updates['graded_at'] = now();
+            } elseif (array_key_exists('score', $entry)) {
+                $updates['manual_score'] = null;
             }
 
             $result->fill($updates);

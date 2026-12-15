@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { confirmAction } from '@/composables/useConfirmDialog';
+import { closedReasonText } from '@/lib/closedReason';
 import { showApiError, showApiToast } from '@/lib/flashToast';
 import { usePolling } from '@/lib/lobby';
 import type { LobbySnapshot } from '@/lib/lobby';
@@ -26,6 +27,9 @@ type Participant = {
     status: 'waiting' | 'in_progress' | 'submitted';
     answered: number;
     violations: number;
+    closed_reason: string | null;
+    retake_request: string | null;
+    submission_id: string | null;
 };
 
 type Board = {
@@ -40,6 +44,7 @@ type Board = {
     questions: number;
     enrolled: number;
     missed: number;
+    missed_students: { id: string; key: string; name: string }[];
     blocked_reason: string | null;
     default_duration: number | null;
 };
@@ -60,6 +65,33 @@ const limit = ref<number | string>(3);
 const action = ref('warn');
 const messages = ref<Record<string, string>>({});
 const busy = ref(false);
+// Encrypted ids change on every poll, so ticks are kept by the stable key.
+const picked = ref<string[]>([]);
+
+const pickedStudents = computed(
+    () =>
+        board.value?.missed_students.filter((student) =>
+            picked.value.includes(student.key),
+        ) ?? [],
+);
+
+function pickAll() {
+    picked.value =
+        board.value?.missed_students.map((student) => student.key) ?? [];
+}
+
+/** Finished students are listed apart from those still to finish. */
+const groups = computed(() => {
+    const all = board.value?.participants ?? [];
+
+    return [
+        {
+            title: 'Still to finish',
+            rows: all.filter((p) => p.status !== 'submitted'),
+        },
+        { title: 'Done', rows: all.filter((p) => p.status === 'submitted') },
+    ].filter((group) => group.rows.length);
+});
 
 const state = computed(() => board.value?.session?.state ?? null);
 
@@ -153,12 +185,47 @@ async function end() {
 async function makeup() {
     const confirmed = await confirmAction({
         title: 'Open a make-up session?',
-        message: `${board.value?.missed} student(s) who never started can take it now. The ${board.value?.session?.duration_minutes}-minute timer begins immediately. Earlier attempts stay as they are.`,
+        message: `${pickedStudents.value.length} selected student(s) can take it now. The ${board.value?.session?.duration_minutes}-minute timer begins immediately. Earlier attempts stay as they are.`,
         confirmText: 'Open and start',
     });
 
-    if (confirmed) {
-        await send(() => axios.post(`${url}/makeup`));
+    if (
+        confirmed &&
+        (await send(() =>
+            axios.post(`${url}/makeup`, {
+                students: pickedStudents.value.map((student) => student.id),
+            }),
+        ))
+    ) {
+        picked.value = [];
+    }
+}
+
+async function declineRetake(participant: Participant) {
+    const confirmed = await confirmAction({
+        title: 'Decline this request?',
+        message: `${participant.name} cannot ask again for this attempt.`,
+        confirmText: 'Decline',
+        destructive: true,
+    });
+
+    if (!confirmed) {
+        return;
+    }
+
+    busy.value = true;
+
+    try {
+        showApiToast(
+            await axios.post(
+                `/submissions/${participant.submission_id}/retake-decline`,
+            ),
+        );
+        apply((await axios.get(url)).data.data);
+    } catch (error) {
+        showApiError(error);
+    } finally {
+        busy.value = false;
     }
 }
 
@@ -284,6 +351,14 @@ async function submitFor(participant: Participant) {
                         <option value="submit">Submit automatically</option>
                     </select>
                 </div>
+                <p
+                    v-if="action === 'submit'"
+                    class="w-full max-w-sm text-center text-xs text-amber-700 dark:text-amber-300"
+                >
+                    On phones, a notification or a page reload can count as a
+                    violation and submit a student by accident. "Lock until I
+                    allow" is safer.
+                </p>
             </template>
             <Button type="submit" :disabled="busy">Open lobby</Button>
         </form>
@@ -313,14 +388,39 @@ async function submitFor(participant: Participant) {
             </Button>
         </div>
 
-        <div
+        <fieldset
             v-if="state === 'ended' && board?.missed"
-            class="flex justify-center"
+            class="mx-auto w-full max-w-md space-y-3 rounded-2xl border bg-card p-4"
         >
-            <Button type="button" :disabled="busy" @click="makeup">
+            <legend class="px-1 text-sm font-semibold">
                 Make-up session ({{ board.missed }} not started)
-            </Button>
-        </div>
+            </legend>
+            <ul class="max-h-64 space-y-1 overflow-y-auto">
+                <li v-for="student in board.missed_students" :key="student.key">
+                    <label class="flex items-center gap-2 py-1 text-sm">
+                        <input
+                            v-model="picked"
+                            type="checkbox"
+                            :value="student.key"
+                            class="size-4 accent-primary"
+                        />
+                        {{ student.name }}
+                    </label>
+                </li>
+            </ul>
+            <div class="flex justify-between gap-2">
+                <Button type="button" variant="outline" @click="pickAll">
+                    Select all
+                </Button>
+                <Button
+                    type="button"
+                    :disabled="busy || !pickedStudents.length"
+                    @click="makeup"
+                >
+                    Start for {{ pickedStudents.length }} selected
+                </Button>
+            </div>
+        </fieldset>
 
         <LobbyLeaderboard
             v-if="board?.leaderboard.length"
@@ -366,120 +466,157 @@ async function submitFor(participant: Participant) {
         </ul>
 
         <!-- Monitor board -->
-        <ul
-            v-else-if="board && state"
-            class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        <section
+            v-for="group in board && state && state !== 'waiting' ? groups : []"
+            :key="group.title"
+            class="space-y-2"
         >
-            <li
-                v-for="participant in board.participants"
-                :key="participant.key"
-                class="space-y-2 rounded-2xl border bg-card p-3"
-                :class="
-                    participant.locked
-                        ? 'border-red-500'
-                        : participant.violations
-                          ? 'border-amber-500'
-                          : ''
-                "
-            >
-                <div class="flex items-center gap-3">
-                    <LobbyAvatar
-                        :name="participant.avatar"
-                        class="size-12 shrink-0"
-                    />
-                    <div class="min-w-0 flex-1">
-                        <p class="truncate font-semibold">
-                            {{ participant.name }}
-                        </p>
-                        <p class="truncate text-xs text-muted-foreground">
-                            {{ participant.nickname }} ·
-                            {{
-                                participant.locked
-                                    ? 'Locked'
-                                    : STATUS[participant.status]
+            <h2 class="text-sm font-semibold">
+                {{ group.title }} ({{ group.rows.length }})
+            </h2>
+            <ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <li
+                    v-for="participant in group.rows"
+                    :key="participant.key"
+                    class="space-y-2 rounded-2xl border bg-card p-3"
+                    :class="
+                        participant.locked
+                            ? 'border-red-500'
+                            : participant.violations
+                              ? 'border-amber-500'
+                              : ''
+                    "
+                >
+                    <div class="flex items-center gap-3">
+                        <LobbyAvatar
+                            :name="participant.avatar"
+                            class="size-12 shrink-0"
+                        />
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate font-semibold">
+                                {{ participant.name }}
+                            </p>
+                            <p class="truncate text-xs text-muted-foreground">
+                                {{ participant.nickname }} ·
+                                {{
+                                    participant.locked
+                                        ? 'Locked'
+                                        : STATUS[participant.status]
+                                }}
+                                <template
+                                    v-if="
+                                        participant.status !== 'submitted' &&
+                                        !participant.online
+                                    "
+                                >
+                                    · offline
+                                </template>
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 text-xs">
+                        <progress
+                            class="h-2 flex-1"
+                            :value="participant.answered"
+                            :max="board?.questions"
+                            :aria-label="`${participant.name} progress`"
+                        />
+                        <span>
+                            {{ participant.answered }}/{{ board?.questions }}
+                        </span>
+                        <span v-if="assignment.proctoring_enabled">
+                            {{ participant.violations }} violation{{
+                                participant.violations === 1 ? '' : 's'
                             }}
-                            <template
-                                v-if="
-                                    participant.status !== 'submitted' &&
-                                    !participant.online
-                                "
-                            >
-                                · offline
-                            </template>
+                        </span>
+                    </div>
+
+                    <p
+                        v-if="closedReasonText(participant.closed_reason)"
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{ closedReasonText(participant.closed_reason) }}
+                    </p>
+
+                    <div
+                        v-if="participant.retake_request !== null"
+                        class="rounded-lg border border-amber-500 p-2 text-xs"
+                    >
+                        <p class="font-semibold">Asks to retake</p>
+                        <p class="break-words">
+                            {{ participant.retake_request }}
                         </p>
                     </div>
-                </div>
 
-                <div class="flex items-center gap-2 text-xs">
-                    <progress
-                        class="h-2 flex-1"
-                        :value="participant.answered"
-                        :max="board.questions"
-                        :aria-label="`${participant.name} progress`"
-                    />
-                    <span>
-                        {{ participant.answered }}/{{ board.questions }}
-                    </span>
-                    <span v-if="assignment.proctoring_enabled">
-                        {{ participant.violations }} violation{{
-                            participant.violations === 1 ? '' : 's'
-                        }}
-                    </span>
-                </div>
-
-                <Button
-                    v-if="participant.status === 'submitted'"
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    :disabled="busy"
-                    @click="reopen(participant)"
-                >
-                    Reopen attempt
-                </Button>
-
-                <div v-if="participant.locked" class="flex gap-2">
-                    <Button
-                        type="button"
-                        size="sm"
-                        :disabled="busy"
-                        @click="act(participant, 'unlock')"
+                    <div
+                        v-if="participant.status === 'submitted'"
+                        class="flex gap-2"
                     >
-                        Resume
-                    </Button>
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        :disabled="busy"
-                        @click="submitFor(participant)"
-                    >
-                        Submit
-                    </Button>
-                </div>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            :disabled="busy"
+                            @click="reopen(participant)"
+                        >
+                            Reopen attempt
+                        </Button>
+                        <Button
+                            v-if="participant.retake_request !== null"
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            :disabled="busy"
+                            @click="declineRetake(participant)"
+                        >
+                            Decline
+                        </Button>
+                    </div>
 
-                <form
-                    v-if="participant.status === 'in_progress'"
-                    class="flex gap-2"
-                    @submit.prevent="warn(participant)"
-                >
-                    <Input
-                        v-model="messages[participant.key]"
-                        maxlength="200"
-                        placeholder="Warning message"
-                        :aria-label="`Warn ${participant.name}`"
-                        class="h-8"
-                    />
-                    <Button
-                        type="submit"
-                        size="sm"
-                        variant="outline"
-                        :disabled="busy"
+                    <div v-if="participant.locked" class="flex gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            :disabled="busy"
+                            @click="act(participant, 'unlock')"
+                        >
+                            Resume
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="destructive"
+                            :disabled="busy"
+                            @click="submitFor(participant)"
+                        >
+                            Submit
+                        </Button>
+                    </div>
+
+                    <form
+                        v-if="participant.status === 'in_progress'"
+                        class="flex gap-2"
+                        @submit.prevent="warn(participant)"
                     >
-                        Warn
-                    </Button>
-                </form>
-            </li>
-        </ul>
+                        <Input
+                            v-model="messages[participant.key]"
+                            maxlength="200"
+                            placeholder="Warning message"
+                            :aria-label="`Warn ${participant.name}`"
+                            class="h-8"
+                        />
+                        <Button
+                            type="submit"
+                            size="sm"
+                            variant="outline"
+                            :disabled="busy"
+                        >
+                            Warn
+                        </Button>
+                    </form>
+                </li>
+            </ul>
+        </section>
     </div>
 </template>

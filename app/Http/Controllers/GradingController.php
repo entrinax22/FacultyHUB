@@ -82,6 +82,16 @@ class GradingController extends Controller
         ], $error === null ? 200 : 422);
     }
 
+    public function declineRetake(Request $request, string $id, ExamAttemptService $attempts): JsonResponse
+    {
+        $error = $attempts->declineRetake($this->resolveSubmission($id), $request->user()->id);
+
+        return response()->json([
+            'success' => $error === null,
+            'message' => $error ?? 'Retake request declined.',
+        ], $error === null ? 200 : 422);
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Approve and Save Grade

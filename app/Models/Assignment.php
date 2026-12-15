@@ -13,6 +13,9 @@ class Assignment extends Model
         'duration_minutes',
         'proctoring_enabled',
         'allow_question_skipping',
+        'shuffle_questions',
+        'shuffle_choices',
+        'requires_lobby',
         'plagiarism_published_run_id',
     ];
 
@@ -25,6 +28,9 @@ class Assignment extends Model
         'duration_minutes' => 'integer',
         'proctoring_enabled' => 'boolean',
         'allow_question_skipping' => 'boolean',
+        'shuffle_questions' => 'boolean',
+        'shuffle_choices' => 'boolean',
+        'requires_lobby' => 'boolean',
     ];
 
     public function section()
@@ -132,7 +138,7 @@ class Assignment extends Model
     public function isTimedExam(): bool
     {
         return $this->category === 'exam'
-            || ($this->isQuestionBased() && ((bool) $this->proctoring_enabled || $this->lobby !== null));
+            || ($this->isQuestionBased() && ((bool) $this->proctoring_enabled || (bool) $this->requires_lobby || $this->lobby !== null));
     }
 
     /** The time limit the server enforces; null when the assignment is not timed. */

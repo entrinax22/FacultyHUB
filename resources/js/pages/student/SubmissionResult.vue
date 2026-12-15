@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
+import axios from 'axios';
 import { ArrowLeft, Loader2 } from 'lucide-vue-next';
 import { ref } from 'vue';
 
@@ -8,12 +9,16 @@ import LobbyLeaderboard from '@/components/LobbyLeaderboard.vue';
 import type { LeaderboardRow } from '@/components/LobbyLeaderboard.vue';
 import SubmissionQuestionReview from '@/components/student/SubmissionQuestionReview.vue';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useFocusMode } from '@/composables/useFocusMode';
 import {
     assignmentTypeLabel,
     formatDateTime,
     studentSubmissionStatus,
 } from '@/lib/assignmentDisplay';
+import { closedReasonText } from '@/lib/closedReason';
+import { showApiError, showApiToast } from '@/lib/flashToast';
 
 /*
 |--------------------------------------------------------------------------
@@ -119,7 +124,34 @@ const props = defineProps<{
     submission: Submission;
     answersReleased: boolean;
     leaderboard?: LeaderboardRow[];
+    closedReason?: string | null;
+    retake?: {
+        status: 'pending' | 'declined' | 'reopened' | null;
+        reopened: boolean;
+        canRequest: boolean;
+    };
 }>();
+
+const retakeReason = ref('');
+const askingRetake = ref(false);
+
+async function requestRetake() {
+    askingRetake.value = true;
+
+    try {
+        showApiToast(
+            await axios.post(
+                `/submissions/${props.submission.id}/retake-request`,
+                { reason: retakeReason.value.trim() },
+            ),
+        );
+        router.reload();
+    } catch (error) {
+        showApiError(error);
+    } finally {
+        askingRetake.value = false;
+    }
+}
 
 defineOptions({
     layout: {
@@ -351,6 +383,58 @@ const codeMetrics = [
                         instructor releases it.
                     </p>
                 </div>
+            </section>
+
+            <section
+                v-if="
+                    closedReasonText(closedReason) ||
+                    retake?.status ||
+                    retake?.canRequest
+                "
+                class="mx-auto w-full max-w-xl space-y-3 rounded-2xl border bg-card p-4 text-sm"
+                aria-label="Retake"
+            >
+                <p v-if="closedReasonText(closedReason)">
+                    {{ closedReasonText(closedReason) }}
+                </p>
+
+                <template v-if="retake?.reopened">
+                    <p>Your teacher reopened this attempt.</p>
+                    <Button as-child>
+                        <Link
+                            :href="`/assignments/${submission.assignment.id}/submit`"
+                        >
+                            Continue
+                        </Link>
+                    </Button>
+                </template>
+                <p v-else-if="retake?.status === 'pending'" role="status">
+                    Your retake request is waiting for your teacher.
+                </p>
+                <p v-else-if="retake?.status === 'declined'" role="status">
+                    Your teacher declined the retake request.
+                </p>
+                <form
+                    v-else-if="retake?.canRequest"
+                    class="space-y-2"
+                    @submit.prevent="requestRetake"
+                >
+                    <Label for="retake-reason">
+                        Submitted by mistake? Tell your teacher what happened.
+                    </Label>
+                    <div class="flex gap-2">
+                        <Input
+                            id="retake-reason"
+                            v-model="retakeReason"
+                            minlength="3"
+                            maxlength="200"
+                            required
+                        />
+                        <Button type="submit" :disabled="askingRetake">
+                            Request retake
+                        </Button>
+                    </div>
+                </form>
             </section>
 
             <LobbyLeaderboard

@@ -116,6 +116,9 @@ type Assignment = {
     duration_minutes: number | null;
     proctoring_enabled: boolean;
     allow_question_skipping: boolean;
+    shuffle_questions: boolean;
+    shuffle_choices: boolean;
+    requires_lobby: boolean;
     submissions_count?: number;
     questions: AssignmentQuestion[];
 };
@@ -138,6 +141,9 @@ type AssignmentForm = {
     duration_minutes: number | string;
     proctoring_enabled: boolean;
     allow_question_skipping: boolean;
+    shuffle_questions: boolean;
+    shuffle_choices: boolean;
+    requires_lobby: boolean;
     questions: AssignmentQuestion[];
 };
 
@@ -208,6 +214,9 @@ const form = ref<AssignmentForm>({
     duration_minutes: props.assignment?.duration_minutes ?? '',
     proctoring_enabled: props.assignment?.proctoring_enabled ?? false,
     allow_question_skipping: props.assignment?.allow_question_skipping ?? false,
+    shuffle_questions: props.assignment?.shuffle_questions ?? false,
+    shuffle_choices: props.assignment?.shuffle_choices ?? false,
+    requires_lobby: props.assignment?.requires_lobby ?? false,
     questions: [],
 });
 
@@ -888,6 +897,9 @@ function preparePayload(publish: boolean): AssignmentForm {
 
         proctoring_enabled: Boolean(form.value.proctoring_enabled),
         allow_question_skipping: Boolean(form.value.allow_question_skipping),
+        shuffle_questions: Boolean(form.value.shuffle_questions),
+        shuffle_choices: Boolean(form.value.shuffle_choices),
+        requires_lobby: Boolean(form.value.requires_lobby),
 
         // Mixed totals always come from question points.
         max_score:
@@ -1493,9 +1505,9 @@ function applyPdfDraft(draft: AssignmentDraft) {
                                 role="status"
                             >
                                 Students have already started or submitted, so
-                                the time limit, monitoring, and question
-                                skipping are locked. You can still change the
-                                due date.
+                                the time limit, monitoring, question skipping,
+                                shuffling, and the lobby requirement are locked.
+                                You can still change the due date.
                             </p>
 
                             <label
@@ -1545,6 +1557,79 @@ function applyPdfDraft(draft: AssignmentDraft) {
                                     </span>
                                 </span>
                             </label>
+
+                            <template v-if="isQuestionType">
+                                <label
+                                    class="flex items-start gap-3 rounded-lg border p-3"
+                                >
+                                    <input
+                                        id="requires_lobby"
+                                        v-model="form.requires_lobby"
+                                        name="requires_lobby"
+                                        type="checkbox"
+                                        class="mt-0.5 size-4 accent-primary"
+                                    />
+                                    <span>
+                                        <span class="block text-sm font-medium">
+                                            Require a lobby
+                                        </span>
+                                        <span
+                                            class="block text-xs text-muted-foreground"
+                                        >
+                                            No one can start until you open the
+                                            lobby and press Start.
+                                        </span>
+                                    </span>
+                                </label>
+
+                                <label
+                                    class="flex items-start gap-3 rounded-lg border p-3"
+                                >
+                                    <input
+                                        id="shuffle_questions"
+                                        v-model="form.shuffle_questions"
+                                        name="shuffle_questions"
+                                        type="checkbox"
+                                        class="mt-0.5 size-4 accent-primary"
+                                    />
+                                    <span>
+                                        <span class="block text-sm font-medium">
+                                            Shuffle questions
+                                        </span>
+                                        <span
+                                            class="block text-xs text-muted-foreground"
+                                        >
+                                            Each student gets their own order.
+                                            Questions that share code or a
+                                            passage stay in place.
+                                        </span>
+                                    </span>
+                                </label>
+
+                                <label
+                                    class="flex items-start gap-3 rounded-lg border p-3"
+                                >
+                                    <input
+                                        id="shuffle_choices"
+                                        v-model="form.shuffle_choices"
+                                        name="shuffle_choices"
+                                        type="checkbox"
+                                        class="mt-0.5 size-4 accent-primary"
+                                    />
+                                    <span>
+                                        <span class="block text-sm font-medium">
+                                            Shuffle answer choices
+                                        </span>
+                                        <span
+                                            class="block text-xs text-muted-foreground"
+                                        >
+                                            "All of the above" stays last, and
+                                            choices such as "A and B" keep their
+                                            order.
+                                        </span>
+                                    </span>
+                                </label>
+                            </template>
 
                             <FormField
                                 v-if="timed"
@@ -1909,6 +1994,32 @@ function applyPdfDraft(draft: AssignmentDraft) {
                                         </dd>
                                     </template>
                                     <template v-if="isQuestionType">
+                                        <dt class="text-muted-foreground">
+                                            Lobby
+                                        </dt>
+                                        <dd>
+                                            {{
+                                                form.requires_lobby
+                                                    ? 'Required'
+                                                    : 'Optional'
+                                            }}
+                                        </dd>
+                                        <dt class="text-muted-foreground">
+                                            Shuffle
+                                        </dt>
+                                        <dd>
+                                            Questions
+                                            {{
+                                                form.shuffle_questions
+                                                    ? 'on'
+                                                    : 'off'
+                                            }}, choices
+                                            {{
+                                                form.shuffle_choices
+                                                    ? 'on'
+                                                    : 'off'
+                                            }}
+                                        </dd>
                                         <dt class="text-muted-foreground">
                                             Answer key
                                         </dt>

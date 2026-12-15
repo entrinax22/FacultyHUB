@@ -409,6 +409,7 @@ class AssessmentQuestionService
     {
         $candidate = (clone $assignment)->fill(array_intersect_key($incoming, array_flip([
             'type', 'category', 'proctoring_enabled', 'duration_minutes', 'allow_question_skipping',
+            'shuffle_questions', 'shuffle_choices', 'requires_lobby',
         ])));
 
         $before = $this->examSettings($assignment);
@@ -430,6 +431,16 @@ class AssessmentQuestionService
 
         if ($before['skipping'] !== $after['skipping']) {
             $messages['allow_question_skipping'] = 'Question skipping cannot change'.$why;
+        }
+
+        foreach (['shuffle_questions' => 'Question', 'shuffle_choices' => 'Answer choice'] as $setting => $label) {
+            if ($assignment->isQuestionBased() && (bool) $assignment->{$setting} !== (bool) $candidate->{$setting}) {
+                $messages[$setting] = $label.' shuffling cannot change'.$why;
+            }
+        }
+
+        if ($assignment->isQuestionBased() && (bool) $assignment->requires_lobby !== (bool) $candidate->requires_lobby) {
+            $messages['requires_lobby'] = 'The lobby requirement cannot change'.$why;
         }
 
         if ($messages !== []) {

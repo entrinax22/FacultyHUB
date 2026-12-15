@@ -159,6 +159,8 @@ type Submission = {
 
     ai_feedback: AiFeedback | null;
 
+    retake_request: string | null;
+
     proctoring_events: ProctoringEvent[];
 
     proctoring_events_count: number;
@@ -565,6 +567,40 @@ async function releaseAll() {
 
 /*
 |--------------------------------------------------------------------------
+| Retake requests
+|--------------------------------------------------------------------------
+*/
+
+async function answerRetake(row: Submission, approve: boolean) {
+    const name = `${row.student.first_name} ${row.student.last_name}`;
+
+    if (
+        !(await confirmAction({
+            title: approve ? 'Approve the retake?' : 'Decline this request?',
+            message: approve
+                ? `${name} keeps their answers and, on a timed exam, gets back the time they had left (at least 5 minutes). The score is removed until they submit again.`
+                : `${name} cannot ask again for this attempt.`,
+            confirmText: approve ? 'Approve' : 'Decline',
+            initialFocus: 'cancel',
+        }))
+    ) {
+        return;
+    }
+
+    try {
+        showApiToast(
+            await axios.post(
+                `/submissions/${row.id}/${approve ? 'reopen' : 'retake-decline'}`,
+            ),
+        );
+        await loadSubmissions(pagination.value?.current_page ?? 1);
+    } catch (error) {
+        showApiError(error);
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
 | Proctoring
 |--------------------------------------------------------------------------
 */
@@ -593,6 +629,10 @@ function eventLabel(eventType: string): string {
                 cut_detected: 'Content cut',
                 context_menu_used: 'Context menu used',
                 print_screen_suspected: 'Possible screenshot shortcut detected',
+                auto_submitted: 'Submitted automatically',
+                retake_requested: 'Retake requested',
+                retake_declined: 'Retake declined',
+                attempt_reopened: 'Attempt reopened by teacher',
             } as Record<string, string>
         )[eventType] ?? eventType
     );
@@ -1357,7 +1397,25 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                     </template>
 
                     <template #cell-actions="{ row }">
-                        <div class="flex justify-end">
+                        <div class="flex flex-wrap justify-end gap-1">
+                            <template v-if="row.retake_request !== null">
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    :title="row.retake_request"
+                                    @click="answerRetake(row, true)"
+                                >
+                                    Approve retake
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    @click="answerRetake(row, false)"
+                                >
+                                    Decline
+                                </Button>
+                            </template>
                             <Button
                                 :variant="
                                     row.status === 'approved'
@@ -1465,6 +1523,34 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                     Submitted
                                     {{ formatDateTime(row.submitted_at) }}
                                 </p>
+                                <div
+                                    v-if="row.retake_request !== null"
+                                    class="space-y-1.5 rounded-lg border border-amber-500 p-2 text-xs"
+                                >
+                                    <p class="break-words">
+                                        <span class="font-semibold"
+                                            >Asks to retake:</span
+                                        >
+                                        {{ row.retake_request }}
+                                    </p>
+                                    <div class="flex gap-2">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            @click="answerRetake(row, true)"
+                                        >
+                                            Approve retake
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="ghost"
+                                            @click="answerRetake(row, false)"
+                                        >
+                                            Decline
+                                        </Button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </template>

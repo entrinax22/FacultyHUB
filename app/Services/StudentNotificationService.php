@@ -40,6 +40,28 @@ class StudentNotificationService
         Student $student,
         Submission $submission
     ): void {
+        $this->notifyStaff($assignment, [
+            'type' => 'assignment_submission',
+            'title' => 'Assignment submitted',
+            'message' => "{$student->first_name} {$student->last_name} submitted {$assignment->title}.",
+            'url' => '/submissions/'.Crypt::encryptString((string) $submission->id).'/grade',
+        ]);
+    }
+
+    /** Links to the assessment page, where the request is approved or declined. */
+    public function notifyRetakeRequest(Assignment $assignment, Student $student): void
+    {
+        $this->notifyStaff($assignment, [
+            'type' => 'assignment_submission',
+            'title' => 'Retake requested',
+            'message' => "{$student->first_name} {$student->last_name} asks to retake {$assignment->title}.",
+            'url' => '/assignments/'.Crypt::encryptString((string) $assignment->id),
+        ]);
+    }
+
+    /** The section's teacher and the admins. */
+    private function notifyStaff(Assignment $assignment, array $data): void
+    {
         $assignment->loadMissing('section');
 
         User::query()
@@ -53,12 +75,7 @@ class StudentNotificationService
             ->whereIn('role', ['admin', 'faculty'])
             ->lazyById(100)
             ->each(fn (User $user) => $user->notify(
-                new StudentActivityNotification([
-                    'type' => 'assignment_submission',
-                    'title' => 'Assignment submitted',
-                    'message' => "{$student->first_name} {$student->last_name} submitted {$assignment->title}.",
-                    'url' => '/submissions/'.Crypt::encryptString((string) $submission->id).'/grade',
-                ])
+                new StudentActivityNotification($data)
             ));
     }
 

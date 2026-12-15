@@ -19,6 +19,7 @@ import { blankQuestion, QUESTION_TYPE_LABELS } from '@/lib/assignmentTypes';
 import type { AssignmentQuestion, QuestionType } from '@/lib/assignmentTypes';
 import { errorUnder, fieldError } from '@/lib/formErrors';
 import type { FormErrors } from '@/lib/formErrors';
+import { withReference } from '@/lib/questionReference';
 
 import AcceptedAnswersEditor from './AcceptedAnswersEditor.vue';
 import ChoiceEditor from './ChoiceEditor.vue';
@@ -30,6 +31,8 @@ const props = defineProps<{
     index: number;
     total: number;
     errors: FormErrors;
+    /** Text of the question above, to copy its code or passage from. */
+    previous?: string;
 }>();
 
 const emit = defineEmits<{
@@ -52,6 +55,19 @@ const configError = computed(
         errorUnder(props.errors, `${base.value}.answer_config`) ??
         fieldError(props.errors, base.value),
 );
+
+const canCopyReference = computed(
+    () =>
+        withReference(props.previous ?? '', question.value.question) !==
+        question.value.question,
+);
+
+function copyReference() {
+    question.value.question = withReference(
+        props.previous ?? '',
+        question.value.question,
+    );
+}
 
 function changeType(value: unknown) {
     if (typeof value !== 'string' || value === type.value) {
@@ -207,6 +223,20 @@ const guidelines = computed({
                         Boolean(fieldError(props.errors, `${base}.question`))
                     "
                 />
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-xs text-muted-foreground">
+                        Wrap code in ``` lines to keep its layout.
+                    </p>
+                    <Button
+                        v-if="canCopyReference"
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        @click="copyReference"
+                    >
+                        Copy reference from question above
+                    </Button>
+                </div>
                 <InputError
                     :message="
                         fieldError(props.errors, `${base}.question`) ??

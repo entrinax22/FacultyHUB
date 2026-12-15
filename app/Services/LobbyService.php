@@ -43,6 +43,12 @@ class LobbyService
         return ['proctoringEvents' => fn ($query) => $query->whereIn('event_type', self::VIOLATIONS)];
     }
 
+    /** Violations plus the log entries the teacher's board reports. */
+    public static function withActivity(): array
+    {
+        return ['proctoringEvents' => fn ($query) => $query->whereIn('event_type', [...self::VIOLATIONS, ...Submission::LOG_EVENTS])];
+    }
+
     public function violations(Submission $submission): int
     {
         $count = 0;

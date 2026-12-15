@@ -102,6 +102,7 @@ type Exam = {
     draft_saved_at?: string | null;
     grace_seconds?: number;
     lobby?: LobbySnapshot | null;
+    lobby_excluded?: boolean;
 };
 
 type MonitorEvent =
@@ -488,7 +489,7 @@ let timer: number | undefined;
  * difference between the server clock and this device's clock so a wrong
  * device clock neither shortens nor extends the attempt on screen.
  */
-const serverClockOffset = props.exam?.server_now
+let serverClockOffset = props.exam?.server_now
     ? new Date(props.exam.server_now).getTime() - Date.now()
     : 0;
 
@@ -787,7 +788,7 @@ async function handleTimeUp() {
     try {
         const response = await axios.post(
             `/assignments/${assignment.value.id}/submit`,
-            submissionPayload(),
+            { ...submissionPayload(), time_up: true },
             { headers: { Accept: 'application/json' } },
         );
 
@@ -797,6 +798,23 @@ async function handleTimeUp() {
         const id = response.data?.data?.submission_id;
         window.location.href = id ? `/submissions/${id}` : window.location.href;
     } catch (error) {
+        // This device's clock was wrong: continue with the server's time.
+        const left = axios.isAxiosError(error)
+            ? error.response?.status === 409 && error.response.data?.data
+            : null;
+
+        if (left) {
+            serverClockOffset =
+                new Date(left.server_now).getTime() - Date.now();
+            examExpiresAt.value = left.expires_at;
+            timeExpired.value = false;
+            timeUpHandled = false;
+            draft.resume();
+            startTimer();
+
+            return;
+        }
+
         showApiError(error);
     }
 }
@@ -1782,10 +1800,23 @@ onBeforeUnmount(() => {
                         </span>
                     </label>
 
+                    <p
+                        v-if="exam?.lobby_excluded"
+                        class="rounded-xl border border-amber-500 p-4 text-sm"
+                        role="alert"
+                    >
+                        This make-up session is only for students your teacher
+                        selected.
+                    </p>
+
                     <Button
                         type="button"
                         class="w-full sm:w-auto"
-                        :disabled="!termsAccepted || startingExam"
+                        :disabled="
+                            !termsAccepted ||
+                            startingExam ||
+                            exam?.lobby_excluded
+                        "
                         @click="startExam"
                     >
                         {{
