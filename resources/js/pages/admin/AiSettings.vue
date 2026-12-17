@@ -18,6 +18,7 @@ import {
 import Multiselect from 'vue-multiselect';
 import 'vue-multiselect/dist/vue-multiselect.css';
 
+import ContentSkeleton from '@/components/ContentSkeleton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -663,20 +664,7 @@ onMounted(() => {
 
     <div class="flex flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6">
         <!-- Loading -->
-        <div
-            v-if="loading"
-            class="flex min-h-[400px] items-center justify-center"
-        >
-            <div
-                class="flex items-center gap-2 text-sm text-muted-foreground"
-            >
-                <RotateCw
-                    class="h-4 w-4 animate-spin"
-                />
-
-                Loading AI settings...
-            </div>
-        </div>
+        <ContentSkeleton v-if="loading" label="Loading AI settings" />
 
         <!-- Error -->
         <div
@@ -741,12 +729,13 @@ onMounted(() => {
                 </div>
 
                 <Badge
+                    :key="String(contextForm.enabled)"
                     :variant="
                         contextForm.enabled
                             ? 'default'
                             : 'secondary'
                     "
-                    class="w-fit shrink-0"
+                    class="w-fit shrink-0 animate-appear"
                 >
                     {{
                         contextForm.enabled
@@ -829,12 +818,13 @@ onMounted(() => {
                                         class="flex flex-wrap items-center gap-1.5 sm:shrink-0 sm:justify-end"
                                     >
                                         <Badge
+                                            :key="provider.status"
                                             :variant="
                                                 statusVariant(
                                                     provider.status,
                                                 )
                                             "
-                                            class="text-xs"
+                                            class="animate-appear text-xs"
                                         >
                                             {{
                                                 statusLabel[provider.status]
@@ -842,12 +832,13 @@ onMounted(() => {
                                         </Badge>
 
                                         <Badge
+                                            :key="`enabled-${provider.enabled}`"
                                             :variant="
                                                 provider.enabled
                                                     ? 'default'
                                                     : 'secondary'
                                             "
-                                            class="text-xs"
+                                            class="animate-appear text-xs"
                                         >
                                             {{
                                                 provider.enabled
@@ -1106,7 +1097,8 @@ onMounted(() => {
                                 v-if="
                                     selectedProvider.status_message
                                 "
-                                class="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground sm:text-sm"
+                                :key="`${selectedProvider.status_message}${selectedProvider.status_checked_at}`"
+                                class="animate-appear rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground sm:text-sm"
                             >
                                 <p>
                                     {{
