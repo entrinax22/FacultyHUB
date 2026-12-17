@@ -7,18 +7,20 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { focusFirstError } from '@/lib/focusFirstError';
 import { update } from '@/routes/password';
 
 defineOptions({
     layout: {
         title: 'Reset password',
-        description: 'Please enter your new password below',
+        description: 'Choose a new password for your account.',
     },
 });
 
 const props = defineProps<{
     token: string;
     email: string;
+    passwordHint: string;
 }>();
 
 const inputEmail = ref(props.email);
@@ -31,6 +33,7 @@ const inputEmail = ref(props.email);
         v-bind="update.form()"
         :transform="(data) => ({ ...data, token, email })"
         :reset-on-success="['password', 'password_confirmation']"
+        @error="focusFirstError"
         v-slot="{ errors, processing }"
     >
         <div class="grid gap-6">
@@ -42,23 +45,36 @@ const inputEmail = ref(props.email);
                     name="email"
                     autocomplete="email"
                     v-model="inputEmail"
-                    class="mt-1 block w-full"
+                    class="h-11"
                     readonly
+                    :aria-invalid="errors.email ? true : undefined"
+                    :aria-describedby="errors.email ? 'email-error' : undefined"
                 />
-                <InputError :message="errors.email" class="mt-2" />
+                <InputError id="email-error" :message="errors.email" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="password">Password</Label>
+                <Label for="password">New password</Label>
                 <PasswordInput
                     id="password"
                     name="password"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
+                    class="h-11"
                     autofocus
-                    placeholder="Password"
+                    :aria-invalid="errors.password ? true : undefined"
+                    :aria-describedby="
+                        errors.password
+                            ? 'password-hint password-error'
+                            : 'password-hint'
+                    "
                 />
-                <InputError :message="errors.password" />
+                <p
+                    id="password-hint"
+                    class="text-sm leading-relaxed text-muted-foreground"
+                >
+                    {{ passwordHint }}
+                </p>
+                <InputError id="password-error" :message="errors.password" />
             </div>
 
             <div class="grid gap-2">
@@ -67,15 +83,25 @@ const inputEmail = ref(props.email);
                     id="password_confirmation"
                     name="password_confirmation"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
-                    placeholder="Confirm password"
+                    class="h-11"
+                    :aria-invalid="
+                        errors.password_confirmation ? true : undefined
+                    "
+                    :aria-describedby="
+                        errors.password_confirmation
+                            ? 'password_confirmation-error'
+                            : undefined
+                    "
                 />
-                <InputError :message="errors.password_confirmation" />
+                <InputError
+                    id="password_confirmation-error"
+                    :message="errors.password_confirmation"
+                />
             </div>
 
             <Button
                 type="submit"
-                class="mt-4 w-full"
+                class="h-11 w-full"
                 :disabled="processing"
                 data-test="reset-password-button"
             >

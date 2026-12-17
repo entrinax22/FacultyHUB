@@ -1,13 +1,41 @@
+<script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import { login, register } from '@/routes';
+
+defineProps<{ user: boolean; canRegister: boolean }>();
+</script>
+
 <template>
-    <footer class="border-t border-border/60 bg-background py-6">
+    <footer class="border-t border-border/60 bg-background py-8">
         <div
-            class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 text-center text-xs text-muted-foreground sm:flex-row sm:px-6 sm:text-left lg:px-8"
+            class="mx-auto flex max-w-7xl flex-col gap-4 px-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"
         >
-            <p>
-                FacultyHUB LMS © {{ new Date().getFullYear() }} · Teaching &
-                Learning Platform
-            </p>
-            <p>Empowering faculty and students through connected learning</p>
+            <div>
+                <p>
+                    Need help signing in? Ask your teacher or your school
+                    administrator.
+                </p>
+                <p class="mt-1">
+                    © {{ new Date().getFullYear() }} FacultyHUB LMS
+                </p>
+            </div>
+            <nav
+                v-if="!user"
+                aria-label="Footer"
+                class="flex flex-wrap gap-x-6"
+            >
+                <Link
+                    :href="login()"
+                    class="py-2.5 font-medium text-foreground underline-offset-4 hover:underline"
+                    >Log in</Link
+                >
+                <Link
+                    v-if="canRegister"
+                    :href="register()"
+                    class="py-2.5 font-medium text-foreground underline-offset-4 hover:underline"
+                    >Create a student account</Link
+                >
+            </nav>
         </div>
     </footer>
 </template>

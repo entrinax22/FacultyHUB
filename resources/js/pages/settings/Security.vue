@@ -20,12 +20,14 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
 import { showApiError, showApiToast } from '@/lib/flashToast';
+import { focusFirstError } from '@/lib/focusFirstError';
 import { edit } from '@/routes/security';
 import { disable, enable } from '@/routes/two-factor';
 
 type PasswordChangeStep = 'idle' | 'code_sent' | 'verified';
 
 type Props = {
+    passwordHint: string;
     canManageTwoFactor?: boolean;
     requiresPasswordCode?: boolean;
     requiresConfirmation?: boolean;
@@ -167,7 +169,11 @@ function onPasswordError(errors: Record<string, string>): void {
     if (errors.otp) {
         authorizationError.value = errors.otp;
         resetPasswordChange();
+
+        return;
     }
+
+    focusFirstError(errors);
 }
 
 defineOptions({
@@ -385,8 +391,13 @@ onUnmounted(() => {
                     autocomplete="current-password"
                     placeholder="Current password"
                     required
+                    :aria-invalid="errors.current_password ? true : undefined"
+                    :aria-describedby="errors.current_password ? 'current_password-error' : undefined"
                 />
-                <InputError :message="errors.current_password" />
+                <InputError
+                    id="current_password-error"
+                    :message="errors.current_password"
+                />
             </div>
 
             <div class="grid gap-2">
@@ -397,8 +408,20 @@ onUnmounted(() => {
                     class="mt-1 block w-full"
                     autocomplete="new-password"
                     placeholder="New password"
+                    :aria-invalid="errors.password ? true : undefined"
+                    :aria-describedby="
+                        errors.password
+                            ? 'password-hint password-error'
+                            : 'password-hint'
+                    "
                 />
-                <InputError :message="errors.password" />
+                <p id="password-hint" class="text-sm text-muted-foreground">
+                    {{ passwordHint }}
+                </p>
+                <InputError
+                    id="password-error"
+                    :message="errors.password"
+                />
             </div>
 
             <div class="grid gap-2">
@@ -409,8 +432,13 @@ onUnmounted(() => {
                     class="mt-1 block w-full"
                     autocomplete="new-password"
                     placeholder="Confirm password"
+                    :aria-invalid="errors.password_confirmation ? true : undefined"
+                    :aria-describedby="errors.password_confirmation ? 'password_confirmation-error' : undefined"
                 />
-                <InputError :message="errors.password_confirmation" />
+                <InputError
+                    id="password_confirmation-error"
+                    :message="errors.password_confirmation"
+                />
             </div>
 
             <InputError :message="errors.otp" />

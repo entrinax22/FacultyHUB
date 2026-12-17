@@ -10,6 +10,7 @@ import {
     InputOTPSlot,
 } from '@/components/ui/input-otp';
 import { Spinner } from '@/components/ui/spinner';
+import { focusFirstError } from '@/lib/focusFirstError';
 import { store } from '@/routes/two-factor/login';
 import type { TwoFactorConfigContent } from '@/types';
 
@@ -22,7 +23,7 @@ const authConfigContent = computed<TwoFactorConfigContent>(() => {
             title: 'Recovery code',
             description:
                 'Please confirm access to your account by entering one of your emergency recovery codes.',
-            buttonText: 'login using an authentication code',
+            buttonText: 'use a code from your authenticator app',
         };
     }
 
@@ -30,7 +31,7 @@ const authConfigContent = computed<TwoFactorConfigContent>(() => {
         title: 'Authentication code',
         description:
             'Enter the authentication code provided by your authenticator application.',
-        buttonText: 'login using a recovery code',
+        buttonText: 'use a recovery code',
     };
 });
 
@@ -68,7 +69,12 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                         <InputOTP
                             id="otp"
                             v-model="code"
+                            aria-label="Authentication code"
                             :maxlength="6"
+                            :aria-invalid="errors.code ? true : undefined"
+                            :aria-describedby="
+                                errors.code ? 'code-error' : undefined
+                            "
                             :disabled="processing"
                             autofocus
                         >
@@ -81,11 +87,11 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                             </InputOTPGroup>
                         </InputOTP>
                     </div>
-                    <InputError :message="errors.code" />
+                    <InputError id="code-error" :message="errors.code" />
                 </div>
                 <Button
                     type="submit"
-                    class="w-full"
+                    class="h-11 w-full"
                     :disabled="processing"
                     :aria-busy="processing"
                 >
@@ -96,7 +102,7 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                     <span>or you can </span>
                     <button
                         type="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                        class="py-2 text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
                         @click="() => toggleRecoveryMode(clearErrors)"
                     >
                         {{ authConfigContent.buttonText }}
@@ -110,19 +116,30 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                 v-bind="store.form()"
                 class="animate-appear space-y-4"
                 reset-on-error
+                @error="focusFirstError"
                 #default="{ errors, processing, clearErrors }"
             >
                 <Input
+                    id="recovery_code"
+                    aria-label="Recovery code"
+                    class="h-11"
                     name="recovery_code"
+                    :aria-invalid="errors.recovery_code ? true : undefined"
+                    :aria-describedby="
+                        errors.recovery_code ? 'recovery_code-error' : undefined
+                    "
                     type="text"
                     placeholder="Enter recovery code"
                     :autofocus="showRecoveryInput"
                     required
                 />
-                <InputError :message="errors.recovery_code" />
+                <InputError
+                    id="recovery_code-error"
+                    :message="errors.recovery_code"
+                />
                 <Button
                     type="submit"
-                    class="w-full"
+                    class="h-11 w-full"
                     :disabled="processing"
                     :aria-busy="processing"
                 >
@@ -134,7 +151,7 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                     <span>or you can </span>
                     <button
                         type="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                        class="py-2 text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
                         @click="() => toggleRecoveryMode(clearErrors)"
                     >
                         {{ authConfigContent.buttonText }}
