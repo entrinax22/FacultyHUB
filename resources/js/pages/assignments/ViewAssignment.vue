@@ -1068,8 +1068,8 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                 </p>
             </div>
             <Button as-child>
-                <Link :href="`/assignments/${assignment.id}/lobby/room`">
-                    Open lobby page
+                <Link :href="`/assignments/${assignment.id}/lobbies`">
+                    Manage lobbies
                 </Link>
             </Button>
         </div>

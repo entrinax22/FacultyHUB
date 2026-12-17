@@ -1576,8 +1576,8 @@ function applyPdfDraft(draft: AssignmentDraft) {
                                         <span
                                             class="block text-xs text-muted-foreground"
                                         >
-                                            No one can start until you open the
-                                            lobby and press Start.
+                                            Students join a lobby with its code
+                                            and start when you press Start.
                                         </span>
                                     </span>
                                 </label>

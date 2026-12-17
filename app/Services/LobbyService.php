@@ -8,6 +8,7 @@ use App\Models\Section;
 use App\Models\SessionParticipant;
 use App\Models\Submission;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /** Joining a lobby and acting on proctoring violations. */
 class LobbyService
@@ -30,21 +31,82 @@ class LobbyService
 
     public function __construct(private ExamAttemptService $attempts) {}
 
-    public function join(AssessmentSession $session, int $studentId): SessionParticipant
+    /**
+     * The lobby a student is in: the one their attempt was started in, or
+     * else the last one they joined.
+     */
+    public function lobbyFor(Assignment $assignment, ?Submission $submission, int $studentId): ?AssessmentSession
     {
-        // Looks first: this runs on every poll, and a failed insert is costly.
-        $participant = $session->participants()->firstOrCreate(
-            ['student_id' => $studentId],
-            ['joined_at' => now(), 'last_seen_at' => now()]
-        );
-        $participant->update(['last_seen_at' => now()]);
+        if ($submission?->started_at) {
+            return $submission->lobby;
+        }
 
-        return $participant;
+        return SessionParticipant::query()
+            ->where('student_id', $studentId)
+            ->whereHas('session', fn ($query) => $query->where('assignment_id', $assignment->id))
+            ->with('session')
+            ->latest('id')
+            ->first()
+            ?->session;
     }
 
     /**
-     * Why a student cannot start yet: 'closed' (required lobby not opened),
-     * 'waiting', 'ended' or 'excluded' (not picked for the make-up). Null when
+     * Puts a student in the lobby with this code, taking them out of any other
+     * open one. Returns an error message, or null.
+     */
+    public function enter(Assignment $assignment, int $studentId, string $code): ?string
+    {
+        $code = strtoupper(preg_replace('/[\s-]+/', '', $code));
+
+        return DB::transaction(function () use ($assignment, $studentId, $code) {
+            // One join at a time, so a lobby cannot overfill and a student
+            // cannot switch while their attempt is being started.
+            $locked = Assignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
+            $session = $locked->lobbies()->where('code', $code)->first();
+
+            $error = match (true) {
+                Submission::query()
+                    ->where('assignment_id', $locked->id)
+                    ->where('student_id', $studentId)
+                    ->where(fn ($query) => $query->whereNotNull('started_at')->orWhereNotNull('finalized_at'))
+                    ->exists() => 'You have already started this assessment.',
+                $locked->isPastDue() => 'The due date has passed.',
+                ! $session => 'That code is not correct. Check it with your teacher.',
+                $session->state() === AssessmentSession::ENDED => 'That lobby has ended. Ask your teacher for a new code.',
+                default => null,
+            };
+
+            if ($error) {
+                return $error;
+            }
+
+            if ($session->participants()->where('student_id', $studentId)->exists()) {
+                return null;
+            }
+
+            if ($session->participants()->count() >= AssessmentSession::CAPACITY) {
+                return 'This lobby is full. Ask your teacher for another code.';
+            }
+
+            // Ended lobbies keep their list of who joined.
+            SessionParticipant::query()
+                ->where('student_id', $studentId)
+                ->whereIn('assessment_session_id', $locked->lobbies->reject(
+                    fn (AssessmentSession $lobby) => $lobby->state() === AssessmentSession::ENDED
+                )->modelKeys())
+                ->delete();
+
+            $session->participants()->create([
+                'student_id' => $studentId, 'joined_at' => now(), 'last_seen_at' => now(),
+            ]);
+
+            return null;
+        });
+    }
+
+    /**
+     * Why a student cannot start yet: 'closed' (no lobby is open), 'code' (has
+     * not joined one), 'waiting' or 'ended' (the lobby they joined). Null when
      * the assessment page applies: may start, has started, or is past due.
      */
     public function waitReason(Assignment $assignment, ?Submission $submission, int $studentId): ?string
@@ -53,16 +115,18 @@ class LobbyService
             return null;
         }
 
-        $session = $assignment->lobby;
+        $lobbies = $assignment->lobbies;
 
-        if (! $session) {
+        if ($lobbies->isEmpty()) {
             return $assignment->requires_lobby ? 'closed' : null;
         }
 
-        return match (true) {
-            $session->state() !== AssessmentSession::RUNNING => $session->state(),
-            ! $session->admits($studentId) => 'excluded',
-            default => null,
+        $state = $this->lobbyFor($assignment, $submission, $studentId)?->state();
+
+        return match ($state) {
+            AssessmentSession::RUNNING => null,
+            null => $lobbies->contains(fn (AssessmentSession $lobby) => $lobby->state() !== AssessmentSession::ENDED) ? 'code' : 'closed',
+            default => $state,
         };
     }
 
@@ -136,13 +200,16 @@ class LobbyService
     /** Applies the exam's violation action once the limit is reached. */
     public function enforce(Submission $submission): void
     {
-        $session = $submission->assignment?->lobby;
+        $session = $submission->lobby;
 
         if (! $session?->violation_limit) {
             return;
         }
 
-        $participant = $this->join($session, $submission->student_id);
+        $participant = $session->participants()->firstOrCreate(
+            ['student_id' => $submission->student_id],
+            ['joined_at' => now(), 'last_seen_at' => now()]
+        );
 
         $left = $session->violation_limit - ($this->violations($submission) - $participant->forgiven_violations);
 
@@ -162,23 +229,25 @@ class LobbyService
     }
 
     /**
-     * Highest score first; the faster finish (from the shared start) breaks
+     * One ranking for all of the assessment's lobbies. Highest score first;
+     * the faster finish (from the start of the student's own lobby) breaks
      * ties. Speed never changes a grade.
      *
-     * @return list<array{student_id: int, name: string, rank: int, nickname: string, avatar: string, score: float, max_score: float, seconds: int, released: bool, makeup: bool}>
+     * @return list<array{student_id: int, name: string, rank: int, nickname: string, avatar: string, score: float, max_score: float, seconds: int, released: bool, lobby: int}>
      */
     public function leaderboard(Assignment $assignment, bool $releasedOnly): array
     {
-        $session = $assignment->lobby;
+        $assignment->loadMissing('lobbies.participants');
+        $lobbies = $assignment->lobbies->whereNotNull('started_at')->keyBy('id');
 
-        if (! $session?->started_at) {
+        if ($lobbies->isEmpty()) {
             return [];
         }
 
-        $players = $session->participants()->get()->keyBy('student_id');
+        $players = $lobbies->map(fn (AssessmentSession $lobby) => $lobby->participants->keyBy('student_id'));
 
         $rows = Submission::query()
-            ->where('assignment_id', $assignment->id)
+            ->whereIn('assessment_session_id', $lobbies->keys())
             ->whereNotNull('finalized_at')
             ->whereHas('grade', fn ($grade) => $grade->when($releasedOnly, fn ($query) => $query->where('is_released', true)))
             ->with(['grade', 'student', ...self::withViolations()])
@@ -186,13 +255,12 @@ class LobbyService
             ->map(fn (Submission $submission) => [
                 'student_id' => $submission->student_id,
                 'name' => $submission->student->full_name,
-                ...($players->get($submission->student_id)?->card() ?? ['nickname' => 'Player', 'avatar' => SessionParticipant::AVATARS[0]]),
+                ...($players[$submission->assessment_session_id]->get($submission->student_id)?->card() ?? ['nickname' => 'Player', 'avatar' => SessionParticipant::AVATARS[0]]),
                 'score' => (float) $submission->grade->raw_score,
                 'max_score' => (float) $submission->grade->max_score,
-                // Timed from the start of the round the student sat in.
-                'seconds' => (int) max(0, ($players->get($submission->student_id)?->makeup_started_at ?? $session->started_at)
+                'seconds' => (int) max(0, $lobbies[$submission->assessment_session_id]->started_at
                     ->diffInSeconds($submission->submitted_at)),
-                'makeup' => $players->get($submission->student_id)?->makeup_started_at !== null,
+                'lobby' => $lobbies[$submission->assessment_session_id]->number,
                 'released' => (bool) $submission->grade->is_released,
                 'clean' => $assignment->proctoring_enabled && $this->violations($submission) === 0,
             ])
@@ -228,16 +296,15 @@ class LobbyService
         $enrolled = $section->enrollments()->where('status', 'active')->pluck('student_id')->flip();
 
         // Oldest first, so the newest nickname and character win.
-        $sessions = AssessmentSession::query()
-            ->whereNotNull('started_at')
-            ->whereHas('assignment', fn ($query) => $query->where('section_id', $section->id))
-            ->with('assignment')
-            ->orderBy('started_at')
-            ->get();
+        // Each assessment counts once, however many lobbies it had.
+        $assignments = Assignment::query()
+            ->where('section_id', $section->id)
+            ->whereHas('lobbies', fn ($query) => $query->whereNotNull('started_at'))
+            ->with('lobbies.participants')
+            ->get()
+            ->sortBy(fn (Assignment $assignment) => $assignment->lobbies->max('started_at'));
 
-        foreach ($sessions as $session) {
-            $assignment = $session->assignment->setRelation('lobby', $session);
-
+        foreach ($assignments as $assignment) {
             foreach ($this->leaderboard($assignment, releasedOnly: true) as $row) {
                 if (! $enrolled->has($row['student_id'])) {
                     continue;

@@ -28,196 +28,241 @@ class AssessmentLobbyController extends Controller
 {
     public function __construct(private LobbyService $lobbies) {}
 
-    /* Teacher */
+    /* Teacher: the list of lobbies */
 
-    public function room(string $id): Response
+    public function index(string $id): Response
     {
-        $assignment = $this->assignment($id)->load('section.subject');
+        return Inertia::render('assignments/Lobbies', ['assignment' => $this->header($id)]);
+    }
 
-        return Inertia::render('assignments/Lobby', [
-            'assignment' => [
-                'id' => $id,
-                'title' => $assignment->title,
-                'section' => $assignment->section->subject->code.' · '.$assignment->section->name,
-                'proctoring_enabled' => (bool) $assignment->proctoring_enabled,
+    public function data(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(AssessmentSession::STATES)],
+            'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
+        ]);
+        $assignment = $this->assignment($id);
+        $search = trim((string) ($validated['search'] ?? ''));
+
+        $lobbies = $assignment->lobbies()
+            ->with('creator:id,name')
+            ->withCount('participants')
+            ->when($validated['status'] ?? null, fn ($query, $status) => $query->inState($status))
+            ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
+                ->where('code', 'like', '%'.strtoupper($search).'%')
+                ->orWhereHas('creator', fn ($creator) => $creator->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($search).'%']))
+                ->when(preg_match('/^(?:lobby\s*)?(\d{1,4})$/i', $search, $number), fn ($either) => $either->orWhere('number', (int) $number[1]))))
+            ->orderByDesc('number')
+            ->paginate((int) ($validated['per_page'] ?? 10));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Lobbies loaded.',
+            'data' => collect($lobbies->items())->map(fn (AssessmentSession $lobby) => [
+                'id' => Crypt::encryptString((string) $lobby->id),
+                ...$this->details($lobby),
+                'students' => $lobby->participants_count,
+                'opened_by' => $lobby->creator?->name,
+            ])->all(),
+            'pagination' => [
+                'current_page' => $lobbies->currentPage(),
+                'last_page' => $lobbies->lastPage(),
+                'per_page' => $lobbies->perPage(),
+                'total' => $lobbies->total(),
+                'from' => $lobbies->firstItem(),
+                'to' => $lobbies->lastItem(),
+                'has_more_pages' => $lobbies->hasMorePages(),
+            ],
+            'summary' => [
+                'enrolled' => $this->enrollments($assignment)->count(),
+                'not_started' => $this->notStarted($assignment),
+                'blocked_reason' => $this->blockedReason($assignment),
+                'default_duration' => $assignment->duration_minutes,
+                'leaderboard' => array_map(
+                    fn (array $row) => array_diff_key($row, ['student_id' => 0]),
+                    $this->lobbies->leaderboard($assignment, releasedOnly: false)
+                ),
             ],
         ]);
     }
 
-    public function show(string $id): JsonResponse
-    {
-        return $this->board($this->assignment($id), 'Lobby loaded.');
-    }
-
     public function store(Request $request, string $id): JsonResponse
     {
-        $validated = $request->validate([
-            'duration_minutes' => ['required', 'integer', 'min:1', 'max:600'],
-            'violation_limit' => ['nullable', 'integer', 'min:1', 'max:100'],
-            'violation_action' => ['nullable', Rule::in(AssessmentSession::ACTIONS)],
-        ]);
+        $validated = $this->settings($request);
         $assignment = $this->assignment($id);
 
-        $error = DB::transaction(function () use ($assignment, $validated, $request) {
-            $locked = Assignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
+        [$lobby, $error] = DB::transaction(function () use ($assignment, $validated, $request) {
+            $locked = $this->locked($assignment);
 
             if ($reason = $this->blockedReason($locked)) {
-                return $reason;
+                return [null, $reason];
             }
 
-            AssessmentSession::create([
-                'assignment_id' => $locked->id,
+            return [$locked->lobbies()->create([
+                ...$this->rules($locked, $validated),
                 'created_by' => $request->user()->id,
-                'duration_minutes' => $validated['duration_minutes'],
-                'violation_limit' => $locked->proctoring_enabled ? ($validated['violation_limit'] ?? null) : null,
-                'violation_action' => $validated['violation_action'] ?? 'warn',
-            ]);
+                'number' => (int) $locked->lobbies()->max('number') + 1,
+                'code' => AssessmentSession::newCode(),
+            ]), null];
+        });
+
+        return $error ? $this->refuse($error) : $this->board($assignment, $lobby, "Lobby opened. Students join with the code {$lobby->code}.");
+    }
+
+    /* Teacher: one lobby */
+
+    public function room(string $id, string $lobby): Response
+    {
+        $session = $this->lobby($this->assignment($id), $lobby);
+
+        return Inertia::render('assignments/Lobby', [
+            'assignment' => $this->header($id),
+            'lobby' => ['id' => $lobby, 'number' => $session->number],
+        ]);
+    }
+
+    public function show(string $id, string $lobby): JsonResponse
+    {
+        $assignment = $this->assignment($id);
+
+        return $this->board($assignment, $this->lobby($assignment, $lobby), 'Lobby loaded.');
+    }
+
+    public function update(Request $request, string $id, string $lobby): JsonResponse
+    {
+        $validated = $this->settings($request);
+
+        return $this->change($id, $lobby, 'Lobby updated.', function (AssessmentSession $session, Assignment $assignment) use ($validated) {
+            if ($session->started_at) {
+                return 'A started lobby cannot be changed.';
+            }
+
+            $session->update($this->rules($assignment, $validated));
 
             return null;
         });
-
-        return $error ? $this->refuse($error) : $this->board($assignment, 'Lobby opened. Students can now join.');
     }
 
-    public function start(string $id): JsonResponse
+    /** Replaces a code that reached the wrong people. Those who joined stay. */
+    public function renewCode(string $id, string $lobby): JsonResponse
     {
-        $assignment = $this->assignment($id);
-
-        $error = DB::transaction(function () use ($assignment) {
-            $locked = Assignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
-            $session = $locked->lobby()->lockForUpdate()->first();
-
-            if (! $session) {
-                return 'Open the lobby first.';
+        return $this->change($id, $lobby, 'New code ready. The old one no longer works.', function (AssessmentSession $session) {
+            if ($session->started_at) {
+                return 'The code can only change before the lobby starts.';
             }
 
+            $session->update(['code' => AssessmentSession::newCode()]);
+
+            return null;
+        });
+    }
+
+    public function start(string $id, string $lobby): JsonResponse
+    {
+        return $this->change($id, $lobby, 'The assessment has started.', function (AssessmentSession $session, Assignment $assignment) {
             // A repeated click must not move the end time.
             if ($session->started_at) {
                 return null;
             }
 
-            if (! $locked->is_published || $locked->isPastDue()) {
+            if (! $assignment->is_published || $assignment->isPastDue()) {
                 return 'Publish the assessment and check its due date before starting.';
             }
 
-            $session->update(['started_at' => now(), 'ends_at' => $session->endTime($locked)]);
+            $session->update(['started_at' => now(), 'ends_at' => $session->endTime($assignment)]);
 
             return null;
         });
-
-        return $error ? $this->refuse($error) : $this->board($assignment, 'The assessment has started.');
     }
 
-    /** Reopens an ended session for the students who never started. */
-    public function makeup(Request $request, string $id, ExamAttemptService $attempts): JsonResponse
+    /**
+     * Ends a running lobby early and submits what its students have saved.
+     * Attempts of other lobbies, reopened ones included, are not touched.
+     */
+    public function end(string $id, string $lobby, ExamAttemptService $attempts): JsonResponse
     {
-        $validated = $request->validate([
-            'students' => ['sometimes', 'array', 'min:1'],
-            'students.*' => ['string'],
-        ]);
-        $assignment = $this->assignment($id);
-        // Left out, everyone who never started is admitted.
-        $selected = isset($validated['students'])
-            ? array_map(fn (string $student) => $this->decrypt($student), $validated['students'])
-            : null;
-
-        // Close what the last round left behind, so it cannot be mixed up with this one.
-        $attempts->finalizeExpired($assignment->id);
-
-        $error = DB::transaction(function () use ($assignment, $selected) {
-            $locked = Assignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
-            $session = $locked->lobby()->lockForUpdate()->first();
-            $missed = $this->missed($locked)->pluck('student_id')->all();
-
-            $reason = match (true) {
-                $session?->state() !== AssessmentSession::ENDED => 'A make-up session opens after the session has ended.',
-                ! $locked->is_published => 'Publish the assessment first.',
-                $locked->isPastDue() => 'Extend the due date before opening a make-up session.',
-                $missed === [] => 'Every enrolled student has already started.',
-                $selected !== null && array_diff($selected, $missed) !== [] => 'Pick only students who have not started.',
-                default => null,
-            };
-
-            if ($reason) {
-                return $reason;
-            }
-
-            $startedAt = now()->startOfSecond();
-            $session->update(['makeup_started_at' => $startedAt, 'ends_at' => $session->endTime($locked)]);
-
-            foreach ($selected ?? $missed as $studentId) {
-                $session->participants()
-                    // Not online until their page checks in.
-                    ->firstOrCreate(['student_id' => $studentId], ['joined_at' => $startedAt, 'last_seen_at' => $startedAt->copy()->subHour()])
-                    ->update(['makeup_started_at' => $startedAt]);
-            }
-
-            return null;
-        });
-
-        return $error ? $this->refuse($error) : $this->board($assignment, 'Make-up session opened. It has started.');
-    }
-
-    /** Ends a running session early and submits what students have saved. */
-    public function end(string $id, ExamAttemptService $attempts): JsonResponse
-    {
-        $assignment = $this->assignment($id);
-
-        if ($assignment->lobby?->state() !== AssessmentSession::RUNNING) {
-            return $this->refuse('Only a running session can be ended.');
-        }
-
-        // Moving the end time first stops anyone else from starting.
         $endedAt = now();
-        $assignment->lobby->update(['ends_at' => $endedAt]);
 
-        $open = Submission::query()
-            ->where('assignment_id', $assignment->id)
-            ->whereNotNull('started_at')
-            ->whereNull('finalized_at');
+        return $this->change($id, $lobby, 'Lobby ended.', function (AssessmentSession $session) use ($attempts, $endedAt) {
+            if ($session->state() !== AssessmentSession::RUNNING) {
+                return 'Only a running lobby can be ended.';
+            }
 
-        // Closes the attempts even if the work below is cut short: the
-        // scheduled finalizer then submits whatever is left.
-        (clone $open)->update(['expires_at' => $endedAt]);
+            // The assignment is locked, so nobody can start in between.
+            $session->update(['ends_at' => $endedAt]);
 
-        // Submitting a full class takes a while, so the teacher is not kept
-        // waiting. The board shows each attempt as it is submitted.
-        defer(fn () => $open->get()->each(
-            fn (Submission $submission) => $attempts->submitNow($submission, 'session_ended_by_teacher', $endedAt)
-        ));
+            $open = $session->submissions()->whereNotNull('started_at')->whereNull('finalized_at');
+            $ids = (clone $open)->pluck('id');
 
-        return $this->board($assignment, 'Session ended.');
+            // Closes the attempts even if the work below is cut short: the
+            // scheduled finalizer then submits whatever is left.
+            $open->update(['expires_at' => $endedAt]);
+
+            // Submitting a full lobby takes a while, so the teacher is not kept
+            // waiting. The board shows each attempt as it is submitted.
+            defer(fn () => Submission::query()->whereKey($ids)->get()->each(
+                fn (Submission $submission) => $attempts->submitNow($submission, 'session_ended_by_teacher', $endedAt)
+            ));
+
+            return null;
+        });
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(string $id, string $lobby): JsonResponse
     {
         $assignment = $this->assignment($id);
-        $session = $assignment->lobby;
+        $session = $this->lobby($assignment, $lobby);
 
-        if ($session?->started_at) {
-            return $this->refuse('A started assessment cannot be cancelled.');
-        }
+        $error = DB::transaction(function () use ($assignment, $session) {
+            $this->locked($assignment);
 
-        $session?->delete();
+            if ($session->refresh()->started_at) {
+                return 'A started lobby is kept and cannot be deleted.';
+            }
 
-        return $this->board($assignment, 'Lobby closed.');
+            $session->delete();
+
+            return null;
+        });
+
+        return $error ? $this->refuse($error) : response()->json(['success' => true, 'message' => 'Lobby deleted.', 'data' => null]);
     }
 
-    public function warn(Request $request, string $id, string $participant): JsonResponse
+    /** Takes out a student who joined by mistake. They may join again with a code. */
+    public function remove(string $id, string $lobby, string $participant): JsonResponse
+    {
+        return $this->change($id, $lobby, 'Student removed.', function (AssessmentSession $session) use ($participant) {
+            $target = $this->participant($session, $participant);
+
+            if ($session->state() === AssessmentSession::ENDED
+                || $session->submissions()->where('student_id', $target->student_id)->whereNotNull('started_at')->exists()) {
+                return 'Only a student who has not started can be removed.';
+            }
+
+            $target->delete();
+
+            return null;
+        });
+    }
+
+    public function warn(Request $request, string $id, string $lobby, string $participant): JsonResponse
     {
         $validated = $request->validate(['message' => ['required', 'string', 'max:200']]);
         $assignment = $this->assignment($id);
+        $session = $this->lobby($assignment, $lobby);
 
-        $this->participant($assignment, $participant)->messages()->create(['body' => $validated['message']]);
+        $this->participant($session, $participant)->messages()->create(['body' => $validated['message']]);
 
-        return $this->board($assignment, 'Warning sent.');
+        return $this->board($assignment, $session, 'Warning sent.');
     }
 
-    public function unlock(string $id, string $participant): JsonResponse
+    public function unlock(string $id, string $lobby, string $participant): JsonResponse
     {
         $assignment = $this->assignment($id);
-        $target = $this->participant($assignment, $participant);
-        $submission = $this->submission($assignment, $target->student_id);
+        $session = $this->lobby($assignment, $lobby);
+        $target = $this->participant($session, $participant);
+        $submission = $this->attempt($session, $target->student_id);
 
         // Earlier violations are forgiven, so the limit counts afresh.
         $target->update([
@@ -225,33 +270,35 @@ class AssessmentLobbyController extends Controller
             'forgiven_violations' => $submission ? $this->lobbies->violations($submission) : 0,
         ]);
 
-        return $this->board($assignment, 'Student unlocked.');
+        return $this->board($assignment, $session, 'Student unlocked.');
     }
 
-    public function submit(string $id, string $participant, ExamAttemptService $attempts): JsonResponse
+    public function submit(string $id, string $lobby, string $participant, ExamAttemptService $attempts): JsonResponse
     {
         $assignment = $this->assignment($id);
-        $target = $this->participant($assignment, $participant);
+        $session = $this->lobby($assignment, $lobby);
+        $target = $this->participant($session, $participant);
 
         if (! $target->locked_at) {
             return $this->refuse('Only a locked attempt can be submitted for a student.');
         }
 
-        $submission = $this->submission($assignment, $target->student_id);
+        $submission = $this->attempt($session, $target->student_id);
 
         if (! $submission || ! $attempts->submitNow($submission, 'submitted_by_teacher')) {
             return $this->refuse('There is no open attempt to submit.');
         }
 
-        return $this->board($assignment, 'Attempt submitted.');
+        return $this->board($assignment, $session, 'Attempt submitted.');
     }
 
     /** Undo an accidental submission. */
-    public function reopen(Request $request, string $id, string $participant, ExamAttemptService $attempts): JsonResponse
+    public function reopen(Request $request, string $id, string $lobby, string $participant, ExamAttemptService $attempts): JsonResponse
     {
         $minutes = $request->validate(['minutes' => ['nullable', 'integer', 'min:1', 'max:600']])['minutes'] ?? null;
         $assignment = $this->assignment($id);
-        $submission = $this->submission($assignment, $this->participant($assignment, $participant)->student_id);
+        $session = $this->lobby($assignment, $lobby);
+        $submission = $this->attempt($session, $this->participant($session, $participant)->student_id);
 
         if (! $submission) {
             return $this->refuse('This attempt has not been submitted.');
@@ -259,15 +306,16 @@ class AssessmentLobbyController extends Controller
 
         $error = $attempts->reopen($submission, $request->user()->id, $minutes === null ? null : (int) $minutes);
 
-        return $error ? $this->refuse($error) : $this->board($assignment, 'Attempt reopened.');
+        return $error ? $this->refuse($error) : $this->board($assignment, $session, 'Attempt reopened.');
     }
 
-    public function resetNickname(string $id, string $participant): JsonResponse
+    public function resetNickname(string $id, string $lobby, string $participant): JsonResponse
     {
         $assignment = $this->assignment($id);
-        $this->participant($assignment, $participant)->update(['nickname' => null]);
+        $session = $this->lobby($assignment, $lobby);
+        $this->participant($session, $participant)->update(['nickname' => null]);
 
-        return $this->board($assignment, 'Nickname removed.');
+        return $this->board($assignment, $session, 'Nickname removed.');
     }
 
     /* Student */
@@ -288,40 +336,50 @@ class AssessmentLobbyController extends Controller
                 'section' => $assignment->section->subject->code.' · '.$assignment->section->name,
             ],
             'avatars' => SessionParticipant::AVATARS,
-            'requiresLobby' => (bool) $assignment->requires_lobby,
         ]);
     }
 
-    /** Polled by the lobby and by the attempt page; calling it joins. */
+    /** Joins a lobby with the code the teacher gives. */
+    public function enter(Request $request, string $assignmentId): JsonResponse
+    {
+        $validated = $request->validate(['code' => ['required', 'string', 'max:20']]);
+        [$assignment, $student] = $this->enrolled($request, $assignmentId);
+
+        if ($error = $this->lobbies->enter($assignment, $student->id, $validated['code'])) {
+            return $this->refuse($error);
+        }
+
+        return response()->json(['success' => true, 'message' => 'You joined the lobby.', 'data' => null]);
+    }
+
+    /** Polled by the waiting page and by the attempt page. It never joins. */
     public function ping(Request $request, string $assignmentId): JsonResponse
     {
         $validated = $request->validate(['seen' => ['nullable', 'array', 'max:20'], 'seen.*' => ['integer']]);
         [$assignment, $student] = $this->enrolled($request, $assignmentId);
-        $session = $assignment->lobby;
-
-        if (! $session) {
-            return response()->json(['success' => true, 'message' => 'No lobby is open.', 'data' => null]);
-        }
-
-        $me = $this->lobbies->join($session, $student->id);
         $submission = $this->submission($assignment, $student->id);
-        if (! empty($validated['seen'])) {
+        $session = $this->lobbies->lobbyFor($assignment, $submission, $student->id);
+        $me = $session?->participants()->where('student_id', $student->id)->first();
+
+        $me?->update(['last_seen_at' => now()]);
+
+        if ($me && ! empty($validated['seen'])) {
             $me->messages()->whereKey($validated['seen'])->update(['read_at' => now()]);
         }
 
         return response()->json([
             'success' => true,
-            'message' => 'Joined.',
+            'message' => $session ? 'In the lobby.' : 'Not in a lobby.',
             'data' => [
-                ...$session->snapshot(),
-                'me' => $me->card(),
-                'players' => $session->state() === AssessmentSession::WAITING
+                ...($session?->snapshot() ?? []),
+                'me' => $me?->card(),
+                'players' => $me && $session->state() === AssessmentSession::WAITING
                     ? $session->participants()->orderBy('joined_at')->orderBy('id')->get()
                         ->map(fn ($participant) => [...$participant->card(), 'you' => $participant->id === $me->id])
                         ->all()
                     : [],
-                'locked' => $me->locked_at !== null,
-                'warnings' => $me->messages()->whereNull('read_at')->get(['id', 'body'])->toArray(),
+                'locked' => $me?->locked_at !== null,
+                'warnings' => $me ? $me->messages()->whereNull('read_at')->get(['id', 'body'])->toArray() : [],
                 'finalized' => $submission?->finalized_at !== null,
                 // Null once the assessment page can take over.
                 'wait_reason' => $this->lobbies->waitReason($assignment, $submission, $student->id),
@@ -336,13 +394,13 @@ class AssessmentLobbyController extends Controller
             'avatar' => ['required', Rule::in(SessionParticipant::AVATARS)],
         ]);
         [$assignment, $student] = $this->enrolled($request, $assignmentId);
-        $session = $assignment->lobby;
+        $session = $this->lobbies->lobbyFor($assignment, $this->submission($assignment, $student->id), $student->id);
 
         if ($session?->state() !== AssessmentSession::WAITING) {
-            return $this->refuse('You can only change your character while waiting.');
+            return $this->refuse('You can only change your character while waiting in a lobby.');
         }
 
-        $me = $this->lobbies->join($session, $student->id);
+        $me = $session->participants()->where('student_id', $student->id)->firstOrFail();
         $taken = $session->participants()
             ->whereKeyNot($me->id)
             ->whereRaw('LOWER(nickname) = ?', [mb_strtolower($validated['nickname'])])
@@ -373,12 +431,89 @@ class AssessmentLobbyController extends Controller
         }
     }
 
-    /** A participant of this assignment's lobby only. */
-    private function participant(Assignment $assignment, string $id): SessionParticipant
+    /** A lobby of this assignment only. */
+    private function lobby(Assignment $assignment, string $id): AssessmentSession
     {
-        abort_unless($assignment->lobby, 404);
+        return $assignment->lobbies()->findOrFail($this->decrypt($id));
+    }
 
-        return $assignment->lobby->participants()->findOrFail($this->decrypt($id));
+    /** A participant of this lobby only. */
+    private function participant(AssessmentSession $session, string $id): SessionParticipant
+    {
+        return $session->participants()->findOrFail($this->decrypt($id));
+    }
+
+    /** The attempt a student made in this lobby. */
+    private function attempt(AssessmentSession $session, int $studentId): ?Submission
+    {
+        return $session->submissions()->where('student_id', $studentId)->first();
+    }
+
+    private function locked(Assignment $assignment): Assignment
+    {
+        return Assignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /**
+     * Changes one lobby under the assignment's lock, so it cannot interleave
+     * with a student joining or starting.
+     *
+     * @param  callable(AssessmentSession, Assignment): ?string  $work  returns an error, or null
+     */
+    private function change(string $id, string $lobby, string $message, callable $work): JsonResponse
+    {
+        $assignment = $this->assignment($id);
+        $session = $this->lobby($assignment, $lobby);
+
+        $error = DB::transaction(function () use ($assignment, $session, $work) {
+            $locked = $this->locked($assignment);
+
+            return $work($session->refresh(), $locked);
+        });
+
+        return $error ? $this->refuse($error) : $this->board($assignment, $session, $message);
+    }
+
+    private function settings(Request $request): array
+    {
+        return $request->validate([
+            'duration_minutes' => ['required', 'integer', 'min:1', 'max:600'],
+            'violation_limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'violation_action' => ['nullable', Rule::in(AssessmentSession::ACTIONS)],
+        ]);
+    }
+
+    private function rules(Assignment $assignment, array $validated): array
+    {
+        return [
+            'duration_minutes' => $validated['duration_minutes'],
+            'violation_limit' => $assignment->proctoring_enabled ? ($validated['violation_limit'] ?? null) : null,
+            'violation_action' => $validated['violation_action'] ?? 'warn',
+        ];
+    }
+
+    private function header(string $id): array
+    {
+        $assignment = $this->assignment($id)->load('section.subject');
+
+        return [
+            'id' => $id,
+            'title' => $assignment->title,
+            'section' => $assignment->section->subject->code.' · '.$assignment->section->name,
+            'proctoring_enabled' => (bool) $assignment->proctoring_enabled,
+        ];
+    }
+
+    /** What only the teacher sees of a lobby. */
+    private function details(AssessmentSession $session): array
+    {
+        return [
+            ...$session->snapshot(),
+            'code' => $session->code,
+            'capacity' => AssessmentSession::CAPACITY,
+            'violation_limit' => $session->violation_limit,
+            'violation_action' => $session->violation_action,
+        ];
     }
 
     private function submission(Assignment $assignment, int $studentId): ?Submission
@@ -405,26 +540,31 @@ class AssessmentLobbyController extends Controller
         return [$assignment, $student];
     }
 
-    /** Actively enrolled students who have not started an attempt. */
-    private function missed(Assignment $assignment): Builder
+    private function enrollments(Assignment $assignment): Builder
     {
-        return Enrollment::query()
-            ->where('section_id', $assignment->section_id)
-            ->where('status', 'active')
+        return Enrollment::query()->where('section_id', $assignment->section_id)->where('status', 'active');
+    }
+
+    /** Actively enrolled students who have not started an attempt. */
+    private function notStarted(Assignment $assignment): int
+    {
+        return $this->enrollments($assignment)
             ->whereNotIn('student_id', Submission::query()
                 ->select('student_id')
                 ->where('assignment_id', $assignment->id)
-                ->whereNotNull('started_at'));
+                ->whereNotNull('started_at'))
+            ->count();
     }
 
     private function blockedReason(Assignment $assignment): ?string
     {
         return match (true) {
-            $assignment->lobby()->exists() => 'A lobby already exists for this assessment.',
             ! $assignment->isQuestionBased() => 'Lobbies support multiple-choice and mixed assessments only.',
             ! $assignment->is_published => 'Publish the assessment first.',
-            $assignment->isPastDue() => 'The due date has passed.',
-            $assignment->submissions()->exists() => 'Students have already started this assessment.',
+            $assignment->isPastDue() => 'The due date has passed. Extend it to open a lobby.',
+            // Attempts made without a lobby follow their own timer.
+            ! $assignment->lobbies()->whereNotNull('started_at')->exists()
+                && $assignment->submissions()->exists() => 'Students have already started this assessment.',
             default => null,
         };
     }
@@ -434,76 +574,47 @@ class AssessmentLobbyController extends Controller
         return response()->json(['success' => false, 'message' => $message], 422);
     }
 
-    /** Everything the teacher's lobby page shows. */
-    private function board(Assignment $assignment, string $message): JsonResponse
+    /** Everything the teacher's page for one lobby shows. */
+    private function board(Assignment $assignment, AssessmentSession $session, string $message): JsonResponse
     {
-        $assignment->unsetRelation('lobby');
-        $session = $assignment->lobby;
-        $participants = [];
-        $missed = $session?->state() === AssessmentSession::ENDED
-            ? $this->missed($assignment)->with('student')->get()
-            : collect();
+        $submissions = $session->submissions()
+            ->with(LobbyService::withActivity())
+            ->get()
+            ->keyBy('student_id');
 
-        if ($session) {
-            $submissions = Submission::query()
-                ->where('assignment_id', $assignment->id)
-                ->with(LobbyService::withActivity())
-                ->get()
-                ->keyBy('student_id');
+        $participants = $session->participants()->with('student')->orderBy('joined_at')->orderBy('id')->get()
+            ->map(function (SessionParticipant $participant) use ($submissions) {
+                $submission = $submissions->get($participant->student_id);
 
-            $participants = $session->participants()->with('student')->orderBy('joined_at')->orderBy('id')->get()
-                ->map(function (SessionParticipant $participant) use ($submissions) {
-                    $submission = $submissions->get($participant->student_id);
-
-                    return [
-                        'id' => Crypt::encryptString((string) $participant->id),
-                        // Encrypted ids change every time; this one does not.
-                        'key' => substr(hash_hmac('sha256', "participant:{$participant->id}", (string) config('app.key')), 0, 16),
-                        ...$participant->card(),
-                        'name' => $participant->student->full_name,
-                        'online' => $participant->isOnline(),
-                        'locked' => $participant->locked_at !== null,
-                        'status' => match (true) {
-                            $submission?->finalized_at !== null => 'submitted',
-                            $submission?->started_at !== null => 'in_progress',
-                            default => 'waiting',
-                        },
-                        'answered' => $this->lobbies->answered($submission),
-                        'violations' => $submission ? $this->lobbies->violations($submission) : 0,
-                        'closed_reason' => $submission?->closedReason(),
-                        'retake_request' => $submission?->retakeRequest(),
-                        'submission_id' => $submission ? Crypt::encryptString((string) $submission->id) : null,
-                    ];
-                })->all();
-        }
+                return [
+                    'id' => Crypt::encryptString((string) $participant->id),
+                    // Encrypted ids change every time; this one does not.
+                    'key' => substr(hash_hmac('sha256', "participant:{$participant->id}", (string) config('app.key')), 0, 16),
+                    ...$participant->card(),
+                    'name' => $participant->student->full_name,
+                    'online' => $participant->isOnline(),
+                    'locked' => $participant->locked_at !== null,
+                    'status' => match (true) {
+                        $submission?->finalized_at !== null => 'submitted',
+                        $submission?->started_at !== null => 'in_progress',
+                        default => 'waiting',
+                    },
+                    'answered' => $this->lobbies->answered($submission),
+                    'violations' => $submission ? $this->lobbies->violations($submission) : 0,
+                    'closed_reason' => $submission?->closedReason(),
+                    'retake_request' => $submission?->retakeRequest(),
+                    'submission_id' => $submission ? Crypt::encryptString((string) $submission->id) : null,
+                ];
+            })->all();
 
         return response()->json([
             'success' => true,
             'message' => $message,
             'data' => [
-                'session' => $session ? [
-                    ...$session->snapshot(),
-                    'violation_limit' => $session->violation_limit,
-                    'violation_action' => $session->violation_action,
-                ] : null,
+                'id' => Crypt::encryptString((string) $session->id),
+                'session' => $this->details($session),
                 'participants' => $participants,
-                'leaderboard' => array_map(
-                    fn (array $row) => array_diff_key($row, ['student_id' => 0]),
-                    $this->lobbies->leaderboard($assignment, releasedOnly: false)
-                ),
                 'questions' => $assignment->questions()->count(),
-                'enrolled' => Enrollment::query()
-                    ->where('section_id', $assignment->section_id)
-                    ->where('status', 'active')
-                    ->count(),
-                'missed' => $missed->count(),
-                'missed_students' => $missed->map(fn (Enrollment $enrollment) => [
-                    'id' => Crypt::encryptString((string) $enrollment->student_id),
-                    'key' => substr(hash_hmac('sha256', "student:{$enrollment->student_id}", (string) config('app.key')), 0, 16),
-                    'name' => $enrollment->student->full_name,
-                ])->sortBy('name')->values()->all(),
-                'blocked_reason' => $session ? null : $this->blockedReason($assignment),
-                'default_duration' => $assignment->duration_minutes,
             ],
         ]);
     }

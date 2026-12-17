@@ -15,16 +15,19 @@ class SessionParticipant extends Model
     protected $fillable = [
         'assessment_session_id', 'student_id', 'joined_at', 'last_seen_at',
         'nickname', 'avatar', 'locked_at', 'forgiven_violations',
-        'makeup_started_at',
     ];
 
     protected $casts = [
         'joined_at' => 'datetime',
         'last_seen_at' => 'datetime',
         'locked_at' => 'datetime',
-        'makeup_started_at' => 'datetime',
         'forgiven_violations' => 'integer',
     ];
+
+    public function session()
+    {
+        return $this->belongsTo(AssessmentSession::class, 'assessment_session_id');
+    }
 
     public function messages()
     {

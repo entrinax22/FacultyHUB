@@ -124,9 +124,9 @@ class Assignment extends Model
         return $this->answer_release_at && now()->isAfter($this->answer_release_at);
     }
 
-    public function lobby()
+    public function lobbies()
     {
-        return $this->hasOne(AssessmentSession::class);
+        return $this->hasMany(AssessmentSession::class);
     }
 
     /**
@@ -138,7 +138,7 @@ class Assignment extends Model
     public function isTimedExam(): bool
     {
         return $this->category === 'exam'
-            || ($this->isQuestionBased() && ((bool) $this->proctoring_enabled || (bool) $this->requires_lobby || $this->lobby !== null));
+            || ($this->isQuestionBased() && ((bool) $this->proctoring_enabled || (bool) $this->requires_lobby || $this->lobbies->isNotEmpty()));
     }
 
     /** The time limit the server enforces; null when the assignment is not timed. */

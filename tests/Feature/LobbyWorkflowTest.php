@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AssessmentSession;
 use App\Models\Submission;
 use Tests\Support\AssessmentFixtures as F;
 
@@ -18,12 +19,26 @@ function start($test)
 function teacher($test, string $action, array $data = [], string $method = 'post')
 {
     return $test->actingAs($test->room['faculty'])
-        ->{$method.'Json'}(route("assignments.lobby.{$action}", ['id' => $test->id]), $data);
+        ->{$method.'Json'}(route("assignments.lobby.{$action}", $action === 'store'
+            ? [$test->id]
+            : [$test->id, F::enc(newestLobby($test)->id)]), $data);
+}
+
+function newestLobby($test): AssessmentSession
+{
+    return AssessmentSession::where('assignment_id', $test->quiz->id)->latest('id')->firstOrFail();
+}
+
+function joinNewest($test)
+{
+    return $test->actingAs($test->room['studentUser'])
+        ->postJson(route('assignments.lobby.enter', $test->id), ['code' => newestLobby($test)->code]);
 }
 
 function openAndStart($test): void
 {
     teacher($test, 'store', ['duration_minutes' => 30])->assertOk();
+    joinNewest($test)->assertOk();
     teacher($test, 'start')->assertOk();
 }
 
@@ -49,23 +64,7 @@ test('nothing can be started or submitted before the required lobby opens', func
     start($this)->assertOk();
 });
 
-test('a make-up session admits only the students the teacher picks', function () {
-    $other = F::enrollAnotherStudent($this->room['section'], 'WF2');
-    openAndStart($this);
-    teacher($this, 'end')->assertOk();
-
-    $board = teacher($this, 'show', method: 'get')->assertOk();
-    expect($board->json('data.missed_students'))->toHaveCount(2);
-
-    teacher($this, 'makeup', ['students' => [F::enc($other['student']->id)]])->assertOk();
-
-    start($this)->assertStatus(422)->assertJsonPath('message', 'You are not on the list for this make-up session.');
-    $this->actingAs($other['user'])
-        ->postJson(route('assignments.start', $this->id), ['terms_accepted' => true])
-        ->assertOk();
-});
-
-test('a student who cannot start waits in the lobby until a make-up admits them', function () {
+test('a student who cannot start waits in the lobby until another one lets them in', function () {
     $student = fn () => $this->actingAs($this->room['studentUser']);
     $inLobby = function (string $reason) use ($student) {
         $student()->get(route('assignments.submit', $this->id))
@@ -74,21 +73,25 @@ test('a student who cannot start waits in the lobby until a make-up admits them'
         $this->postJson(route('assignments.lobby.ping', $this->id))->assertJsonPath('data.wait_reason', $reason);
         start($this)->assertStatus(422)->assertJsonPath('data.lobby', true);
     };
-    $other = F::enrollAnotherStudent($this->room['section'], 'WF3');
 
+    $inLobby('closed');
     teacher($this, 'store', ['duration_minutes' => 30])->assertOk();
+    $inLobby('code');
+    joinNewest($this)->assertOk();
     $inLobby('waiting');
     teacher($this, 'start')->assertOk();
     teacher($this, 'end')->assertOk();
     $inLobby('ended');
-    teacher($this, 'makeup', ['students' => [F::enc($other['student']->id)]])->assertOk();
-    $inLobby('excluded');
-    teacher($this, 'end')->assertOk();
-    teacher($this, 'makeup', ['students' => [F::enc($this->room['student']->id)]])->assertOk();
+    joinNewest($this)->assertStatus(422);
+
+    teacher($this, 'store', ['duration_minutes' => 30])->assertOk();
+    joinNewest($this)->assertOk();
+    teacher($this, 'start')->assertOk();
 
     $student()->postJson(route('assignments.lobby.ping', $this->id))->assertJsonPath('data.wait_reason', null);
     $this->get(route('assignments.submit', $this->id))->assertOk();
     start($this)->assertOk();
+    expect(Submission::sole()->lobby->number)->toBe(2);
 });
 
 test('a "time is up" submit is refused while the server still has time', function () {
