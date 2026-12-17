@@ -367,6 +367,14 @@ const termsAcceptedAt = ref(props.exam?.terms_accepted_at ?? null);
 const termsAccepted = ref(Boolean(termsAcceptedAt.value));
 
 const remainingSeconds = ref(0);
+/** A new stage redraws the clock, which makes it pulse once. */
+const timerStage = computed(() =>
+    remainingSeconds.value < 60
+        ? 'last-minute'
+        : remainingSeconds.value < 300
+          ? 'soon'
+          : 'calm',
+);
 
 // Started from the attempt itself: legacy Exams without a time limit have
 // no end time but are still started.
@@ -426,6 +434,12 @@ const allAnswered = computed(() => answeredFlags.value.every(Boolean));
 
 /** With skipping restricted, the furthest question the student reached. */
 const furthestReached = ref(0);
+
+/** The next question comes in from the right, an earlier one from the left. */
+const slide = ref('');
+watch(currentQuestionIndex, (index, before) => {
+    slide.value = index > before ? 'animate-next' : 'animate-previous';
+});
 
 watch(currentQuestionIndex, (index) => {
     furthestReached.value = Math.max(furthestReached.value, index);
@@ -1639,6 +1653,12 @@ watch(
 onBeforeUnmount(() => {
     stopTimer();
     detachMonitoring();
+
+    // Fullscreen belongs to the exam, and page changes do not end it. Last, so
+    // that it is not recorded as the student breaking out.
+    if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => undefined);
+    }
 });
 </script>
 
@@ -1685,12 +1705,13 @@ onBeforeUnmount(() => {
 
                 <p
                     v-if="exam && hasTimer"
+                    :key="timerStage"
                     class="flex shrink-0 items-center gap-1.5 font-mono text-lg font-bold tabular-nums"
                     :class="
-                        remainingSeconds < 60
-                            ? 'text-red-600 dark:text-red-400'
-                            : remainingSeconds < 300
-                              ? 'text-amber-700 dark:text-amber-300'
+                        timerStage === 'last-minute'
+                            ? 'animate-nudge text-red-600 dark:text-red-400'
+                            : timerStage === 'soon'
+                              ? 'animate-nudge text-amber-700 dark:text-amber-300'
                               : ''
                     "
                 >
@@ -2421,6 +2442,7 @@ onBeforeUnmount(() => {
                 >
                     <QuestionInput
                         :key="currentQuestion.id"
+                        :class="slide"
                         :model-value="answerFor(currentQuestion.id)"
                         :question="currentQuestion"
                         :number="currentQuestionIndex + 1"
