@@ -7,6 +7,7 @@ use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use App\Models\AppSetting;
 use App\Services\PasswordChangeOtpService;
+use App\Support\PasswordHint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,6 +42,7 @@ class SecurityController extends Controller implements HasMiddleware
             'canManageTwoFactor' => Features::canManageTwoFactorAuthentication(),
             'passwordChange' => $otps->state($request->user()),
             'requiresPasswordCode' => AppSetting::current()->require_password_change_code,
+            'passwordHint' => PasswordHint::text(),
         ];
 
         if (Features::canManageTwoFactorAuthentication()) {

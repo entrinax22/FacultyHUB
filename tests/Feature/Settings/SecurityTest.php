@@ -20,6 +20,7 @@ test('security page is displayed', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/Security')
             ->where('canManageTwoFactor', true)
+            ->where('passwordHint', 'Use at least 8 characters.')
             ->where('twoFactorEnabled', false),
         );
 });
