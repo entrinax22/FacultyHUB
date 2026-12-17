@@ -61,7 +61,7 @@ const tabWidth = computed(
             :key="tab.href"
             :href="tab.href"
             :aria-current="tab.active ? 'page' : undefined"
-            class="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[inherit] text-xs font-medium outline-none focus-visible:bg-muted"
+            class="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[inherit] text-xs font-medium transition-colors duration-300 outline-none focus-visible:bg-muted"
             :class="
                 !tab.active
                     ? 'text-muted-foreground'
@@ -74,7 +74,12 @@ const tabWidth = computed(
                 class="flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200"
                 :class="tab.active && !floating && 'text-accent-foreground'"
             >
-                <component :is="tab.icon" class="size-5" aria-hidden="true" />
+                <component
+                    :is="tab.icon"
+                    class="size-5 transition-[scale] duration-300 ease-settle"
+                    :class="tab.active && floating && 'scale-115'"
+                    aria-hidden="true"
+                />
             </span>
             <span class="max-w-full truncate px-1">{{ tab.title }}</span>
         </Link>

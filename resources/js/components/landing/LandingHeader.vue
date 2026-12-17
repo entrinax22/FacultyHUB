@@ -72,7 +72,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
-    <FloatingBar class="fixed inset-x-0">
+    <FloatingBar class="fixed inset-x-0 animate-drop">
         <Link
             href="/"
             aria-label="FacultyHUB home"

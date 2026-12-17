@@ -689,16 +689,29 @@
     animation-duration: 200ms;
 }
 
-/* The phone tab bar stays put while the page fades, so its highlight can slide. */
+/* These bars stay put while the page fades, so their highlight can slide. */
 .tab-bar {
     view-transition-name: tab-bar;
 }
 
-::view-transition-old(tab-bar) {
+.island[data-compact] {
+    view-transition-name: floating-bar;
+}
+
+/* The newest message keeps its place above the bars. */
+[data-sonner-toast][data-front='true']:not([data-removed='true']) {
+    view-transition-name: message;
+}
+
+::view-transition-old(tab-bar),
+::view-transition-old(floating-bar),
+::view-transition-old(message) {
     display: none;
 }
 
-::view-transition-new(tab-bar) {
+::view-transition-new(tab-bar),
+::view-transition-new(floating-bar),
+::view-transition-new(message) {
     animation: none;
 }
 
