@@ -18,6 +18,7 @@ createInertiaApp({
         switch (true) {
             case name === 'Welcome':
             case name === 'Error':
+            case name === 'Privacy':
             case name === 'auth/Login':
                 return null;
 
