@@ -43,7 +43,7 @@ const config = computed(() => {
 <template>
     <Head :title="config.title" />
 
-    <div class="flex min-h-svh flex-col items-center justify-center gap-8 bg-muted/30 p-6">
+    <div class="stagger flex min-h-svh flex-col items-center justify-center gap-8 bg-muted/30 p-6">
         <!-- Brand -->
         <Link href="/" aria-label="FacultyHUB home" class="h-10 w-40">
             <BrandLogo class-name="h-full w-full" />

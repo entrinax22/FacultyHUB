@@ -21,7 +21,7 @@ defineProps<{
 
             <!-- Single Auth Card -->
             <div
-                class="w-full overflow-hidden rounded-2xl border border-border/70 bg-background shadow-lg shadow-black/5 lg:rounded-3xl dark:shadow-black/20"
+                class="w-full animate-rise overflow-hidden rounded-2xl border border-border/70 bg-background shadow-lg shadow-black/5 lg:rounded-3xl dark:shadow-black/20"
             >
                 <div
                     v-if="title || description"

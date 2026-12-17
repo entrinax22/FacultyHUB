@@ -26,6 +26,7 @@ import {
 import { computed, onMounted, ref } from 'vue';
 import { Bar, Doughnut, Line } from 'vue-chartjs';
 import DashboardMetricCard from '@/components/admin/DashboardMetricCard.vue';
+import ReportSkeleton from '@/components/admin/ReportSkeleton.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,8 +44,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useAppearance } from '@/composables/useAppearance';
+import { useChartEntrance } from '@/composables/useChartEntrance';
 import { showApiError } from '@/lib/flashToast';
 
 type Point = { label?: string; date?: string; count: number };
@@ -225,10 +226,11 @@ const colors = computed(() =>
               slate: '#64748b',
           },
 );
+const chartEntrance = useChartEntrance(loading);
 const chartOptions = computed(() => ({
     responsive: true,
     maintainAspectRatio: false,
-    animation: false as const,
+    ...chartEntrance.value,
     font: { family: 'Instrument Sans, sans-serif', size: 13 },
     maxBarThickness: 40,
     plugins: {
@@ -318,7 +320,7 @@ const statusChart = computed(() => ({
 const doughnutOptions = computed(() => ({
     responsive: true,
     maintainAspectRatio: false,
-    animation: false,
+    ...chartEntrance.value,
     cutout: '64%',
     plugins: {
         legend: {
@@ -686,47 +688,12 @@ defineOptions({
             </CardContent>
         </Card>
 
-        <div
+        <ReportSkeleton
             v-if="loading"
-            role="status"
-            aria-live="polite"
-            aria-busy="true"
-            class="space-y-5"
-        >
-            <span class="sr-only"
-                >Loading admin dashboard metrics and charts.</span
-            >
-            <div
-                aria-hidden="true"
-                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
-            >
-                <Card
-                    v-for="index in 5"
-                    :key="`metric-skeleton-${index}`"
-                    class="min-w-0 p-3 sm:p-4"
-                >
-                    <Skeleton
-                        class="mb-3 h-4 w-2/3 motion-reduce:animate-none"
-                    />
-                    <Skeleton
-                        class="mb-2 h-8 w-1/3 motion-reduce:animate-none"
-                    />
-                    <Skeleton class="h-3 w-full motion-reduce:animate-none" />
-                </Card>
-            </div>
-            <div aria-hidden="true" class="grid gap-4 lg:grid-cols-2">
-                <Card
-                    v-for="index in 6"
-                    :key="`chart-skeleton-${index}`"
-                    class="p-4"
-                >
-                    <Skeleton
-                        class="mb-4 h-5 w-1/2 motion-reduce:animate-none"
-                    />
-                    <Skeleton class="h-56 w-full motion-reduce:animate-none" />
-                </Card>
-            </div>
-        </div>
+            label="Loading admin dashboard metrics and charts."
+            :metrics="5"
+            :charts="6"
+        />
 
         <section
             v-else-if="error"
@@ -757,7 +724,7 @@ defineOptions({
         <template v-else>
             <section
                 aria-labelledby="dashboard-metrics-heading"
-                class="space-y-3"
+                class="animate-appear space-y-3"
             >
                 <h2
                     id="dashboard-metrics-heading"
@@ -781,7 +748,7 @@ defineOptions({
 
             <section
                 aria-labelledby="dashboard-submissions-heading"
-                class="space-y-3"
+                class="animate-appear space-y-3"
             >
                 <h2
                     id="dashboard-submissions-heading"
@@ -865,7 +832,7 @@ defineOptions({
 
             <section
                 aria-labelledby="dashboard-academic-heading"
-                class="space-y-3"
+                class="animate-appear space-y-3"
             >
                 <h2
                     id="dashboard-academic-heading"
@@ -1004,7 +971,10 @@ defineOptions({
                 </div>
             </section>
 
-            <section aria-labelledby="dashboard-alerts-heading">
+            <section
+                aria-labelledby="dashboard-alerts-heading"
+                class="animate-appear"
+            >
                 <Card>
                     <CardHeader>
                         <CardTitle

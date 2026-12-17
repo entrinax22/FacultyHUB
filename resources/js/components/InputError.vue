@@ -6,7 +6,8 @@ defineProps<{
 
 <template>
     <div v-show="message">
-        <p class="text-sm text-red-600 dark:text-red-500">
+        <!-- Keyed, so a different message drops in again. -->
+        <p :key="message" class="animate-drop text-sm text-red-600 dark:text-red-500">
             {{ message }}
         </p>
     </div>

@@ -36,7 +36,7 @@ defineProps<{
                  SINGLE LOGIN CARD
             ========================================================== -->
             <div
-                class="w-full overflow-hidden rounded-3xl border bg-background shadow-xl"
+                class="w-full animate-rise overflow-hidden rounded-3xl border bg-background shadow-xl"
             >
                 <div class="grid lg:grid-cols-[0.9fr_1.1fr]">
                     <!-- =================================================

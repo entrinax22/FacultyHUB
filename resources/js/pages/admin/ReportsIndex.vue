@@ -18,11 +18,11 @@ import {
     FileCheck,
     GraduationCap,
     Layers,
-    Loader2,
     Users,
 } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { Bar } from 'vue-chartjs';
+import ReportSkeleton from '@/components/admin/ReportSkeleton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -34,6 +34,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { useAppearance } from '@/composables/useAppearance';
+import { useChartEntrance } from '@/composables/useChartEntrance';
 import { showApiError } from '@/lib/flashToast';
 
 ChartJS.register(
@@ -139,10 +140,11 @@ const colors = computed(() =>
               red: '#b81e1e',
           },
 );
+const chartEntrance = useChartEntrance(loading);
 const chartOptions = computed(() => ({
     responsive: true,
     maintainAspectRatio: false,
-    animation: false as const,
+    ...chartEntrance.value,
     font: { family: 'Instrument Sans, sans-serif', size: 13 },
     maxBarThickness: 40,
     plugins: {
@@ -408,12 +410,12 @@ defineOptions({
                 </p></CardContent
             ></Card
         >
-        <div
+        <ReportSkeleton
             v-if="loading"
-            class="flex items-center justify-center rounded-xl border bg-card p-10 text-sm text-muted-foreground"
-        >
-            <Loader2 class="mr-2 h-4 w-4 animate-spin" />Loading reports…
-        </div>
+            label="Loading reports."
+            :metrics="7"
+            :charts="4"
+        />
         <div
             v-else-if="error"
             class="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center"
@@ -429,7 +431,7 @@ defineOptions({
         </div>
         <template v-else>
             <div
-                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7"
+                class="animate-appear grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7"
             >
                 <Card class="gap-0 py-0 min-w-0"
                     v-for="metric in [
@@ -492,7 +494,7 @@ defineOptions({
                     ></Card
                 >
             </div>
-            <div class="grid gap-4 lg:grid-cols-2">
+            <div class="animate-appear grid gap-4 lg:grid-cols-2">
                 <Card
                     ><CardHeader
                         ><CardTitle class="text-base"
@@ -614,7 +616,7 @@ defineOptions({
                     ></Card
                 >
             </div>
-            <Card
+            <Card class="animate-appear"
                 ><CardHeader
                     ><CardTitle class="text-base"
                         >Academic insights</CardTitle
