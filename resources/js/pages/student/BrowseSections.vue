@@ -3,11 +3,11 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 
 
 import axios from 'axios';
-import { Search, BookOpen, CheckCircle, Users, Compass } from 'lucide-vue-next';
+import { Search, CheckCircle, Compass } from 'lucide-vue-next';
 import { ref, computed } from 'vue';
 
+import ClassNotebook from '@/components/ClassNotebook.vue';
 import EmptyState from '@/components/EmptyState.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { showApiError, showApiToast } from '@/lib/flashToast';
@@ -19,6 +19,7 @@ import { showApiError, showApiToast } from '@/lib/flashToast';
 type SectionItem = {
     id: string;
     name: string;
+    cover: number;
     schedule: string | null;
     subject_code: string | null;
     subject_name: string | null;
@@ -59,11 +60,11 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'My Classes',
+                title: 'My classes',
                 href: '/my-sections',
             },
             {
-                title: 'Browse Sections',
+                title: 'Browse classes',
                 href: '/my-sections/browse',
             },
         ],
@@ -150,7 +151,7 @@ async function enroll(sectionId: string) {
 </script>
 
 <template>
-    <Head title="Browse Sections" />
+    <Head title="Browse classes" />
 
     <div class="flex min-h-full flex-1 flex-col gap-5 sm:gap-6">
         <!-- =====================================================
@@ -165,7 +166,7 @@ async function enroll(sectionId: string) {
 
             <div class="min-w-0">
                 <h1 class="text-xl font-semibold sm:text-2xl">
-                    Browse Sections
+                    Browse classes
                 </h1>
 
                 <p
@@ -178,7 +179,7 @@ async function enroll(sectionId: string) {
 
                 <p
                     v-else
-                    class="mt-1 text-xs text-orange-500 sm:text-sm"
+                    class="mt-1 text-xs text-warning sm:text-sm"
                 >
                     No active semester
                 </p>
@@ -195,6 +196,7 @@ async function enroll(sectionId: string) {
 
             <Input
                 v-model="search"
+                aria-label="Search classes"
                 placeholder="Search subject code or name, section, or faculty…"
                 class="w-full pl-9"
             />
@@ -208,8 +210,8 @@ async function enroll(sectionId: string) {
             :icon="Compass"
             :title="
                 search
-                    ? `No sections match &quot;${search}&quot;.`
-                    : 'No sections available for enrollment.'
+                    ? `No classes match &quot;${search}&quot;.`
+                    : 'No classes are open for enrollment.'
             "
         />
 
@@ -220,96 +222,23 @@ async function enroll(sectionId: string) {
             v-else
             class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3"
         >
-            <div
+            <ClassNotebook
                 v-for="section in filtered"
                 :key="section.id"
-                class="flex min-w-0 flex-col rounded-xl border bg-card p-4 shadow-sm transition-colors"
-                :class="
-                    section.is_enrolled
-                        ? 'border-primary/30 bg-primary/5'
-                        : 'hover:bg-muted/20'
-                "
+                :name="section.name"
+                :subject-code="section.subject_code"
+                :subject-name="section.subject_name"
+                :cover="section.cover"
             >
-                <!-- =================================================
-                     Card Header
-                ================================================== -->
-                <div
-                    class="flex min-w-0 items-start justify-between gap-3"
-                >
-                    <div class="min-w-0 flex-1">
-                        <p class="font-semibold">
-                            {{ section.subject_code }}
-                        </p>
-
-                        <p
-                            class="mt-0.5 break-words text-sm text-muted-foreground"
-                        >
-                            {{ section.subject_name }}
-                        </p>
-                    </div>
-
-                    <Badge
-                        v-if="section.is_enrolled"
-                        variant="default"
-                        class="shrink-0 text-xs"
-                    >
-                        <CheckCircle
-                            class="mr-1 h-3 w-3 shrink-0"
-                        />
-
-                        Enrolled
-                    </Badge>
-                </div>
-
-                <!-- =================================================
-                     Card Details
-                ================================================== -->
-                <div
-                    class="mt-4 flex-1 space-y-2 text-xs text-muted-foreground"
-                >
-                    <!-- Section -->
-                    <p
-                        class="flex min-w-0 items-start gap-1.5"
-                    >
-                        <BookOpen
-                            class="mt-0.5 h-3.5 w-3.5 shrink-0"
-                        />
-
-                        <span class="break-words">
-                            {{ section.name }}
-                        </span>
-                    </p>
-
-                    <!-- Schedule -->
-                    <p
-                        v-if="section.schedule"
-                        class="break-words pl-5"
-                    >
+                <div class="space-y-1 text-sm text-muted-foreground">
+                    <p>{{ section.faculty_name }}</p>
+                    <p v-if="section.schedule" class="break-words">
                         {{ section.schedule }}
                     </p>
-
-                    <!-- Faculty -->
-                    <p class="break-words pl-5">
-                        {{ section.faculty_name }}
-                    </p>
-
-                    <!-- Students -->
-                    <p class="flex items-center gap-1.5">
-                        <Users
-                            class="h-3.5 w-3.5 shrink-0"
-                        />
-
-                        <span>
-                            {{ section.enrollments_count }}
-                            enrolled
-                        </span>
-                    </p>
+                    <p>{{ section.enrollments_count }} enrolled</p>
                 </div>
 
-                <!-- =================================================
-                     Action
-                ================================================== -->
-                <div class="mt-4 border-t pt-4">
+                <div class="mt-auto pt-1">
                     <!-- Not enrolled -->
                     <Button
                         v-if="!section.is_enrolled"
@@ -323,7 +252,7 @@ async function enroll(sectionId: string) {
                         {{
                             enrolling === section.id
                                 ? 'Enrolling…'
-                                : 'Enroll in this Section'
+                                : 'Enroll in this class'
                         }}
                     </Button>
 
@@ -336,10 +265,10 @@ async function enroll(sectionId: string) {
                             class="mr-1.5 h-3.5 w-3.5"
                         />
 
-                        You are enrolled in this section
+                        You are in this class
                     </p>
                 </div>
-            </div>
+            </ClassNotebook>
         </div>
     </div>
 </template>

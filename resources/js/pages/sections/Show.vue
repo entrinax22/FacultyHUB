@@ -6,10 +6,6 @@ import {
     Plus,
     Trash2,
     Search,
-    Layers,
-    ClipboardList,
-    BarChart2,
-    CalendarCheck,
     X,
     Loader2,
 } from 'lucide-vue-next';
@@ -18,9 +14,15 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import BaseTable from '@/components/BaseTable.vue';
 
 import PageHeader from '@/components/PageHeader.vue';
-import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogDescription,
+    DialogHeader,
+    DialogScrollContent,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -237,6 +239,33 @@ const rosterSearch = ref('');
 
 type EnrollTab = 'single' | 'bulk';
 
+const enrollOpen = ref(false);
+
+/** Escape closes the list of matches first, then the dialog. */
+function keepOpenForMatches(event: KeyboardEvent) {
+    if (showDropdown.value && searchQuery.value) {
+        event.preventDefault();
+        showDropdown.value = false;
+    }
+}
+
+const sectionFacts = computed(() => {
+    if (!section.value) {
+        return '';
+    }
+
+    const { enrollments_count, schedule, room, faculty } = section.value;
+
+    return [
+        `${enrollments_count} student${enrollments_count === 1 ? '' : 's'}`,
+        schedule,
+        room && `Room ${room}`,
+        `Taught by ${faculty.name}`,
+    ]
+        .filter(Boolean)
+        .join(', ');
+});
+
 const enrollTab = ref<EnrollTab>('single');
 
 function setEnrollTab(value: string | number) {
@@ -352,7 +381,7 @@ function getStudentName(student: Student): string {
             .join(', ');
     }
 
-    return student.email || 'Unknown Student';
+    return student.email || 'Unknown student';
 }
 
 function getStudentNumber(student: Student): string {
@@ -620,9 +649,6 @@ function onSearchKeydown(event: KeyboardEvent) {
             if (showDropdown.value) {
                 event.preventDefault();
                 closeListbox();
-            } else if (searchQuery.value) {
-                event.preventDefault();
-                clearSelection();
             }
 
             break;
@@ -890,144 +916,236 @@ onMounted(() => {
         v-else-if="section"
         class="flex flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6"
     >
-        <SectionBackLink href="/sections" label="Back to Sections" class="-mb-2" />
         <PageHeader
-            :title="section.name"
-            :description="`${section.subject.code} - ${section.subject.name}`"
-            class="[&_h1]:break-words [&_p]:break-words"
+            title="Students"
+            :description="sectionFacts"
         >
             <template #actions>
                 <Button variant="outline" size="sm" as-child>
                     <Link :href="`/sections/edit/${section.id}?back=section`">
-                        Edit Section
+                        Edit section
                     </Link>
+                </Button>
+                <Button size="sm" @click="enrollOpen = true">
+                    <Plus class="size-4" />
+                    Enroll students
                 </Button>
             </template>
         </PageHeader>
-
-        <nav aria-label="Section navigation" class="flex flex-wrap items-center gap-2 border-b pb-3">
-            <span aria-current="page" class="inline-flex min-h-10 items-center rounded-md bg-muted px-3 text-sm font-semibold text-foreground">
-                Overview
-            </span>
-            <Button variant="outline" size="sm" as-child class="min-h-10">
-                <Link :href="`/sections/${section.id}/modules`">
-                    <Layers class="mr-1.5 size-4" aria-hidden="true" /> Modules
-                </Link>
-            </Button>
-            <Button variant="outline" size="sm" as-child class="min-h-10">
-                <Link :href="`/sections/${section.id}/assignments`">
-                    <ClipboardList class="mr-1.5 size-4" aria-hidden="true" /> Assignments
-                </Link>
-            </Button>
-            <Button variant="outline" size="sm" as-child class="min-h-10">
-                <Link :href="`/sections/${section.id}/attendance`">
-                    <CalendarCheck class="mr-1.5 size-4" aria-hidden="true" /> Attendance
-                </Link>
-            </Button>
-            <Button variant="outline" size="sm" as-child class="min-h-10">
-                <Link :href="`/sections/${section.id}/class-record`">
-                    <BarChart2 class="mr-1.5 size-4" aria-hidden="true" /> Class Record
-                </Link>
-            </Button>
-        </nav>
-
         <!-- ========================================================= -->
-        <!-- SECTION INFO -->
+        <!-- STUDENT LIST -->
         <!-- ========================================================= -->
 
-        <div
-            class="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5"
+        <BaseTable
+            title-key="student"
+            :columns="columns"
+            :data="enrollments"
+            :pagination="pagination ?? undefined"
+            empty-text="No students enrolled yet."
+            :per-page-options="[10, 20, 25, 50, 100]"
+            :loading="loading"
+            @update:page="handlePageChange"
+            @update:per-page="handlePerPageChange"
         >
-            <div class="min-w-0">
-                <p
-                    class="text-xs text-muted-foreground"
+            <!-- ===================================================== -->
+            <!-- TOOLBAR -->
+            <!-- ===================================================== -->
+
+            <template #toolbar>
+                <div
+                    class="flex w-full flex-wrap gap-3"
                 >
-                    Semester
-                </p>
+                    <!-- Search -->
 
-                <p class="truncate font-medium">
-                    {{ section.semester.name }}
-                </p>
+                    <div
+                        class="relative min-w-48 flex-1"
+                    >
+                        <Search
+                            class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                        />
 
-                <p
-                    class="text-xs text-muted-foreground"
-                >
-                    {{ section.semester.school_year }}
-                </p>
-            </div>
+                        <Input
+                            v-model="rosterSearch"
+                            aria-label="Search enrolled students"
+                            placeholder="Search student..."
+                            class="pl-9"
+                            @keydown.enter="
+                                applyRosterSearch
+                            "
+                        />
+                    </div>
 
-            <div
-                v-if="section.schedule"
-                class="min-w-0"
+                    <!-- Search Button -->
+
+                    <Button
+                        variant="outline"
+                        :disabled="loading"
+                        @click="
+                            applyRosterSearch
+                        "
+                    >
+                        Search
+                    </Button>
+                </div>
+            </template>
+
+            <!-- ===================================================== -->
+            <!-- STUDENT NUMBER -->
+            <!-- ===================================================== -->
+
+            <template
+                #cell-student_no="{ row }"
             >
-                <p
-                    class="text-xs text-muted-foreground"
+                <span
+                    class="font-mono text-xs"
                 >
-                    Schedule
-                </p>
-
-                <p
-                    class="break-words font-medium"
-                >
-                    {{ section.schedule }}
-                </p>
-            </div>
-
-            <div
-                v-if="section.room"
-                class="min-w-0"
-            >
-                <p
-                    class="text-xs text-muted-foreground"
-                >
-                    Room
-                </p>
-
-                <p
-                    class="break-words font-medium"
-                >
-                    {{ section.room }}
-                </p>
-            </div>
-
-            <div class="min-w-0">
-                <p
-                    class="text-xs text-muted-foreground"
-                >
-                    Faculty
-                </p>
-
-                <p class="truncate font-medium">
-                    {{ section.faculty.name }}
-                </p>
-            </div>
-
-            <div class="min-w-0">
-                <p
-                    class="text-xs text-muted-foreground"
-                >
-                    Enrolled
-                </p>
-
-                <p class="font-medium">
-                    {{ section.enrollments_count }}
-                    student{{
-                        section.enrollments_count !== 1
-                            ? 's'
-                            : ''
+                    {{
+                        getStudentNumber(
+                            row.student,
+                        )
                     }}
-                </p>
-            </div>
-        </div>
+                </span>
+            </template>
 
-        <!-- ========================================================= -->
-        <!-- ENROLL STUDENTS -->
-        <!-- ========================================================= -->
+            <!-- ===================================================== -->
+            <!-- STUDENT -->
+            <!-- ===================================================== -->
 
-        <section
-            aria-labelledby="enroll-students-heading"
-            class="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
-        >
+            <template
+                #cell-student="{ row }"
+            >
+                <Link
+                        :href="`/students/${row.student.id}?section_id=${encodeURIComponent(section.id)}`"
+                    class="font-medium hover:underline"
+                >
+                    {{
+                        getStudentName(
+                            row.student,
+                        )
+                    }}
+                </Link>
+            </template>
+
+            <!-- ===================================================== -->
+            <!-- EMAIL -->
+            <!-- ===================================================== -->
+
+            <template
+                #cell-email="{ row }"
+            >
+                <span
+                    class="text-muted-foreground"
+                >
+                    {{ row.student.email }}
+                </span>
+            </template>
+
+            <!-- ===================================================== -->
+            <!-- COURSE -->
+            <!-- ===================================================== -->
+
+            <template
+                #cell-course="{ row }"
+            >
+                <span>
+                    {{
+                        getStudentCourse(
+                            row.student,
+                        )
+                    }}
+                </span>
+            </template>
+
+            <!-- ===================================================== -->
+            <!-- YEAR -->
+            <!-- ===================================================== -->
+
+            <template
+                #cell-year_level="{ row }"
+            >
+                <span>
+                    {{
+                        getStudentYear(
+                            row.student,
+                        )
+                    }}
+                </span>
+            </template>
+
+            <!-- ===================================================== -->
+            <!-- STATUS -->
+            <!-- ===================================================== -->
+
+            <template
+                #cell-status="{ row }"
+            >
+                <Badge
+                    :variant="
+                        row.status === 'active'
+                            ? 'default'
+                            : 'secondary'
+                    "
+                    class="text-xs capitalize"
+                >
+                    {{
+                        row.status ??
+                        'active'
+                    }}
+                </Badge>
+            </template>
+
+            <!-- ===================================================== -->
+            <!-- ACTIONS -->
+            <!-- ===================================================== -->
+
+            <template
+                #cell-actions="{ row }"
+            >
+                <div class="text-right">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        class="text-destructive hover:text-destructive"
+                        :disabled="
+                            unenrollingId ===
+                            row.id
+                        "
+                        :aria-label="
+                            `Remove ${getStudentName(row.student)}`
+                        "
+                        @click="
+                            unenroll(row)
+                        "
+                    >
+                        <Loader2
+                            v-if="
+                                unenrollingId ===
+                                row.id
+                            "
+                            class="h-4 w-4 animate-spin"
+                        />
+
+                        <Trash2
+                            v-else
+                            class="h-4 w-4"
+                        />
+                    </Button>
+                </div>
+            </template>
+        </BaseTable>
+
+        <Dialog v-model:open="enrollOpen">
+            <DialogScrollContent
+                class="sm:max-w-xl"
+                @escape-key-down="keepOpenForMatches"
+            >
+                <DialogHeader>
+                    <DialogTitle>Enroll students</DialogTitle>
+                    <DialogDescription>
+                        Add one student by search, or paste a list of student
+                        numbers.
+                    </DialogDescription>
+                </DialogHeader>
             <Tabs
                 :model-value="enrollTab"
                 class="gap-4"
@@ -1038,16 +1156,6 @@ onMounted(() => {
                 <div
                     class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
                 >
-                    <div class="space-y-1">
-                        <h2 id="enroll-students-heading" class="font-semibold">
-                            Enroll Students
-                        </h2>
-
-                        <p class="text-sm text-muted-foreground">
-                            Add one student by search, or paste a list of
-                            student numbers.
-                        </p>
-                    </div>
 
                     <TabsList
                         aria-label="Enrollment method"
@@ -1282,212 +1390,13 @@ onMounted(() => {
 
                             <Plus v-else class="mr-2 h-4 w-4" />
 
-                            {{ bulkEnrolling ? 'Enrolling...' : 'Enroll All' }}
+                            {{ bulkEnrolling ? 'Enrolling...' : 'Enroll all' }}
                         </Button>
                     </div>
                 </TabsContent>
             </Tabs>
-        </section>
-
-        <!-- ========================================================= -->
-        <!-- STUDENT LIST -->
-        <!-- ========================================================= -->
-
-        <BaseTable
-            :columns="columns"
-            :data="enrollments"
-            :pagination="pagination ?? undefined"
-            empty-text="No students enrolled yet."
-            :per-page-options="[10, 20, 25, 50, 100]"
-            :loading="loading"
-            @update:page="handlePageChange"
-            @update:per-page="handlePerPageChange"
-        >
-            <!-- ===================================================== -->
-            <!-- TOOLBAR -->
-            <!-- ===================================================== -->
-
-            <template #toolbar>
-                <div
-                    class="flex w-full flex-wrap gap-3"
-                >
-                    <!-- Search -->
-
-                    <div
-                        class="relative min-w-48 flex-1"
-                    >
-                        <Search
-                            class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                        />
-
-                        <Input
-                            v-model="rosterSearch"
-                            placeholder="Search student..."
-                            class="pl-9"
-                            @keydown.enter="
-                                applyRosterSearch
-                            "
-                        />
-                    </div>
-
-                    <!-- Search Button -->
-
-                    <Button
-                        variant="outline"
-                        :disabled="loading"
-                        @click="
-                            applyRosterSearch
-                        "
-                    >
-                        Search
-                    </Button>
-                </div>
-            </template>
-
-            <!-- ===================================================== -->
-            <!-- STUDENT NUMBER -->
-            <!-- ===================================================== -->
-
-            <template
-                #cell-student_no="{ row }"
-            >
-                <span
-                    class="font-mono text-xs"
-                >
-                    {{
-                        getStudentNumber(
-                            row.student,
-                        )
-                    }}
-                </span>
-            </template>
-
-            <!-- ===================================================== -->
-            <!-- STUDENT -->
-            <!-- ===================================================== -->
-
-            <template
-                #cell-student="{ row }"
-            >
-                <Link
-                        :href="`/students/${row.student.id}?section_id=${encodeURIComponent(section.id)}`"
-                    class="font-medium hover:underline"
-                >
-                    {{
-                        getStudentName(
-                            row.student,
-                        )
-                    }}
-                </Link>
-            </template>
-
-            <!-- ===================================================== -->
-            <!-- EMAIL -->
-            <!-- ===================================================== -->
-
-            <template
-                #cell-email="{ row }"
-            >
-                <span
-                    class="text-muted-foreground"
-                >
-                    {{ row.student.email }}
-                </span>
-            </template>
-
-            <!-- ===================================================== -->
-            <!-- COURSE -->
-            <!-- ===================================================== -->
-
-            <template
-                #cell-course="{ row }"
-            >
-                <span>
-                    {{
-                        getStudentCourse(
-                            row.student,
-                        )
-                    }}
-                </span>
-            </template>
-
-            <!-- ===================================================== -->
-            <!-- YEAR -->
-            <!-- ===================================================== -->
-
-            <template
-                #cell-year_level="{ row }"
-            >
-                <span>
-                    {{
-                        getStudentYear(
-                            row.student,
-                        )
-                    }}
-                </span>
-            </template>
-
-            <!-- ===================================================== -->
-            <!-- STATUS -->
-            <!-- ===================================================== -->
-
-            <template
-                #cell-status="{ row }"
-            >
-                <Badge
-                    :variant="
-                        row.status === 'active'
-                            ? 'default'
-                            : 'secondary'
-                    "
-                    class="text-xs capitalize"
-                >
-                    {{
-                        row.status ??
-                        'active'
-                    }}
-                </Badge>
-            </template>
-
-            <!-- ===================================================== -->
-            <!-- ACTIONS -->
-            <!-- ===================================================== -->
-
-            <template
-                #cell-actions="{ row }"
-            >
-                <div class="text-right">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        class="text-destructive hover:text-destructive"
-                        :disabled="
-                            unenrollingId ===
-                            row.id
-                        "
-                        :aria-label="
-                            `Remove ${getStudentName(row.student)}`
-                        "
-                        @click="
-                            unenroll(row)
-                        "
-                    >
-                        <Loader2
-                            v-if="
-                                unenrollingId ===
-                                row.id
-                            "
-                            class="h-4 w-4 animate-spin"
-                        />
-
-                        <Trash2
-                            v-else
-                            class="h-4 w-4"
-                        />
-                    </Button>
-                </div>
-            </template>
-        </BaseTable>
+            </DialogScrollContent>
+        </Dialog>
     </div>
 
     <!-- ============================================================= -->
@@ -1510,7 +1419,7 @@ onMounted(() => {
                 class="mt-4"
                 @click="loadSection"
             >
-                Try Again
+                Try again
             </Button>
         </div>
     </div>

@@ -3,7 +3,6 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 
 import {
-    BookOpen,
     ChevronLeft,
     ChevronRight,
     Layers,
@@ -12,13 +11,12 @@ import {
     Plus,
     Search,
     Trash2,
-    Users,
 } from 'lucide-vue-next';
 import { computed, ref, onMounted, watch } from 'vue';
 
+import ClassNotebook from '@/components/ClassNotebook.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
 import {
@@ -43,6 +41,7 @@ type Section = {
     name: string;
     schedule: string | null;
     room: string | null;
+    cover: number;
     enrollments_count: number;
 
     semester: {
@@ -578,13 +577,13 @@ onMounted(() => {
                         </SelectContent>
                     </Select>
 
-                    <!-- New Section -->
+                    <!-- New section -->
 
                     <Button as-child class="w-full sm:w-auto">
                         <Link href="/sections/create">
                             <Plus class="mr-2 h-4 w-4 shrink-0" />
 
-                            New Section
+                            New section
                         </Link>
                     </Button>
                 </div>
@@ -629,9 +628,9 @@ onMounted(() => {
                     </SelectTrigger>
 
                     <SelectContent>
-                        <SelectItem value="all"> All Sections </SelectItem>
+                        <SelectItem value="all"> All sections </SelectItem>
 
-                        <SelectItem value="mine"> My Sections </SelectItem>
+                        <SelectItem value="mine"> My sections </SelectItem>
                     </SelectContent>
                 </Select>
 
@@ -706,118 +705,30 @@ onMounted(() => {
             v-else
             class="grid min-w-0 grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3"
         >
-            <div
+            <ClassNotebook
                 v-for="section in sections"
                 :key="section.id"
-                class="flex h-full min-w-0 flex-col rounded-xl border bg-card p-4 transition-colors hover:bg-muted/20"
+                :name="section.name"
+                :subject-code="section.subject.code"
+                :subject-name="section.subject.name"
+                :cover="section.cover"
+                :href="`/sections/show/${section.id}`"
             >
-                <!-- ===================================================== -->
-                <!-- Card Header -->
-                <!-- ===================================================== -->
-
-                <div class="flex min-w-0 items-start justify-between gap-3">
-                    <div class="min-w-0 flex-1">
-                        <h3
-                            class="truncate font-semibold"
-                            :title="section.name"
-                        >
-                            {{ section.name }}
-                        </h3>
-
-                        <p
-                            class="mt-1 truncate text-sm text-muted-foreground"
-                            :title="`${section.subject.code} — ${section.subject.name}`"
-                        >
-                            {{ section.subject.code }}
-                            —
-                            {{ section.subject.name }}
-                        </p>
-                    </div>
-
-                    <Badge
-                        :variant="
-                            section.semester.is_active ? 'default' : 'secondary'
-                        "
-                        class="shrink-0 text-xs"
-                    >
+                <div class="space-y-1 text-sm text-muted-foreground">
+                    <p>
+                        {{ section.enrollments_count }}
+                        student{{ section.enrollments_count !== 1 ? 's' : '' }},
                         {{ section.semester.name }}
-                    </Badge>
+                    </p>
+                    <p v-if="section.schedule" class="break-words">
+                        {{ section.schedule }}
+                    </p>
+                    <p v-if="section.room">Room {{ section.room }}</p>
+                    <p v-if="section.faculty">{{ section.faculty.name }}</p>
                 </div>
 
-                <!-- ===================================================== -->
-                <!-- Card Information -->
-                <!-- ===================================================== -->
-
                 <div
-                    class="mt-4 min-h-[104px] space-y-2 text-xs text-muted-foreground"
-                >
-                    <!-- Schedule -->
-
-                    <div
-                        v-if="section.schedule"
-                        class="flex min-w-0 items-start gap-2"
-                    >
-                        <BookOpen class="mt-0.5 h-3.5 w-3.5 shrink-0" />
-
-                        <span class="line-clamp-2 break-words">
-                            {{ section.schedule }}
-                        </span>
-                    </div>
-
-                    <!-- Room -->
-
-                    <div class="flex min-w-0 items-start gap-2">
-                        <span class="w-3.5 shrink-0 text-center"> • </span>
-
-                        <span
-                            v-if="section.room"
-                            class="truncate"
-                            :title="`Room ${section.room}`"
-                        >
-                            Room {{ section.room }}
-                        </span>
-
-                        <span v-else class="text-muted-foreground/50">
-                            No room assigned
-                        </span>
-                    </div>
-
-                    <!-- Students -->
-
-                    <div class="flex items-center gap-2">
-                        <Users class="h-3.5 w-3.5 shrink-0" />
-
-                        <span>
-                            {{ section.enrollments_count }}
-                            student{{
-                                section.enrollments_count !== 1 ? 's' : ''
-                            }}
-                        </span>
-                    </div>
-
-                    <!-- Faculty -->
-
-                    <div
-                        v-if="section.faculty"
-                        class="flex min-w-0 items-start gap-2"
-                    >
-                        <span class="w-3.5 shrink-0 text-center"> • </span>
-
-                        <span class="truncate" :title="section.faculty.name">
-                            {{ section.faculty.name }}
-                        </span>
-                    </div>
-
-                    <!-- Faculty Placeholder -->
-                    <div v-else class="h-4" />
-                </div>
-
-                <!-- ===================================================== -->
-                <!-- Card Actions -->
-                <!-- ===================================================== -->
-
-                <div
-                    class="mt-auto grid grid-cols-[1fr_auto_auto] gap-2 border-t pt-4"
+                    class="mt-auto grid grid-cols-[1fr_auto_auto] gap-2"
                 >
                     <!-- View -->
 
@@ -831,7 +742,7 @@ onMounted(() => {
                             :href="`/sections/show/${section.id}`"
                             class="truncate"
                         >
-                            View Class
+                            Open section
                         </Link>
                     </Button>
 
@@ -869,7 +780,7 @@ onMounted(() => {
                         <Trash2 v-else class="h-3.5 w-3.5" />
                     </Button>
                 </div>
-            </div>
+            </ClassNotebook>
         </div>
 
         <!-- ========================================================= -->

@@ -171,15 +171,21 @@ const providerDrafts = reactive<
 |--------------------------------------------------------------------------
 */
 
+const statusLabel = {
+    active: 'Active',
+    inactive: 'Inactive',
+    exhausted: 'Limit reached',
+};
+
 defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'Admin',
+                title: 'Admin panel',
                 href: '/admin',
             },
             {
-                title: 'AI Settings',
+                title: 'AI settings',
                 href: '/admin/ai-settings',
             },
         ],
@@ -313,7 +319,7 @@ function statusVariant(
 
 /*
 |--------------------------------------------------------------------------
-| Load AI Settings
+| Load AI settings
 |--------------------------------------------------------------------------
 */
 
@@ -653,7 +659,7 @@ onMounted(() => {
 </script>
 
 <template>
-    <Head title="AI Settings" />
+    <Head title="AI settings" />
 
     <div class="flex flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6">
         <!-- Loading -->
@@ -696,7 +702,7 @@ onMounted(() => {
                 @click="loadSettings"
             >
                 <RotateCw class="mr-2 h-4 w-4" />
-                Try Again
+                Try again
             </Button>
         </div>
 
@@ -721,7 +727,7 @@ onMounted(() => {
                         <h1
                             class="text-xl font-semibold sm:text-2xl"
                         >
-                            AI Settings
+                            AI settings
                         </h1>
 
                         <p
@@ -744,8 +750,8 @@ onMounted(() => {
                 >
                     {{
                         contextForm.enabled
-                            ? 'Assessments Enabled'
-                            : 'Assessments Disabled'
+                            ? 'Assessments enabled'
+                            : 'Assessments disabled'
                     }}
                 </Badge>
             </div>
@@ -772,7 +778,7 @@ onMounted(() => {
                             <h2
                                 class="font-semibold"
                             >
-                                AI Providers
+                                AI providers
                             </h2>
                         </div>
 
@@ -831,7 +837,7 @@ onMounted(() => {
                                             class="text-xs"
                                         >
                                             {{
-                                                provider.status
+                                                statusLabel[provider.status]
                                             }}
                                         </Badge>
 
@@ -933,7 +939,7 @@ onMounted(() => {
                                 class="w-fit"
                             >
                                 {{
-                                    selectedProvider.status
+                                    statusLabel[selectedProvider.status]
                                 }}
                             </Badge>
                         </div>
@@ -948,7 +954,7 @@ onMounted(() => {
                                 <Label
                                     for="selected_model"
                                 >
-                                    Selected Model
+                                    Selected model
                                 </Label>
 
                                 <Multiselect
@@ -974,7 +980,7 @@ onMounted(() => {
                                 <Label
                                     for="models"
                                 >
-                                    Available Models
+                                    Available models
                                 </Label>
 
                                 <Multiselect
@@ -1176,7 +1182,7 @@ onMounted(() => {
                                     {{
                                         checkingProvider
                                             ? 'Checking...'
-                                            : 'Check Status'
+                                            : 'Check status'
                                     }}
                                 </Button>
 
@@ -1199,7 +1205,7 @@ onMounted(() => {
                                     {{
                                         savingProvider
                                             ? 'Saving...'
-                                            : 'Save Provider'
+                                            : 'Save provider'
                                     }}
                                 </Button>
                             </div>
@@ -1226,7 +1232,7 @@ onMounted(() => {
                             <h2
                                 class="font-semibold"
                             >
-                                Assessment Runtime
+                                Assessment runtime
                             </h2>
                         </div>
 
@@ -1279,7 +1285,7 @@ onMounted(() => {
                                     <Label
                                         for="max_output_tokens"
                                     >
-                                        Max Output Tokens
+                                        Max output tokens
                                     </Label>
 
                                     <Input
@@ -1307,7 +1313,7 @@ onMounted(() => {
                             <h2
                                 class="font-semibold"
                             >
-                                Assessment Context
+                                Assessment context
                             </h2>
 
                             <label
@@ -1371,7 +1377,7 @@ onMounted(() => {
                                 <Label
                                     for="global_context"
                                 >
-                                    Global Context
+                                    Global context
                                 </Label>
 
                                 <Textarea
@@ -1392,7 +1398,7 @@ onMounted(() => {
                                 <Label
                                     for="essay_context"
                                 >
-                                    Essay Context
+                                    Essay context
                                 </Label>
 
                                 <Textarea
@@ -1413,7 +1419,7 @@ onMounted(() => {
                                 <Label
                                     for="code_context"
                                 >
-                                    Code Context
+                                    Code context
                                 </Label>
 
                                 <Textarea
@@ -1434,7 +1440,7 @@ onMounted(() => {
                                 <Label
                                     for="plagiarism_context"
                                 >
-                                    Plagiarism Context
+                                    Plagiarism context
                                 </Label>
 
                                 <Textarea
@@ -1464,7 +1470,7 @@ onMounted(() => {
                             {{
                                 savingContext
                                     ? 'Saving...'
-                                    : 'Save Runtime and Context'
+                                    : 'Save runtime and Context'
                             }}
                         </Button>
                     </div>
@@ -1582,7 +1588,7 @@ onMounted(() => {
                 </div>
                 <div class="mt-5 flex border-t pt-4 sm:justify-end">
                     <Button type="submit" class="w-full sm:w-auto" :disabled="savingGradingBudget">
-                        {{ savingGradingBudget ? 'Saving...' : 'Save Grading Budget' }}
+                        {{ savingGradingBudget ? 'Saving...' : 'Save grading budget' }}
                     </Button>
                 </div>
             </form>
@@ -1593,7 +1599,7 @@ onMounted(() => {
 <style>
 .ai-multiselect .multiselect__tags {
     min-height: 2.25rem;
-    border: 1px solid hsl(var(--input));
+    border: 1px solid var(--input);
     border-radius: 0.375rem;
     background: transparent;
     padding: 0.45rem 2.5rem 0.45rem 0.75rem;
@@ -1610,52 +1616,52 @@ onMounted(() => {
 }
 
 .ai-multiselect .multiselect__single {
-    color: #ffffff !important;
+    color: var(--foreground) !important;
 }
 
 .ai-multiselect .multiselect__input::placeholder,
 .ai-multiselect .multiselect__placeholder {
-    color: hsl(var(--muted-foreground));
+    color: var(--muted-foreground);
 }
 
 .ai-multiselect .multiselect__tag {
     border-radius: 0.25rem;
-    background: hsl(var(--primary));
+    background: var(--primary);
     padding: 0.25rem 1.75rem 0.25rem 0.5rem;
 }
 
 .ai-multiselect .multiselect__option--highlight {
-    background: hsl(var(--primary));
+    background: var(--primary);
 }
 
 .ai-multiselect .multiselect__option--selected {
-    background: hsl(var(--muted));
-    color: hsl(var(--foreground));
+    background: var(--muted);
+    color: var(--foreground);
 }
 
 .ai-multiselect .multiselect__content-wrapper {
     z-index: 20;
-    border-color: #d1d5db;
-    background: #ffffff !important;
+    border-color: var(--border);
+    background: var(--popover) !important;
 }
 
 .ai-multiselect .multiselect__content,
 .ai-multiselect .multiselect__option {
-    background: #ffffff !important;
-    color: #1f2937 !important;
+    background: var(--popover) !important;
+    color: var(--popover-foreground) !important;
 }
 
 .ai-multiselect .multiselect__option--highlight {
-    background: #e8f5bd !important;
-    color: #1f2937 !important;
+    background: var(--accent) !important;
+    color: var(--accent-foreground) !important;
 }
 
 .ai-multiselect
     .multiselect__option--selected:not(
         .multiselect__option--highlight
     ) {
-    background: #f3f4f6 !important;
-    color: #1f2937 !important;
+    background: var(--muted) !important;
+    color: var(--popover-foreground) !important;
 }
 
 /* Prevent the multiselect from becoming too wide on small screens */

@@ -23,7 +23,7 @@ useLandingReveal(section);
     <section
         ref="section"
         id="features"
-        class="scroll-mt-20 bg-muted/30 py-16 sm:py-24"
+        class="scroll-mt-16 bg-muted/30 py-16 sm:py-24"
     >
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div
@@ -45,11 +45,12 @@ useLandingReveal(section);
                     that keeps teaching and learning moving.
                 </p>
             </div>
-            <div class="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+            <div class="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
                 <div
                     v-for="(feature, index) in features"
                     :key="feature.title"
                     class="landing-reveal"
+                    :class="index % 5 === 0 ? 'lg:col-span-2' : ''"
                     data-landing-reveal
                     :style="{ transitionDelay: index * 80 + 'ms' }"
                 >

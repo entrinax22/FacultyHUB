@@ -232,7 +232,7 @@ onBeforeUnmount(() => {
                             <span class="text-sm font-medium">
                                 {{ notification.title }}
                             </span>
-                            <span class="shrink-0 text-[11px] text-muted-foreground">
+                            <span class="shrink-0 text-xs text-muted-foreground">
                                 {{ formatNotificationDate(notification.created_at) }}
                             </span>
                         </span>

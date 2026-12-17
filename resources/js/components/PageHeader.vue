@@ -29,7 +29,7 @@ withDefaults(
         <div class="flex min-w-0 items-start gap-3">
             <div
                 v-if="icon"
-                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground"
                 aria-hidden="true"
             >
                 <component :is="icon" class="size-5" />

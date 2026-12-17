@@ -1,14 +1,11 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import {
-    ArrowLeft,
-    BarChart3,
     TrendingUp,
     ClipboardList,
 } from 'lucide-vue-next';
 import EmptyState from '@/components/EmptyState.vue';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 
 type GradingItem = {
     id: string;
@@ -53,11 +50,11 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'My Classes',
+                title: 'My classes',
                 href: '/my-sections',
             },
             {
-                title: 'My Grades',
+                title: 'My grades',
                 href: '#',
             },
         ],
@@ -82,7 +79,7 @@ return '';
 </script>
 
 <template>
-    <Head :title="`My Grades — ${section.subject.code}`" />
+    <Head :title="`My grades — ${section.subject.code}`" />
 
     <div class="flex min-h-full flex-1 flex-col gap-5 sm:gap-6">
         <!-- ============================================================= -->
@@ -90,43 +87,15 @@ return '';
         <!-- ============================================================= -->
 
         <div class="flex min-w-0 items-start gap-2 sm:gap-3">
-            <Button
-                variant="ghost"
-                size="sm"
-                as-child
-                class="-ml-2 mt-0.5 shrink-0"
-            >
-                <Link :href="`/my-sections/${section.id}`">
-                    <ArrowLeft class="h-4 w-4" />
-                    <span class="sr-only">Back</span>
-                </Link>
-            </Button>
 
             <div class="min-w-0 flex-1">
                 <div class="flex min-w-0 items-center gap-2">
-                    <BarChart3
-                        class="h-5 w-5 shrink-0 text-primary"
-                    />
-
                     <h1
-                        class="truncate text-lg font-semibold sm:text-xl"
+                        class="text-xl font-semibold sm:text-2xl"
                     >
-                        My Grades
+                        My grades
                     </h1>
                 </div>
-
-                <p
-                    class="mt-1 break-words text-xs text-muted-foreground sm:text-sm"
-                >
-                    <span class="font-medium text-foreground">
-                        {{ section.subject.code }}
-                    </span>
-                    ·
-                    {{ section.name }}
-                    ·
-                    {{ section.semester.name }}
-                    {{ section.semester.school_year }}
-                </p>
             </div>
         </div>
 
@@ -147,7 +116,7 @@ return '';
                     <p
                         class="text-xs font-medium uppercase tracking-wide text-muted-foreground"
                     >
-                        Overall Score
+                        Overall score
                     </p>
 
                     <div class="mt-1 flex items-end gap-2">
@@ -169,7 +138,7 @@ return '';
                     <p
                         class="text-xs font-medium uppercase tracking-wide text-muted-foreground"
                     >
-                        Final Grade
+                        Final grade
                     </p>
 
                     <div
@@ -378,7 +347,7 @@ return '';
                     v-if="comp.earned !== null"
                     class="flex flex-col gap-1 border-t bg-muted/20 px-4 py-2.5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                 >
-                    <span>Total Earned</span>
+                    <span>Total earned</span>
 
                     <span class="font-medium text-foreground">
                         {{ comp.earned }} / {{ comp.total }}

@@ -20,10 +20,10 @@ useLandingReveal(section);
     <section
         ref="section"
         id="get-started"
-        class="brand-gradient scroll-mt-20 py-16 sm:py-20"
+        class="scroll-mt-16 px-4 py-10 sm:px-6 sm:py-14 lg:px-8"
     >
         <div
-            class="landing-reveal mx-auto max-w-3xl px-4 text-center sm:px-6"
+            class="landing-reveal brand-gradient mx-auto max-w-7xl rounded-[2rem] px-6 py-14 text-center sm:py-20"
             data-landing-reveal
         >
             <div
@@ -42,7 +42,7 @@ useLandingReveal(section);
             </p>
             <Button
                 size="lg"
-                class="brand-cta-surface mt-7 font-semibold shadow-md"
+                class="brand-cta-surface mt-7 rounded-full px-6 font-semibold shadow-md"
                 as-child
             >
                 <Link :href="props.user ? props.dashboardUrl : login()"

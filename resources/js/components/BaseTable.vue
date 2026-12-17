@@ -39,6 +39,8 @@ const props = withDefaults(
         caption?: string;
         /** Extra classes for the <table>, e.g. a min-width for wide data. */
         tableClass?: string;
+        /** Column shown as the heading of each row on phones. Default: the first. */
+        titleKey?: string;
         rowKey?: string | ((row: any, index: number) => string | number);
         rowClass?: (row: any, index: number) => RowClass;
     }>(),
@@ -49,6 +51,23 @@ const props = withDefaults(
         showPagination: true,
         loading: false,
     },
+);
+
+const titleColumn = computed(
+    () =>
+        props.columns.find((column) => column.key === props.titleKey) ??
+        props.columns[0],
+);
+
+const detailColumns = computed(() =>
+    props.columns.filter(
+        (column) =>
+            column.key !== titleColumn.value.key && column.key !== 'actions',
+    ),
+);
+
+const hasActions = computed(() =>
+    props.columns.some((column) => column.key === 'actions'),
 );
 
 const alignClass: Record<string, string> = {
@@ -304,10 +323,10 @@ function changePerPage(value: string) {
         </div>
 
         <!-- =========================================================
-             MOBILE CARDS (optional): replaces the table below 640px
+             PHONE ROWS: replace the table below 640px, so nothing has
+             to be scrolled sideways. A page can draw its own.
         ========================================================== -->
         <div
-            v-if="$slots['mobile-card']"
             class="relative sm:hidden print:hidden"
             :aria-busy="loading"
         >
@@ -334,7 +353,47 @@ function changePerPage(value: string) {
                     class="px-4 py-3"
                     :class="rowClass?.(row, rowIndex)"
                 >
-                    <slot name="mobile-card" :row="row" :index="rowIndex" />
+                    <slot name="mobile-card" :row="row" :index="rowIndex">
+                        <div class="min-w-0 text-base font-medium break-words">
+                            <slot
+                                :name="`cell-${titleColumn.key}`"
+                                :row="row"
+                                :value="row[titleColumn.key]"
+                                :index="rowIndex"
+                            >
+                                {{ row[titleColumn.key] }}
+                            </slot>
+                        </div>
+                        <dl class="mt-1.5 grid gap-1 text-sm">
+                            <div
+                                v-for="column in detailColumns"
+                                :key="column.key"
+                                class="flex items-start justify-between gap-4"
+                            >
+                                <dt class="shrink-0 text-muted-foreground">
+                                    {{ column.label }}
+                                </dt>
+                                <dd class="min-w-0 text-right break-words">
+                                    <slot
+                                        :name="`cell-${column.key}`"
+                                        :row="row"
+                                        :value="row[column.key]"
+                                        :index="rowIndex"
+                                    >
+                                        {{ row[column.key] }}
+                                    </slot>
+                                </dd>
+                            </div>
+                        </dl>
+                        <div v-if="hasActions" class="mt-2 text-right">
+                            <slot
+                                name="cell-actions"
+                                :row="row"
+                                :value="undefined"
+                                :index="rowIndex"
+                            />
+                        </div>
+                    </slot>
                 </li>
             </ul>
 
@@ -349,8 +408,7 @@ function changePerPage(value: string) {
              TABLE
         ========================================================== -->
         <div
-            class="relative overflow-x-auto print:block print:overflow-visible"
-            :class="{ 'hidden sm:block': $slots['mobile-card'] }"
+            class="relative hidden overflow-x-auto sm:block print:block print:overflow-visible"
         >
             <!-- Loading overlay -->
             <div
@@ -382,7 +440,7 @@ function changePerPage(value: string) {
                 </caption>
 
                 <!-- Header -->
-                <thead class="border-b bg-muted/40">
+                <thead class="border-b bg-muted/60">
                     <tr>
                         <th
                             v-for="column in columns"

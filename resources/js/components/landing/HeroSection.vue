@@ -22,7 +22,7 @@ const props = defineProps<{
         />
 
         <div
-            class="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1.1fr_.9fr] lg:px-8 lg:py-28"
+            class="mx-auto grid max-w-7xl items-center gap-12 px-4 pt-32 pb-16 sm:px-6 sm:pt-40 sm:pb-24 lg:grid-cols-[1.1fr_.9fr] lg:px-8 lg:pb-28"
         >
             <div>
                 <div
@@ -55,7 +55,7 @@ const props = defineProps<{
                     <template v-if="!props.user">
                         <Button
                             size="lg"
-                            class="brand-gradient brand-cta-text border-0 font-semibold shadow-lg"
+                            class="brand-gradient brand-cta-text rounded-full border-0 px-6 font-semibold shadow-lg"
                             as-child
                         >
                             <Link :href="login()"
@@ -66,6 +66,7 @@ const props = defineProps<{
                             v-if="props.canRegister"
                             variant="outline"
                             size="lg"
+                            class="rounded-full bg-background/70 px-6"
                             as-child
                         >
                             <Link :href="register()">Create an account</Link>
@@ -74,7 +75,7 @@ const props = defineProps<{
                     <Button
                         v-else
                         size="lg"
-                        class="brand-gradient brand-cta-text border-0 font-semibold shadow-lg"
+                        class="brand-gradient brand-cta-text rounded-full border-0 px-6 font-semibold shadow-lg"
                         as-child
                     >
                         <Link :href="props.dashboardUrl"
@@ -121,7 +122,7 @@ const props = defineProps<{
                                     Faculty workspace
                                 </p>
                                 <span
-                                    class="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+                                    class="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
                                     >Demo Preview</span
                                 >
                             </div>

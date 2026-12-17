@@ -18,7 +18,7 @@ type ProcessingRun = { status: 'pending' | 'processing' | 'completed' | 'failed'
 type ApiResponse<T> = { success: boolean; message: string; data: T };
 
 const props = defineProps<{ assignmentId: string }>();
-defineOptions({ layout: { breadcrumbs: [{ title: 'Assignments', href: '/sections' }, { title: 'Plagiarism Report', href: '#' }] } });
+defineOptions({ layout: { breadcrumbs: [{ title: 'Assignments', href: '/sections' }, { title: 'Plagiarism report', href: '#' }] } });
 
 const assignment = ref<Assignment | null>(null);
 const reports = ref<Report[]>([]);
@@ -45,7 +45,7 @@ function endpoint(action: string): string {
 }
 
 function scoreColor(score: number): string {
-    return score >= 70 ? 'text-red-600' : score >= 40 ? 'text-orange-500' : 'text-green-600';
+    return score >= 70 ? 'text-destructive' : score >= 40 ? 'text-warning' : 'text-success';
 }
 
 function formatDate(value: string | null): string {
@@ -120,18 +120,18 @@ onMounted(refresh);
 </script>
 
 <template>
-    <Head :title="'Plagiarism Report — ' + (assignment?.title ?? 'Assignment')" />
+    <Head :title="'Plagiarism report — ' + (assignment?.title ?? 'Assignment')" />
     <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
         <SectionBackLink
             class="-mb-3"
             :href="`/assignments/${props.assignmentId}`"
-            label="Back to Assignment"
+            label="Back to assignment"
         />
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="flex items-start gap-3">
 
                 <div>
-                    <h1 class="text-xl font-semibold">Plagiarism analysis</h1>
+                    <h1 class="text-xl font-semibold sm:text-2xl">Plagiarism analysis</h1>
                     <p class="text-sm text-muted-foreground">{{ assignment?.title ?? 'Loading assignment…' }}<template v-if="assignment?.section?.subject"> · {{ assignment.section.subject.code }}</template></p>
                 </div>
             </div>
@@ -143,11 +143,11 @@ onMounted(refresh);
                 <div class="space-y-1">
                     <div class="flex flex-wrap items-center gap-2"><h2 class="font-semibold">Pairwise processing</h2><Badge v-if="processing" variant="outline" class="capitalize">{{ processing.status }}</Badge><Badge v-if="processing?.published_at" variant="default">Published</Badge></div>
                     <p class="text-sm text-muted-foreground"><template v-if="processing">{{ processing.completed_pairs }} of {{ processing.total_pairs }} comparisons completed; {{ processing.remaining_pairs }} remaining.</template><template v-else>Start an analysis to create a bounded, resumable comparison run.</template></p>
-                    <p v-if="processing?.error_code" :class="processing.status === 'failed' ? 'text-sm text-destructive' : 'text-sm text-amber-600'">{{ processing.status === 'failed' ? 'Processing failed' : 'Processing paused' }}: {{ processing.error_code }}.</p>
+                    <p v-if="processing?.error_code" :class="processing.status === 'failed' ? 'text-sm text-destructive' : 'text-sm text-warning'">{{ processing.status === 'failed' ? 'Processing failed' : 'Processing paused' }}: {{ processing.error_code }}.</p>
                     <p v-if="processing?.next_eligible_at" class="text-xs text-muted-foreground">Next eligible processing time: {{ formatDate(processing.next_eligible_at) }}</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <Button v-if="canStartNewAnalysis" size="sm" :disabled="busy" @click="runAction('start')"><BarChart2 class="mr-1.5 h-4 w-4" />{{ processing ? 'Start New Analysis' : 'Start analysis' }}</Button>
+                    <Button v-if="canStartNewAnalysis" size="sm" :disabled="busy" @click="runAction('start')"><BarChart2 class="mr-1.5 h-4 w-4" />{{ processing ? 'Start New analysis' : 'Start analysis' }}</Button>
                     <Button v-if="processing?.can_continue" size="sm" :disabled="busy" @click="runAction('next')"><Play class="mr-1.5 h-4 w-4" />Process next pair</Button>
                     <Button v-if="canRetry" variant="outline" size="sm" :disabled="busy" @click="runAction('retry')"><RefreshCw class="mr-1.5 h-4 w-4" />Resume</Button>
                     <Button v-if="canCancel" variant="outline" size="sm" :disabled="busy" @click="runAction('cancel')"><XCircle class="mr-1.5 h-4 w-4" />Cancel</Button>
@@ -162,10 +162,10 @@ onMounted(refresh);
             </div>
         </div>
 
-        <div class="flex flex-wrap gap-4 text-xs text-muted-foreground"><span class="flex items-center gap-1.5"><span class="inline-block h-2.5 w-2.5 rounded-full bg-red-500" /> ≥70% Flagged</span><span class="flex items-center gap-1.5"><span class="inline-block h-2.5 w-2.5 rounded-full bg-orange-400" /> 40–69% Review</span><span class="flex items-center gap-1.5"><span class="inline-block h-2.5 w-2.5 rounded-full bg-green-500" /> &lt;40% OK</span></div>
+        <div class="flex flex-wrap gap-4 text-xs text-muted-foreground"><span class="flex items-center gap-1.5"><span class="inline-block h-2.5 w-2.5 rounded-full bg-destructive/100" /> ≥70% Flagged</span><span class="flex items-center gap-1.5"><span class="inline-block h-2.5 w-2.5 rounded-full bg-warning" /> 40–69% Review</span><span class="flex items-center gap-1.5"><span class="inline-block h-2.5 w-2.5 rounded-full bg-success/100" /> &lt;40% OK</span></div>
         <div
             v-if="!loading && reports.some((report) => report.flagged)"
-            class="flex items-center gap-2 text-sm font-semibold text-red-600"
+            class="flex items-center gap-2 text-sm font-semibold text-destructive"
         >
             <AlertTriangle class="h-4 w-4" />{{
                 reports.filter((report) => report.flagged).length
@@ -182,7 +182,7 @@ onMounted(refresh);
             table-class="min-w-[680px]"
             :row-class="
                 (report: Report) =>
-                    report.flagged ? 'bg-red-50/40 dark:bg-red-950/10' : ''
+                    report.flagged ? 'bg-destructive/5' : ''
             "
         >
             <template #empty>

@@ -60,7 +60,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Sections', href: '/sections' },
-            { title: 'Class Record', href: '#' },
+            { title: 'Class record', href: '#' },
             { title: 'Transmutation', href: '#' },
         ],
     },
@@ -296,33 +296,24 @@ async function resetScale() {
     />
 
     <div
-        class="flex h-full max-w-2xl flex-1 flex-col gap-6 p-4"
+        class="flex h-full flex-1 flex-col gap-6 p-4 lg:max-w-4xl lg:p-6"
     >
         <!-- Header -->
         <SectionBackLink
             class="-mb-3"
             :href="`/sections/${props.sectionId}/class-record`"
-            label="Back to Class Record"
+            label="Back to class record"
         />
         <div class="flex items-start gap-3">
 
 
             <div>
-                <h1 class="text-xl font-semibold">
-                    Transmutation Scale
+                <h1 class="text-xl font-semibold sm:text-2xl">
+                    Transmutation scale
                 </h1>
 
                 <p
-                    v-if="section"
-                    class="text-sm text-muted-foreground"
-                >
-                    {{ section.subject?.code ?? '' }}
-                    ·
-                    {{ section.name }}
-                </p>
-
-                <p
-                    v-else
+                    v-if="!section"
                     class="text-sm text-muted-foreground"
                 >
                     Loading section...
@@ -350,7 +341,7 @@ async function resetScale() {
                     <RefreshCw
                         class="mr-1.5 h-4 w-4"
                     />
-                    Load Philippine Default
+                    Load Philippine default
                 </Button>
 
                 <Button
@@ -359,7 +350,7 @@ async function resetScale() {
                     :disabled="processing"
                     @click="applyDefault"
                 >
-                    Apply Default to DB
+                    Save default scale
                 </Button>
 
                 <Button
@@ -370,7 +361,7 @@ async function resetScale() {
                     :disabled="processing"
                     @click="resetScale"
                 >
-                    Reset to Default
+                    Reset to default
                 </Button>
             </div>
 
@@ -503,7 +494,7 @@ async function resetScale() {
                     <Plus
                         class="mr-1.5 h-4 w-4"
                     />
-                    Add Row
+                    Add row
                 </Button>
 
                 <Button
@@ -513,7 +504,7 @@ async function resetScale() {
                     {{
                         processing
                             ? 'Saving...'
-                            : 'Save Scale'
+                            : 'Save scale'
                     }}
                 </Button>
             </div>
@@ -523,7 +514,7 @@ async function resetScale() {
                 class="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground"
             >
                 <strong>
-                    Default Philippine Grading Scale
+                    Default Philippine grading scale
                 </strong>
                 — 97–100 = 1.00 (Excellent) ...
                 75 = 3.00 (Passing) ... &lt;75 = 5.00

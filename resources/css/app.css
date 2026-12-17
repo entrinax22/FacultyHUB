@@ -256,18 +256,19 @@
     --chart-4: hsl(43 74% 66%);
     --chart-5: hsl(27 87% 67%);
     --radius: 0.6rem;
-    --sidebar-background: hsl(142 22% 14%);
-    --sidebar-foreground: hsl(80 30% 88%);
-    --sidebar-primary: hsl(74 60% 80%);
-    --sidebar-primary-foreground: hsl(142 30% 12%);
-    --sidebar-accent: hsl(142 20% 22%);
-    --sidebar-accent-foreground: hsl(80 30% 90%);
-    --sidebar-border: hsl(142 20% 20%);
-    --sidebar-ring: hsl(142 19% 57%);
-    --sidebar: hsl(142 22% 14%);
+    --sidebar-background: hsl(90 22% 94%);
+    --sidebar-foreground: hsl(142 25% 14%);
+    --sidebar-primary: hsl(142 30% 32%);
+    --sidebar-primary-foreground: hsl(0 0% 100%);
+    --sidebar-accent: hsl(82 46% 84%);
+    --sidebar-accent-foreground: hsl(142 30% 14%);
+    --sidebar-border: hsl(88 16% 85%);
+    --sidebar-ring: hsl(142 30% 32%);
+    --sidebar: hsl(90 22% 94%);
 }
 
 .dark {
+    color-scheme: dark;
     --background: hsl(142 20% 6%);
     --foreground: hsl(80 20% 95%);
     --card: hsl(142 18% 9%);
@@ -279,7 +280,7 @@
     --secondary: hsl(142 15% 16%);
     --secondary-foreground: hsl(80 20% 90%);
     --muted: hsl(142 15% 14%);
-    --muted-foreground: hsl(80 10% 60%);
+    --muted-foreground: hsl(80 10% 66%);
     --accent: hsl(74 45% 28%);
     --accent-foreground: hsl(74 74% 90%);
     --destructive: hsl(0 75% 68%);
@@ -298,15 +299,166 @@
     --chart-3: hsl(142 30% 45%);
     --chart-4: hsl(43 74% 66%);
     --chart-5: hsl(27 87% 67%);
-    --sidebar-background: hsl(142 25% 8%);
+    --sidebar-background: hsl(142 22% 8%);
     --sidebar-foreground: hsl(80 25% 85%);
     --sidebar-primary: hsl(74 60% 75%);
     --sidebar-primary-foreground: hsl(142 30% 10%);
-    --sidebar-accent: hsl(142 22% 14%);
-    --sidebar-accent-foreground: hsl(80 25% 88%);
-    --sidebar-border: hsl(142 20% 14%);
-    --sidebar-ring: hsl(142 22% 55%);
-    --sidebar: hsl(142 25% 8%);
+    --sidebar-accent: hsl(142 20% 17%);
+    --sidebar-accent-foreground: hsl(80 25% 92%);
+    --sidebar-border: hsl(142 18% 15%);
+    --sidebar-ring: hsl(142 22% 60%);
+    --sidebar: hsl(142 22% 8%);
+}
+
+/* The soft sage-to-lime wash from the landing page, for home page banners. */
+.home-banner {
+    background:
+        radial-gradient(circle at 100% 0%, hsl(74 74% 80% / 0.75), transparent 55%),
+        linear-gradient(120deg, hsl(142 24% 85%), hsl(82 40% 90%));
+}
+
+.dark .home-banner {
+    background:
+        radial-gradient(circle at 100% 0%, hsl(74 45% 30% / 0.5), transparent 55%),
+        linear-gradient(120deg, hsl(142 24% 16%), hsl(142 20% 11%));
+}
+
+/*
+ * The landing page's floating bar. Always dark, like a phone's island, and it
+ * draws in once the page scrolls.
+ */
+.island {
+    max-width: 60rem;
+    border-radius: 1.75rem;
+    background: hsl(142 28% 8%);
+    color: hsl(80 25% 95%);
+    box-shadow:
+        0 0 0 1px hsl(80 30% 90% / 0.1),
+        0 12px 32px -8px hsl(142 30% 8% / 0.45);
+    transition: max-width 0.45s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+.dark .island {
+    background: hsl(142 18% 16%);
+    box-shadow:
+        0 0 0 1px hsl(80 30% 90% / 0.16),
+        0 12px 32px -4px hsl(0 0% 0% / 0.6);
+}
+
+.island[data-compact='true'] {
+    max-width: 48rem;
+}
+
+.island-link {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    border-radius: 999px;
+    padding-inline: 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    outline: none;
+}
+
+.island-link:hover {
+    background: hsl(80 30% 90% / 0.12);
+}
+
+.island-link:focus-visible,
+.island-button:focus-visible {
+    box-shadow: 0 0 0 2px hsl(74 74% 80%);
+}
+
+.island-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+        grid-template-rows 0.35s cubic-bezier(0.3, 1.1, 0.5, 1),
+        visibility 0.35s;
+}
+
+.island-panel[data-open='true'] {
+    grid-template-rows: 1fr;
+    visibility: visible;
+}
+
+/*
+ * Class notebooks: every class has one cover colour, used on its card, in the
+ * sidebar and across the top of all its pages. White text passes AA on each.
+ */
+.cover-0 { --cover: hsl(212 62% 38%); }
+.cover-1 { --cover: hsl(355 54% 43%); }
+.cover-2 { --cover: hsl(184 76% 25%); }
+.cover-3 { --cover: hsl(285 36% 41%); }
+.cover-4 { --cover: hsl(30 88% 32%); }
+.cover-5 { --cover: hsl(242 40% 47%); }
+.cover-6 { --cover: hsl(330 50% 41%); }
+.cover-7 { --cover: hsl(204 18% 34%); }
+
+/* A bound edge down the left, like a real cover. */
+.notebook-cover {
+    color: hsl(0 0% 100%);
+    background: linear-gradient(
+        to right,
+        color-mix(in oklab, var(--cover), black 32%) 1rem,
+        var(--cover) 1rem
+    );
+}
+
+.notebook-swatch {
+    border-radius: 2px;
+    background: linear-gradient(
+        to right,
+        color-mix(in oklab, var(--cover), black 32%) 28%,
+        var(--cover) 28%
+    );
+}
+
+/* The paper label stuck on the cover: name on top, subject on the ruled line. */
+.notebook-label {
+    padding: 0.625rem 0.875rem 0.5rem;
+    border-radius: 3px;
+    background: hsl(0 0% 100%);
+    color: hsl(150 22% 12%);
+}
+
+.notebook-rule {
+    margin-top: 0.375rem;
+    padding-top: 0.375rem;
+    border-top: 1px solid var(--cover);
+}
+
+.notebook-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.notebook-tab {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    padding-inline: 1rem;
+    border-radius: 0.5rem 0.5rem 0 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    background: hsl(0 0% 0% / 0.2);
+    outline: none;
+}
+
+.notebook-tab:hover {
+    background: hsl(0 0% 0% / 0.34);
+}
+
+.notebook-tab[aria-current],
+.notebook-tab[aria-selected='true'] {
+    background: var(--background);
+    color: var(--foreground);
+}
+
+.notebook-tab:focus-visible {
+    box-shadow: inset 0 0 0 3px currentColor;
 }
 
 /*

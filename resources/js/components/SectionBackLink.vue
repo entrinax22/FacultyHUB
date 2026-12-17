@@ -12,10 +12,10 @@ defineProps<{
 
 <template>
     <Button
-        variant="outline"
+        variant="ghost"
         size="sm"
         as-child
-        class="min-h-10 w-fit shrink-0"
+        class="-ml-2 min-h-10 w-fit shrink-0"
     >
         <Link :href="href">
             <ArrowLeft class="mr-1.5 size-4" aria-hidden="true" />

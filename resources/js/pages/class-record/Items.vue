@@ -89,7 +89,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Sections', href: '/sections' },
-            { title: 'Class Record', href: '#' },
+            { title: 'Class record', href: '#' },
             { title: 'Items', href: '#' },
         ],
     },
@@ -396,7 +396,7 @@ const itemsByComponent = computed<Record<string, Item[]>>(() => {
 
 const periodColor: Record<string, string> = {
     midterm:
-        'border-blue-300 bg-blue-50/50 dark:bg-blue-950/20',
+        'border-info/30 bg-info/5',
 
     finals:
         'border-purple-300 bg-purple-50/50 dark:bg-purple-950/20',
@@ -404,7 +404,7 @@ const periodColor: Record<string, string> = {
 
 const periodBadge: Record<string, string> = {
     midterm:
-        'text-blue-700 border-blue-300',
+        'text-info border-info/30',
 
     finals:
         'text-purple-700 border-purple-300',
@@ -485,7 +485,7 @@ function presetsFor(
         :title="
             section
                 ? `Items — ${section.name}`
-                : 'Assessment Items'
+                : 'Assessment items'
         "
     />
 
@@ -495,24 +495,22 @@ function presetsFor(
         <SectionBackLink
             class="-mb-3"
             :href="`/sections/${props.sectionId}/class-record`"
-            label="Back to Class Record"
+            label="Back to class record"
         />
         <div class="flex flex-wrap items-start gap-3">
 
 
 
             <div class="flex-1">
-                <h1 class="text-xl font-semibold">
-                    Assessment Items
+                <h1 class="text-xl font-semibold sm:text-2xl">
+                    Assessment items
                 </h1>
 
                 <p
                     v-if="section"
                     class="text-sm text-muted-foreground"
                 >
-                    {{ section.subject.code }} ·
-                    {{ section.name }}
-                    — Add quizzes, activities, exams, etc. under
+                    Add quizzes, activities, exams, etc. under
                     each component.
                 </p>
 
@@ -537,7 +535,7 @@ function presetsFor(
                     <ClipboardList
                         class="mr-1.5 h-3.5 w-3.5"
                     />
-                    Class Record
+                    Class record
                 </Link>
             </Button>
         </div>
@@ -572,7 +570,7 @@ function presetsFor(
                             `/sections/${props.sectionId}/components`
                         "
                     >
-                        Set Up Components
+                        Set up components
                     </Link>
                 </Button>
             </div>
@@ -658,7 +656,7 @@ function presetsFor(
                                             (i) => !i.is_enabled,
                                         )
                                     "
-                                    class="ml-1 text-orange-500"
+                                    class="ml-1 text-warning"
                                 >
                                     ·
                                     {{
@@ -754,7 +752,7 @@ function presetsFor(
                                     <Badge
                                         v-if="item.assignment_id"
                                         variant="outline"
-                                        class="shrink-0 gap-1 border-sky-300 text-xs text-sky-600"
+                                        class="shrink-0 gap-1 border-info/30 text-xs text-info"
                                         title="Auto-created from assignment"
                                     >
                                         <Link2
@@ -770,7 +768,7 @@ function presetsFor(
                                     class="shrink-0 cursor-pointer select-none text-xs"
                                     :class="
                                         item.is_enabled
-                                            ? 'border-green-300 text-green-600 hover:bg-green-50'
+                                            ? 'border-success/30 text-success hover:bg-success/10'
                                             : 'text-muted-foreground hover:bg-muted/50'
                                     "
                                     :title="
@@ -845,6 +843,7 @@ function presetsFor(
                                     getAdd(comp.id).name
                                 "
                                 class="h-8 flex-1 text-sm"
+                                :aria-label="`New item name for ${comp.name}`"
                                 :placeholder="
                                     `New item for ${comp.name} (e.g. Quiz 1)`
                                 "
@@ -860,6 +859,7 @@ function presetsFor(
                                 type="number"
                                 min="1"
                                 class="h-8 w-20 text-center text-sm"
+                                aria-label="Highest score"
                                 placeholder="Max"
                                 @keydown.enter="
                                     addItem(comp)

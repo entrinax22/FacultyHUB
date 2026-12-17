@@ -19,7 +19,6 @@ import StatusPill from '@/components/assignments/StatusPill.vue';
 import BaseTable from '@/components/BaseTable.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
-import SectionBackLink from '@/components/SectionBackLink.vue';
 import CopyAssignmentDialog from '@/components/sections/CopyAssignmentDialog.vue';
 import SectionStandings from '@/components/SectionStandings.vue';
 import type { StandingRow } from '@/components/SectionStandings.vue';
@@ -139,11 +138,11 @@ function dueTextClass(date: string | null): string {
     const tone = dueInfo(date).tone;
 
     if (tone === 'danger') {
-        return 'font-medium text-red-600 dark:text-red-400';
+        return 'font-medium text-destructive';
     }
 
     return tone === 'warning'
-        ? 'text-amber-700 dark:text-amber-300'
+        ? 'text-warning'
         : 'text-muted-foreground';
 }
 
@@ -302,15 +301,9 @@ onMounted(() => {
     <Head :title="`Assignments — ${section.name}`" />
 
     <div class="flex h-full flex-1 flex-col gap-5 p-3 sm:p-4 lg:p-6">
-        <SectionBackLink
-            class="-mb-2"
-            :href="`/sections/show/${section.id}`"
-            label="Back to Section"
-        />
 
         <PageHeader
             title="Assignments"
-            :description="`${section.subject.code} · ${section.name} · ${section.semester.name} ${section.semester.school_year}`"
         >
             <template #actions>
                 <Button as-child>

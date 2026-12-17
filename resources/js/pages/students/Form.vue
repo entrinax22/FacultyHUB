@@ -119,8 +119,8 @@ async function submit() {
     <Head
         :title="
             isEdit
-                ? 'Edit Student'
-                : 'Add Student'
+                ? 'Edit student'
+                : 'Add student'
         "
     />
 
@@ -130,10 +130,10 @@ async function submit() {
         <SectionBackLink
             class="-mb-3"
             :href="studentBackHref"
-            :label="sectionContextId ? 'Back to Student' : 'Back to Students'"
+            :label="sectionContextId ? 'Back to student' : 'Back to students'"
         />
         <PageHeader
-            :title="isEdit ? 'Edit Student' : 'Add Student'"
+            :title="isEdit ? 'Edit student' : 'Add student'"
             :description="
                 isEdit ? 'Update student information' : 'Register a new student'
             "
@@ -149,7 +149,7 @@ async function submit() {
             <!-- Student Number -->
             <FormField
                 id="student_no"
-                label="Student Number"
+                label="Student number"
                 :error="errors.student_no"
                 required
                 v-slot="{ id, describedBy }"
@@ -171,7 +171,7 @@ async function submit() {
 
                 <FormField
                     id="first_name"
-                    label="First Name"
+                    label="First name"
                     :error="errors.first_name"
                     required
                     v-slot="{ id, describedBy }"
@@ -190,7 +190,7 @@ async function submit() {
 
                 <FormField
                     id="last_name"
-                    label="Last Name"
+                    label="Last name"
                     :error="errors.last_name"
                     required
                     v-slot="{ id, describedBy }"
@@ -212,7 +212,7 @@ async function submit() {
             <!-- Email -->
             <FormField
                 id="email"
-                label="Email Address"
+                label="Email address"
                 :error="errors.email"
                 required
                 v-slot="{ id, describedBy }"
@@ -256,7 +256,7 @@ async function submit() {
                 <!-- Year Level -->
                 <FormField
                     id="year-level"
-                    label="Year Level"
+                    label="Year level"
                     :error="errors.year_level"
                     v-slot="{ id, describedBy }"
                 >
@@ -312,8 +312,8 @@ async function submit() {
                         processing
                             ? 'Saving...'
                             : isEdit
-                                ? 'Update Student'
-                                : 'Add Student'
+                                ? 'Update student'
+                                : 'Add student'
                     }}
                 </Button>
 

@@ -4,12 +4,15 @@ import {
     BookOpen,
     ChevronDown,
     ChevronRight,
+    CircleUserRound,
     Compass,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 import AppLogo from '@/components/AppLogo.vue';
+import ClassHeader from '@/components/ClassHeader.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import MobileTabBar from '@/components/MobileTabBar.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import {
     DropdownMenu,
@@ -18,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Toaster } from '@/components/ui/sonner';
 import UserMenuContent from '@/components/UserMenuContent.vue';
+import { useCurrentClass } from '@/composables/useCurrentClass';
 import { focusMode } from '@/composables/useFocusMode';
 
 import type { BreadcrumbItem } from '@/types';
@@ -32,6 +36,7 @@ withDefaults(
 );
 
 const page = usePage();
+const { currentClass } = useCurrentClass();
 const user = computed(() => page.props.auth.user);
 const needsVerification = computed(
     () => page.props.auth.needs_email_verification,
@@ -39,19 +44,41 @@ const needsVerification = computed(
 const currentPath = computed(() => page.url.split('?')[0] ?? '');
 const inMyClasses = computed(
     () =>
-        currentPath.value.startsWith('/my-sections') &&
-        !currentPath.value.startsWith('/my-sections/browse'),
+        currentClass.value !== null ||
+        (currentPath.value.startsWith('/my-sections') &&
+            !currentPath.value.startsWith('/my-sections/browse')),
 );
 const inBrowse = computed(() =>
     currentPath.value.startsWith('/my-sections/browse'),
 );
+
+const tabs = computed(() => [
+    {
+        title: 'My classes',
+        href: '/my-sections',
+        icon: BookOpen,
+        active: inMyClasses.value,
+    },
+    {
+        title: 'Browse classes',
+        href: '/my-sections/browse',
+        icon: Compass,
+        active: inBrowse.value,
+    },
+    {
+        title: 'Profile',
+        href: '/settings/profile',
+        icon: CircleUserRound,
+        active: currentPath.value.startsWith('/settings'),
+    },
+]);
 </script>
 
 <template>
     <div class="min-h-screen bg-background text-foreground">
         <header v-if="!focusMode" class="bg-sidebar text-sidebar-foreground">
             <div
-                class="mx-auto flex h-[72px] max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
+                class="mx-auto flex h-16 max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
             >
                 <Link
                     href="/my-sections"
@@ -98,7 +125,7 @@ const inBrowse = computed(() =>
 
         <nav
             v-if="!focusMode"
-            class="border-b border-border bg-card"
+            class="hidden border-b border-border bg-card md:block"
             aria-label="Student navigation"
         >
             <div
@@ -133,15 +160,22 @@ const inBrowse = computed(() =>
             </div>
         </nav>
 
+        <div
+            v-if="!focusMode && currentClass"
+            class="mx-auto w-full max-w-screen-2xl sm:px-6 sm:pt-5 lg:px-8"
+        >
+            <ClassHeader class="sm:rounded-t-lg" />
+        </div>
+
         <main
             :class="
                 focusMode
                     ? 'w-full'
-                    : 'mx-auto w-full max-w-screen-2xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8'
+                    : 'mx-auto w-full max-w-screen-2xl px-4 pt-5 pb-24 sm:px-6 sm:pt-7 md:pb-7 lg:px-8'
             "
         >
             <nav
-                v-if="!focusMode && breadcrumbs.length > 1"
+                v-if="!focusMode && !currentClass && breadcrumbs.length > 1"
                 class="mb-5"
                 aria-label="Breadcrumb"
             >
@@ -186,6 +220,11 @@ const inBrowse = computed(() =>
             <slot />
         </main>
 
+        <MobileTabBar
+            v-if="!focusMode"
+            :tabs="tabs"
+            label="Student pages"
+        />
         <Toaster />
         <ConfirmDialog />
     </div>

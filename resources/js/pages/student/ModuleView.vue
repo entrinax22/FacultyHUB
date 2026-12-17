@@ -54,7 +54,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'My Classes',
+                title: 'My classes',
                 href: '/my-sections',
             },
             {
@@ -140,7 +140,7 @@ async function markAsRead() {
                             <Badge
                                 v-if="marked"
                                 variant="outline"
-                                class="shrink-0 border-green-200 text-green-600"
+                                class="shrink-0 border-success/30 text-success"
                             >
                                 <CheckCircle
                                     class="mr-1 h-3 w-3 shrink-0"

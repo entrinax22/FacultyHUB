@@ -125,14 +125,14 @@ async function submit() {
     <Head
         :title="
             semester
-                ? 'Edit Semester'
-                : 'New Semester'
+                ? 'Edit semester'
+                : 'New semester'
         "
     />
 
     <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
         <PageHeader
-            :title="semester ? 'Edit Semester' : 'New Semester'"
+            :title="semester ? 'Edit semester' : 'New semester'"
             :description="
                 semester
                     ? 'Update semester details'
@@ -149,7 +149,7 @@ async function submit() {
             <!-- Semester Name -->
             <FormField
                 id="name"
-                label="Semester Name"
+                label="Semester name"
                 :error="errors.name"
                 required
                 v-slot="{ id, describedBy }"
@@ -183,7 +183,7 @@ async function submit() {
             <!-- School Year -->
             <FormField
                 id="school_year"
-                label="School Year"
+                label="School year"
                 :error="errors.school_year"
                 required
                 v-slot="{ id, describedBy }"
@@ -203,7 +203,7 @@ async function submit() {
             <div class="grid grid-cols-2 gap-4">
                 <FormField
                     id="start_date"
-                    label="Start Date"
+                    label="Start date"
                     :error="errors.start_date"
                     required
                     v-slot="{ id, describedBy }"
@@ -220,7 +220,7 @@ async function submit() {
 
                 <FormField
                     id="end_date"
-                    label="End Date"
+                    label="End date"
                     :error="errors.end_date"
                     required
                     v-slot="{ id, describedBy }"
@@ -248,8 +248,8 @@ async function submit() {
                         processing
                             ? 'Saving...'
                             : semester
-                              ? 'Update Semester'
-                              : 'Create Semester'
+                              ? 'Update semester'
+                              : 'Create semester'
                     }}
                 </Button>
 

@@ -1034,19 +1034,18 @@ function applyPdfDraft(draft: AssignmentDraft) {
 </script>
 
 <template>
-    <Head :title="assignment ? 'Edit Assignment' : 'New Assignment'" />
+    <Head :title="assignment ? 'Edit assignment' : 'New assignment'" />
 
     <div class="flex flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
         <SectionBackLink
             class="-mb-3"
             :href="formBackHref"
             :label="
-                backToAssignment ? 'Back to Assignment' : 'Back to Assignments'
+                backToAssignment ? 'Back to assignment' : 'Back to assignments'
             "
         />
         <PageHeader
-            :title="assignment ? 'Edit Assignment' : 'New Assignment'"
-            :description="section.subject.code + ' · ' + section.name"
+            :title="assignment ? 'Edit assignment' : 'New assignment'"
             :icon="ClipboardList"
         />
 
@@ -1223,13 +1222,13 @@ function applyPdfDraft(draft: AssignmentDraft) {
                                             >Essay</SelectItem
                                         >
                                         <SelectItem value="mcq"
-                                            >Multiple Choice</SelectItem
+                                            >Multiple choice</SelectItem
                                         >
                                         <SelectItem value="code"
-                                            >Code Assignment</SelectItem
+                                            >Code assignment</SelectItem
                                         >
                                         <SelectItem value="mixed"
-                                            >Mixed Assessment</SelectItem
+                                            >Mixed assessment</SelectItem
                                         >
                                     </SelectContent>
                                 </Select>
@@ -1678,7 +1677,7 @@ function applyPdfDraft(draft: AssignmentDraft) {
 
                         <p
                             v-if="structureLocked && form.type === 'mcq'"
-                            class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+                            class="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning"
                             role="status"
                         >
                             Students have already started or submitted this
@@ -1854,7 +1853,7 @@ function applyPdfDraft(draft: AssignmentDraft) {
 
                         <ul
                             v-if="warnings.length"
-                            class="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+                            class="space-y-1 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning"
                         >
                             <li v-for="warning in warnings" :key="warning">
                                 {{ warning }}

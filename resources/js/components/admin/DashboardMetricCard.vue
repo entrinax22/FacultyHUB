@@ -12,7 +12,7 @@ defineProps<{
 </script>
 
 <template>
-    <Card class="min-w-0">
+    <Card class="min-w-0 gap-0 py-0">
         <CardHeader
             class="flex flex-row items-center justify-between gap-3 p-3 pb-1 sm:p-4 sm:pb-1"
         >

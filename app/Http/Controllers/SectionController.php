@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Section;
 use App\Models\Semester;
 use App\Models\Subject;
+use App\Services\CurrentClassService;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -448,6 +449,8 @@ class SectionController extends Controller
                     ),
 
                     'name' => $section->name,
+
+                    'cover' => CurrentClassService::cover($section->id),
 
                     'schedule' => $section->schedule,
 

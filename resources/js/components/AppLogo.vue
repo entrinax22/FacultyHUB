@@ -1,10 +1,6 @@
 <template>
-    <img
-        :src="variant === 'light'
-            ? '/FacultyHUB-LMS%20Logo/facultyhub-horizontal-light.svg'
-            : '/FacultyHUB-LMS%20Logo/facultyhub-horizontal-dark.svg'"
-        alt="FacultyHUB LMS"
-        class="h-9 w-36 shrink-0 object-contain object-left group-data-[collapsible=icon]:hidden"
+    <BrandLogo
+        class-name="h-9 w-36 [&_img]:object-left group-data-[collapsible=icon]:hidden"
     />
     <img
         src="/FacultyHUB-LMS%20Logo/facultyhub-icon.svg"
@@ -14,12 +10,5 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(
-    defineProps<{
-        variant?: 'dark' | 'light';
-    }>(),
-    {
-        variant: 'dark',
-    },
-);
+import BrandLogo from '@/components/BrandLogo.vue';
 </script>

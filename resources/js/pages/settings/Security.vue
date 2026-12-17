@@ -368,7 +368,7 @@ onUnmounted(() => {
         >
             <p
                 v-if="requiresPasswordCode"
-                class="flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-400"
+                class="flex items-center gap-2 text-sm font-medium text-success"
                 role="status"
             >
                 <BadgeCheck class="size-4 shrink-0" aria-hidden="true" />

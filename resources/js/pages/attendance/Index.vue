@@ -14,7 +14,6 @@ import { onMounted, ref } from 'vue';
 import BaseTable from '@/components/BaseTable.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
-import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -319,26 +318,13 @@ onMounted(() => {
     <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
         <!-- Header -->
-        <SectionBackLink
-            class="-mb-3"
-            :href="`/sections/show/${section.id}`"
-            label="Back to Section"
-        />
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
 
                 <div>
-                <h1 class="text-2xl font-semibold">
+                <h1 class="text-xl font-semibold sm:text-2xl">
                     Attendance
                 </h1>
-
-                <p class="text-sm text-muted-foreground">
-                    {{ section.subject?.code ?? '—' }}
-                    ·
-                    {{ section.name }}
-                    ·
-                    {{ section.semester?.name ?? '—' }}
-                </p>
                 </div>
             </div>
 
@@ -358,13 +344,13 @@ onMounted(() => {
                     </Link>
                 </Button>
 
-                <!-- Open Session -->
+                <!-- Open session -->
                 <Button
                     size="sm"
                     @click="showForm = !showForm"
                 >
                     <Plus class="mr-2 h-4 w-4" />
-                    Open Session
+                    Open session
                 </Button>
             </div>
         </div>
@@ -375,7 +361,7 @@ onMounted(() => {
             class="space-y-4 rounded-xl border bg-muted/10 p-4"
         >
             <h2 class="text-sm font-medium">
-                New Attendance Session
+                New attendance session
             </h2>
 
             <div class="flex flex-wrap gap-4">
@@ -434,7 +420,7 @@ onMounted(() => {
                     {{
                         submitting
                             ? 'Opening...'
-                            : 'Open Session'
+                            : 'Open session'
                     }}
                 </Button>
 
@@ -491,7 +477,7 @@ onMounted(() => {
                 </div>
 
                 <div class="rounded-xl border p-3 text-center">
-                    <p class="text-2xl font-bold text-green-600">
+                    <p class="text-2xl font-bold text-success">
                         {{ averageAttendance() }}%
                     </p>
 
@@ -530,19 +516,19 @@ onMounted(() => {
                 </template>
 
                 <template #cell-present_count="{ row }">
-                    <span class="font-medium text-green-600">{{
+                    <span class="font-medium text-success">{{
                         row.present_count
                     }}</span>
                 </template>
 
                 <template #cell-late_count="{ row }">
-                    <span class="font-medium text-orange-500">{{
+                    <span class="font-medium text-warning">{{
                         row.late_count
                     }}</span>
                 </template>
 
                 <template #cell-absent_count="{ row }">
-                    <span class="font-medium text-red-600">{{
+                    <span class="font-medium text-destructive">{{
                         row.absent_count
                     }}</span>
                 </template>
@@ -553,7 +539,7 @@ onMounted(() => {
                             class="h-1.5 w-16 overflow-hidden rounded-full bg-muted"
                         >
                             <div
-                                class="h-full rounded-full bg-green-500"
+                                class="h-full rounded-full bg-success/100"
                                 :style="{
                                     width: `${Math.min(attendanceRate(row), 100)}%`,
                                 }"
@@ -577,7 +563,7 @@ onMounted(() => {
                             <Link
                                 :href="`/sections/${section.id}/attendance/${row.id}`"
                             >
-                                {{ row.is_closed ? 'View' : 'Take Attendance' }}
+                                {{ row.is_closed ? 'View' : 'Take attendance' }}
                             </Link>
                         </Button>
 

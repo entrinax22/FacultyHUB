@@ -221,7 +221,7 @@ const memberSince = computed(() => {
                     </p>
                     <p
                         v-if="status === 'verification-link-sent'"
-                        class="mt-2 font-medium text-green-600 dark:text-green-400"
+                        class="mt-2 font-medium text-success"
                         role="status"
                     >
                         A new verification link has been sent to your email

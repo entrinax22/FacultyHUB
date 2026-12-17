@@ -106,7 +106,7 @@ const failedPage = ref(1);
 const endpoint = (action: string) =>
     `/assignments/${props.assignmentId}/ai-grading/${action}`;
 const startLabel = computed(() =>
-    props.mode === 'individual' ? 'Grade with AI' : 'Start AI Batch',
+    props.mode === 'individual' ? 'Grade with AI' : 'Start AI batch',
 );
 const isCancelled = computed(() => status.value?.error_code === 'cancelled');
 const canStart = computed(
@@ -334,7 +334,7 @@ onBeforeUnmount(() => window.clearInterval(pollingTimer));
                     :class="
                         status.status === 'failed'
                             ? 'text-sm text-destructive'
-                            : 'text-sm text-amber-600'
+                            : 'text-sm text-warning'
                     "
                 >
                     {{ status.error_message }}
@@ -384,13 +384,13 @@ onBeforeUnmount(() => window.clearInterval(pollingTimer));
                 </p>
                 <p
                     v-if="status?.can_resume"
-                    class="text-xs text-amber-700 dark:text-amber-300"
+                    class="text-xs text-warning"
                 >
                     The batch can be resumed when ready.
                 </p>
                 <p
                     v-if="status?.monitoring_state === 'stalled'"
-                    class="text-xs text-amber-700 dark:text-amber-300"
+                    class="text-xs text-warning"
                 >
                     No recent progress is visible. The service may be asleep or
                     the worker may be delayed; its availability is not known.
@@ -436,7 +436,7 @@ onBeforeUnmount(() => window.clearInterval(pollingTimer));
                             ? 'Resume batch'
                             : status?.completed_count
                               ? 'Continue'
-                              : 'Process Next'
+                              : 'Process next'
                     }}
                 </Button>
                 <Button
@@ -625,7 +625,7 @@ onBeforeUnmount(() => window.clearInterval(pollingTimer));
                 </DialogHeader>
                 <p
                     v-if="status?.outcome_unknown_count"
-                    class="text-sm text-amber-700 dark:text-amber-300"
+                    class="text-sm text-warning"
                 >
                     Review all outcome-unknown submissions first. The previous
                     provider request may have completed despite the missing
@@ -668,7 +668,7 @@ onBeforeUnmount(() => window.clearInterval(pollingTimer));
                 </DialogHeader>
                 <p
                     v-if="status?.pending_unknown_count"
-                    class="text-sm text-amber-700 dark:text-amber-300"
+                    class="text-sm text-warning"
                 >
                     {{ status.pending_unknown_count }} pending
                     {{
