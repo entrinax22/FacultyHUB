@@ -15,6 +15,7 @@ import type { LandingFeature } from '@/components/landing/FeaturesSection.vue';
 import HeroSection from '@/components/landing/HeroSection.vue';
 import LandingFooter from '@/components/landing/LandingFooter.vue';
 import LandingHeader from '@/components/landing/LandingHeader.vue';
+import StartSection from '@/components/landing/StartSection.vue';
 import type { User } from '@/types';
 
 withDefaults(defineProps<{ canRegister: boolean }>(), { canRegister: true });
@@ -46,43 +47,37 @@ const features: LandingFeature[] = [
         icon: BookOpen,
         title: 'Learning modules',
         description:
-            'Publish course materials and let students access modules and track their progress.',
-        tone: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+            'Teachers publish course materials by class. Students open them any time.',
     },
     {
         icon: ClipboardList,
-        title: 'Assignments & quizzes',
+        title: 'Assignments & exams',
         description:
-            'Create assessments, collect submissions, and keep deadlines visible in one place.',
-        tone: 'bg-lime-50 text-lime-700 dark:bg-lime-950/50 dark:text-lime-300',
+            'Set quizzes, essays and code tasks with deadlines, or run a timed exam from a waiting room.',
     },
     {
         icon: Bot,
         title: 'AI-assisted grading',
         description:
-            'Use the existing AI grading workflows to support review of essays and code submissions.',
-        tone: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+            'Get a suggested score and feedback for essays and code. The teacher reviews it before release.',
     },
     {
         icon: BarChart2,
-        title: 'Grades & progress',
+        title: 'Class record & grades',
         description:
-            'Manage class records and give students a clear view of their academic progress.',
-        tone: 'bg-lime-50 text-lime-700 dark:bg-lime-950/50 dark:text-lime-300',
+            'Weight each component your way. Students see their released scores by class.',
     },
     {
         icon: CalendarCheck,
-        title: 'Attendance tracking',
+        title: 'Attendance for teachers',
         description:
-            'Record attendance efficiently and let students review their attendance history.',
-        tone: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+            'Record attendance for each meeting and check the summary for the whole section.',
     },
     {
         icon: Users,
-        title: 'Connected classrooms',
+        title: 'Sections by semester',
         description:
-            'Keep faculty and students aligned through organized sections and shared course information.',
-        tone: 'bg-lime-50 text-lime-700 dark:bg-lime-950/50 dark:text-lime-300',
+            'Keep every class, subject and student list in order from one term to the next.',
     },
 ];
 
@@ -142,57 +137,14 @@ function logout() {
                 :dashboard-label="dashboardLabel"
             />
             <FeaturesSection :features="features" />
-            <section
-                id="audiences"
-                class="scroll-mt-16 bg-background py-16 sm:py-20"
-            >
-                <div
-                    class="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-2 lg:px-8"
-                >
-                    <article
-                        class="landing-fade-up rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8"
-                    >
-                        <p
-                            class="text-xs font-bold tracking-[0.2em] text-primary uppercase"
-                        >
-                            For faculty
-                        </p>
-                        <h2 class="mt-3 text-2xl font-bold tracking-tight">
-                            Spend less time coordinating classwork.
-                        </h2>
-                        <p class="mt-3 text-sm leading-6 text-muted-foreground">
-                            Organize sections, publish modules, create
-                            assessments, monitor attendance, manage grades, and
-                            review AI-assisted grading results from one
-                            workspace.
-                        </p>
-                    </article>
-                    <article
-                        class="landing-fade-up rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8"
-                        style="animation-delay: 100ms"
-                    >
-                        <p
-                            class="text-xs font-bold tracking-[0.2em] text-primary uppercase"
-                        >
-                            For students
-                        </p>
-                        <h2 class="mt-3 text-2xl font-bold tracking-tight">
-                            Keep every course step in view.
-                        </h2>
-                        <p class="mt-3 text-sm leading-6 text-muted-foreground">
-                            Access learning materials, submit assignments,
-                            monitor deadlines, check attendance, and follow
-                            academic progress in one focused place.
-                        </p>
-                    </article>
-                </div>
-            </section>
+            <StartSection />
             <CallToAction
                 :user="Boolean(user)"
+                :can-register="canRegister"
                 :dashboard-url="dashboardUrl"
                 :dashboard-label="dashboardLabel"
             />
         </main>
-        <LandingFooter />
+        <LandingFooter :user="Boolean(user)" :can-register="canRegister" />
     </div>
 </template>

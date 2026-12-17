@@ -26,7 +26,7 @@ const emit = defineEmits<{
 
 const links = [
     { href: '#features', label: 'Features' },
-    { href: '#audiences', label: 'For faculty & students' },
+    { href: '#how-to-start', label: 'How to start' },
 ];
 
 const open = ref(false);
@@ -107,38 +107,38 @@ onBeforeUnmount(() => {
                                 </button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" class="w-60">
-                            <div class="px-3 py-2.5">
-                                <p class="truncate text-sm font-semibold">
-                                    {{ props.user.name }}
-                                </p>
-                                <p
-                                    class="truncate text-xs text-muted-foreground"
+                                <div class="px-3 py-2.5">
+                                    <p class="truncate text-sm font-semibold">
+                                        {{ props.user.name }}
+                                    </p>
+                                    <p
+                                        class="truncate text-xs text-muted-foreground"
+                                    >
+                                        {{ props.user.email }}
+                                    </p>
+                                    <span
+                                        class="mt-2 inline-flex rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground capitalize"
+                                        >{{ props.user.role }}</span
+                                    >
+                                </div>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem as-child>
+                                    <Link
+                                        :href="props.dashboardUrl"
+                                        class="flex cursor-pointer items-center gap-2"
+                                    >
+                                        <BarChart2 class="size-4" />
+                                        {{ props.dashboardLabel }}
+                                    </Link>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    class="cursor-pointer text-destructive focus:text-destructive"
+                                    @click="emit('logout')"
                                 >
-                                    {{ props.user.email }}
-                                </p>
-                                <span
-                                    class="mt-2 inline-flex rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground capitalize"
-                                    >{{ props.user.role }}</span
-                                >
-                            </div>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem as-child>
-                                <Link
-                                    :href="props.dashboardUrl"
-                                    class="flex cursor-pointer items-center gap-2"
-                                >
-                                    <BarChart2 class="size-4" />
-                                    {{ props.dashboardLabel }}
-                                </Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                                class="cursor-pointer text-destructive focus:text-destructive"
-                                @click="emit('logout')"
-                            >
-                                <LogOut class="size-4" /> Log out
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
+                                    <LogOut class="size-4" /> Log out
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
                         </DropdownMenu>
                     </template>
                     <template v-else>
@@ -147,7 +147,7 @@ onBeforeUnmount(() => {
                             v-if="props.canRegister"
                             :href="register()"
                             class="island-button hidden min-h-10 items-center rounded-full bg-[#e8f5bd] px-4 text-sm font-semibold text-[#15281c] outline-none hover:bg-white sm:inline-flex"
-                            >Get started</Link
+                            >Student sign-up</Link
                         >
                     </template>
 
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
                             v-else-if="props.canRegister"
                             :href="register()"
                             class="island-button mt-1 flex min-h-12 items-center justify-center rounded-full bg-[#e8f5bd] px-4 font-semibold text-[#15281c] outline-none"
-                            >Get started</Link
+                            >Student sign-up</Link
                         >
                     </div>
                 </nav>

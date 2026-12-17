@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { focusFirstError } from '@/lib/focusFirstError';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 
@@ -50,7 +51,7 @@ defineProps<{
         class="space-y-6 text-center"
         v-slot="{ processing }"
     >
-        <Button :disabled="processing" variant="secondary">
+        <Button :disabled="processing" variant="secondary" class="h-11">
             <Spinner v-if="processing" />
             Resend verification email
         </Button>
@@ -58,18 +59,22 @@ defineProps<{
         <TextLink
             v-if="isStudent"
             href="/my-sections"
-            class="mx-auto block text-sm"
+            class="mx-auto block py-2 text-sm"
         >
             Go to My classes
         </TextLink>
 
-        <TextLink :href="logout()" as="button" class="mx-auto block text-sm">
+        <TextLink
+            :href="logout()"
+            as="button"
+            class="mx-auto block py-2 text-sm"
+        >
             Log out
         </TextLink>
     </Form>
 
     <details v-if="isStudent" class="mt-6 text-sm">
-        <summary class="cursor-pointer text-center text-muted-foreground">
+        <summary class="cursor-pointer py-2 text-center text-muted-foreground">
             Wrong email address?
         </summary>
         <Form
@@ -78,12 +83,22 @@ defineProps<{
             class="mt-4 space-y-4"
             reset-on-success
             :reset-on-error="['current_password']"
+            @error="focusFirstError"
             v-slot="{ errors, processing }"
         >
             <div class="grid gap-2">
                 <Label for="email">Correct email address</Label>
-                <Input id="email" type="email" name="email" required />
-                <InputError :message="errors.email" />
+                <Input
+                    id="email"
+                    type="email"
+                    name="email"
+                    autocomplete="email"
+                    required
+                    class="h-11"
+                    :aria-invalid="errors.email ? true : undefined"
+                    :aria-describedby="errors.email ? 'email-error' : undefined"
+                />
+                <InputError id="email-error" :message="errors.email" />
             </div>
             <div class="grid gap-2">
                 <Label for="current_password">Current password</Label>
@@ -92,10 +107,20 @@ defineProps<{
                     name="current_password"
                     autocomplete="current-password"
                     required
+                    class="h-11"
+                    :aria-invalid="errors.current_password ? true : undefined"
+                    :aria-describedby="
+                        errors.current_password
+                            ? 'current_password-error'
+                            : undefined
+                    "
                 />
-                <InputError :message="errors.current_password" />
+                <InputError
+                    id="current_password-error"
+                    :message="errors.current_password"
+                />
             </div>
-            <Button class="w-full" :disabled="processing">
+            <Button class="h-11 w-full" :disabled="processing">
                 <Spinner v-if="processing" />
                 Update email and resend
             </Button>

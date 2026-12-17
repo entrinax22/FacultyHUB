@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { ArrowRight, Sparkles } from 'lucide-vue-next';
+import { ArrowRight } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { useLandingReveal } from '@/composables/useLandingReveal';
-import { login } from '@/routes';
+import { login, register } from '@/routes';
 
 const props = defineProps<{
     user: boolean;
+    canRegister: boolean;
     dashboardUrl: string;
     dashboardLabel: string;
 }>();
@@ -26,34 +27,44 @@ useLandingReveal(section);
             class="landing-reveal brand-gradient mx-auto max-w-7xl rounded-[2rem] px-6 py-14 text-center sm:py-20"
             data-landing-reveal
         >
-            <div
-                class="mx-auto flex size-12 items-center justify-center rounded-2xl bg-background/70 shadow-sm"
-            >
-                <Sparkles class="brand-cta-text size-6" />
-            </div>
             <h2
-                class="brand-cta-text mt-5 text-3xl font-bold tracking-tight sm:text-4xl"
+                class="brand-cta-text text-3xl font-bold tracking-tight sm:text-4xl"
             >
-                Make more room for meaningful learning
+                Ready to open your classes?
             </h2>
-            <p class="brand-cta-muted mx-auto mt-3 max-w-xl text-sm leading-6">
-                A shared, organized home for the everyday work of teaching,
-                learning, and academic progress.
-            </p>
-            <Button
-                size="lg"
-                class="brand-cta-surface mt-7 rounded-full px-6 font-semibold shadow-md"
-                as-child
-            >
-                <Link :href="props.user ? props.dashboardUrl : login()"
-                    >{{
-                        props.user
-                            ? props.dashboardLabel
-                            : 'Log in to FacultyHUB'
-                    }}
-                    <ArrowRight class="size-4"
-                /></Link>
-            </Button>
+            <div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+                <Button
+                    v-if="props.user"
+                    size="lg"
+                    class="brand-cta-surface h-12 rounded-full px-6 font-semibold shadow-md"
+                    as-child
+                >
+                    <Link :href="props.dashboardUrl"
+                        >{{ props.dashboardLabel }} <ArrowRight class="size-4"
+                    /></Link>
+                </Button>
+                <template v-else>
+                    <Button
+                        v-if="props.canRegister"
+                        size="lg"
+                        class="brand-cta-surface h-12 rounded-full px-6 font-semibold shadow-md"
+                        as-child
+                    >
+                        <Link :href="register()"
+                            >Create a student account
+                            <ArrowRight class="size-4"
+                        /></Link>
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="lg"
+                        class="brand-cta-text h-12 rounded-full px-6 font-semibold"
+                        as-child
+                    >
+                        <Link :href="login()">Log in</Link>
+                    </Button>
+                </template>
+            </div>
         </div>
     </section>
 </template>

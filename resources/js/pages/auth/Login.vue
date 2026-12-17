@@ -2,6 +2,7 @@
 import { Form, Head, Link } from '@inertiajs/vue3';
 
 import AuthStatusMessage from '@/components/AuthStatusMessage.vue';
+import BrandLogo from '@/components/BrandLogo.vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -12,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 
+import { focusFirstError } from '@/lib/focusFirstError';
 import { home, register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
@@ -64,150 +66,35 @@ defineProps<{
 
                         <!-- Branding content -->
                         <div
-                            class="relative z-10 flex w-full flex-col justify-between p-10 xl:p-14"
+                            class="relative z-10 flex w-full flex-col gap-24 p-10 xl:p-14"
                         >
                             <!-- Logo -->
                             <Link
                                 :href="home()"
                                 class="group flex w-fit items-center gap-3"
                             >
-                                <div class="flex items-center">
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        class="hidden size-7"
-                                    >
-                                        <circle
-                                            cx="12"
-                                            cy="12"
-                                            r="2.5"
-                                            fill="hsl(142 30% 12%)"
-                                        />
-
-                                        <circle
-                                            cx="5"
-                                            cy="7"
-                                            r="1.8"
-                                            fill="hsl(142 30% 12%)"
-                                        />
-
-                                        <circle
-                                            cx="19"
-                                            cy="7"
-                                            r="1.8"
-                                            fill="hsl(142 30% 12%)"
-                                        />
-
-                                        <circle
-                                            cx="5"
-                                            cy="17"
-                                            r="1.8"
-                                            fill="hsl(142 30% 12%)"
-                                        />
-
-                                        <circle
-                                            cx="19"
-                                            cy="17"
-                                            r="1.8"
-                                            fill="hsl(142 30% 12%)"
-                                        />
-
-                                        <line
-                                            x1="12"
-                                            y1="12"
-                                            x2="5"
-                                            y2="7"
-                                            stroke="hsl(142 30% 12%)"
-                                            stroke-width="1.3"
-                                        />
-
-                                        <line
-                                            x1="12"
-                                            y1="12"
-                                            x2="19"
-                                            y2="7"
-                                            stroke="hsl(142 30% 12%)"
-                                            stroke-width="1.3"
-                                        />
-
-                                        <line
-                                            x1="12"
-                                            y1="12"
-                                            x2="5"
-                                            y2="17"
-                                            stroke="hsl(142 30% 12%)"
-                                            stroke-width="1.3"
-                                        />
-
-                                        <line
-                                            x1="12"
-                                            y1="12"
-                                            x2="19"
-                                            y2="17"
-                                            stroke="hsl(142 30% 12%)"
-                                            stroke-width="1.3"
-                                        />
-                                    </svg>
-                                    <img
-                                        src="/FacultyHUB-LMS%20Logo/facultyhub-horizontal-light.svg"
-                                        alt="FacultyHUB LMS"
-                                        class="h-auto w-56 object-contain object-left dark:hidden"
-                                    />
-                                    <img
-                                        src="/FacultyHUB-LMS%20Logo/facultyhub-horizontal-dark.svg"
-                                        alt="FacultyHUB LMS"
-                                        class="hidden h-auto w-56 object-contain object-left dark:block"
-                                    />
-                                </div>
-
-                                <div class="hidden">
-                                    <div
-                                        class="text-xl font-bold tracking-tight text-white"
-                                    >
-                                        Faculty<span class="text-white/60">
-                                            HUB
-                                        </span>
-                                    </div>
-
-                                    <p
-                                        class="text-[11px] font-medium tracking-[0.18em] text-white/50 uppercase"
-                                    >
-                                        Faculty-LMS
-                                    </p>
-                                </div>
+                                <BrandLogo
+                                    class-name="h-auto w-56 [&_img]:object-left"
+                                />
                             </Link>
 
                             <!-- Main message -->
                             <div class="max-w-md">
                                 <p
-                                    class="mb-4 text-xs font-semibold tracking-[0.2em] text-[#15281c]/70 uppercase dark:text-[#cee2b1]/70"
-                                >
-                                    Welcome back
-                                </p>
-
-                                <h1
                                     class="text-4xl leading-[1.05] font-bold tracking-tight text-[#15281c] xl:text-5xl dark:text-[#cee2b1]"
                                 >
                                     Your learning,
                                     <br />
                                     all in one place.
-                                </h1>
+                                </p>
 
                                 <p
-                                    class="mt-6 max-w-sm text-sm leading-6 text-[#1e2922]/75 dark:text-white/70"
+                                    class="mt-6 max-w-sm text-sm leading-6 text-[#15281c] dark:text-white/80"
                                 >
-                                    Access your classes, assignments, grades,
-                                    attendance, and other academic resources
-                                    through FacultyHUB.
+                                    Classes, modules, assignments and grades for
+                                    students and teachers.
                                 </p>
                             </div>
-
-                            <!-- Footer -->
-                            <p
-                                class="text-xs text-[#1e2922]/60 dark:text-[#cee2b1]/60"
-                            >
-                                FacultyHUB Student Portal
-                            </p>
                         </div>
                     </section>
 
@@ -223,91 +110,18 @@ defineProps<{
                                 :href="home()"
                                 class="mb-10 flex w-fit items-center gap-2.5 lg:hidden"
                             >
-                                <div class="flex items-center">
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        class="hidden size-5"
-                                    >
-                                        <circle
-                                            cx="12"
-                                            cy="12"
-                                            r="2.5"
-                                            fill="hsl(142 30% 12%)"
-                                        />
-                                        <circle
-                                            cx="5"
-                                            cy="7"
-                                            r="1.8"
-                                            fill="hsl(142 30% 12%)"
-                                        />
-                                        <circle
-                                            cx="19"
-                                            cy="7"
-                                            r="1.8"
-                                            fill="hsl(142 30% 12%)"
-                                        />
-                                        <circle
-                                            cx="5"
-                                            cy="17"
-                                            r="1.8"
-                                            fill="hsl(142 30% 12%)"
-                                        />
-                                        <circle
-                                            cx="19"
-                                            cy="17"
-                                            r="1.8"
-                                            fill="hsl(142 30% 12%)"
-                                        />
-
-                                        <line
-                                            x1="12"
-                                            y1="12"
-                                            x2="5"
-                                            y2="7"
-                                            stroke="hsl(142 30% 12%)"
-                                            stroke-width="1.3"
-                                        />
-                                        <line
-                                            x1="12"
-                                            y1="12"
-                                            x2="19"
-                                            y2="7"
-                                            stroke="hsl(142 30% 12%)"
-                                            stroke-width="1.3"
-                                        />
-                                        <line
-                                            x1="12"
-                                            y1="12"
-                                            x2="5"
-                                            y2="17"
-                                            stroke="hsl(142 30% 12%)"
-                                            stroke-width="1.3"
-                                        />
-                                        <line
-                                            x1="12"
-                                            y1="12"
-                                            x2="19"
-                                            y2="17"
-                                            stroke="hsl(142 30% 12%)"
-                                            stroke-width="1.3"
-                                        />
-                                    </svg>
-                                    <img
-                                        src="/FacultyHUB-LMS%20Logo/facultyhub-horizontal-light.svg"
-                                        alt="FacultyHUB LMS"
-                                        class="h-auto w-44 object-contain object-left"
-                                    />
-                                </div>
+                                <BrandLogo
+                                    class-name="h-auto w-44 [&_img]:object-left"
+                                />
                             </Link>
 
                             <!-- Heading -->
                             <div class="mb-8">
-                                <h2
+                                <h1
                                     class="text-2xl font-semibold tracking-tight sm:text-3xl"
                                 >
                                     Sign in to your account
-                                </h2>
+                                </h1>
 
                                 <p
                                     class="mt-2 text-sm leading-6 text-muted-foreground"
@@ -324,6 +138,7 @@ defineProps<{
                             <Form
                                 v-bind="store.form()"
                                 :reset-on-success="['password']"
+                                @error="focusFirstError"
                                 v-slot="{ errors, processing }"
                                 class="flex w-full flex-col gap-6"
                             >
@@ -340,69 +155,83 @@ defineProps<{
                                             name="email"
                                             required
                                             autofocus
-                                            :tabindex="1"
                                             autocomplete="email"
                                             placeholder="email@example.com"
                                             class="h-11"
+                                            :aria-invalid="
+                                                errors.email ? true : undefined
+                                            "
+                                            :aria-describedby="
+                                                errors.email
+                                                    ? 'email-error'
+                                                    : undefined
+                                            "
                                         />
 
-                                        <InputError :message="errors.email" />
+                                        <InputError
+                                            id="email-error"
+                                            :message="errors.email"
+                                        />
                                     </div>
 
                                     <!-- Password -->
                                     <div class="grid gap-2">
-                                        <div
-                                            class="flex items-center justify-between gap-3"
-                                        >
-                                            <Label for="password">
-                                                Password
-                                            </Label>
-
-                                            <TextLink
-                                                v-if="canResetPassword"
-                                                :href="request()"
-                                                class="shrink-0 text-xs font-medium sm:text-sm"
-                                                :tabindex="5"
-                                            >
-                                                Forgot password?
-                                            </TextLink>
-                                        </div>
+                                        <Label for="password"> Password </Label>
 
                                         <PasswordInput
                                             id="password"
                                             name="password"
                                             required
-                                            :tabindex="2"
                                             autocomplete="current-password"
                                             placeholder="Enter your password"
+                                            class="h-11"
+                                            :aria-invalid="
+                                                errors.password
+                                                    ? true
+                                                    : undefined
+                                            "
+                                            :aria-describedby="
+                                                errors.password
+                                                    ? 'password-error'
+                                                    : undefined
+                                            "
                                         />
 
                                         <InputError
+                                            id="password-error"
                                             :message="errors.password"
                                         />
                                     </div>
 
                                     <!-- Remember -->
-                                    <div class="flex items-center">
+                                    <div
+                                        class="flex flex-wrap items-center justify-between gap-x-3"
+                                    >
                                         <Label
                                             for="remember"
-                                            class="flex cursor-pointer items-center gap-3 text-sm font-normal"
+                                            class="flex cursor-pointer items-center gap-3 py-3 text-sm font-normal"
                                         >
                                             <Checkbox
                                                 id="remember"
                                                 name="remember"
-                                                :tabindex="3"
                                             />
 
                                             <span>Remember me</span>
                                         </Label>
+
+                                        <TextLink
+                                            v-if="canResetPassword"
+                                            :href="request()"
+                                            class="inline-block py-3 text-sm font-medium"
+                                        >
+                                            Forgot password?
+                                        </TextLink>
                                     </div>
 
                                     <!-- Submit -->
                                     <Button
                                         type="submit"
                                         class="mt-1 h-11 w-full sm:h-12"
-                                        :tabindex="4"
                                         :disabled="processing"
                                         :aria-busy="processing"
                                         data-test="login-button"
@@ -429,11 +258,15 @@ defineProps<{
 
                                     <TextLink
                                         :href="register()"
-                                        class="font-medium underline underline-offset-4"
-                                        :tabindex="6"
+                                        class="inline-block py-2 font-medium underline underline-offset-4"
                                     >
                                         Create a student account
                                     </TextLink>
+
+                                    <p class="mt-1">
+                                        Teachers: ask your administrator for
+                                        teaching access.
+                                    </p>
                                 </div>
                             </Form>
                         </div>

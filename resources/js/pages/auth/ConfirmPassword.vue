@@ -5,6 +5,7 @@ import PasswordInput from '@/components/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { focusFirstError } from '@/lib/focusFirstError';
 import { store } from '@/routes/password/confirm';
 
 defineOptions({
@@ -22,26 +23,31 @@ defineOptions({
     <Form
         v-bind="store.form()"
         reset-on-success
+        @error="focusFirstError"
         v-slot="{ errors, processing }"
     >
         <div class="space-y-6">
             <div class="grid gap-2">
-                <Label htmlFor="password">Password</Label>
+                <Label for="password">Password</Label>
                 <PasswordInput
                     id="password"
                     name="password"
-                    class="mt-1 block w-full"
+                    class="h-11"
+                    :aria-invalid="errors.password ? true : undefined"
+                    :aria-describedby="
+                        errors.password ? 'password-error' : undefined
+                    "
                     required
                     autocomplete="current-password"
                     autofocus
                 />
 
-                <InputError :message="errors.password" />
+                <InputError id="password-error" :message="errors.password" />
             </div>
 
             <div class="flex items-center">
                 <Button
-                    class="w-full"
+                    class="h-11 w-full"
                     :disabled="processing"
                     data-test="confirm-password-button"
                 >

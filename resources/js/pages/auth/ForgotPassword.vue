@@ -7,13 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { focusFirstError } from '@/lib/focusFirstError';
 import { login } from '@/routes';
 import { email } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Forgot password',
-        description: 'Receive a secure password reset link by email',
+        title: 'Forgot your password?',
+        description:
+            'Enter your account email and we will send a secure, single-use reset link.',
     },
 });
 
@@ -23,22 +25,13 @@ defineProps<{ status?: string }>();
 <template>
     <Head title="Forgot password" />
 
-    <div class="mx-auto w-full max-w-lg">
-        <div class="mb-8">
-            <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">
-                Forgot your password?
-            </h1>
-            <p class="mt-2 text-sm leading-6 text-muted-foreground">
-                Enter your account email and we will send a secure, single-use
-                reset link.
-            </p>
-        </div>
-
+    <div>
         <AuthStatusMessage :message="status" class="mb-6" />
 
         <Form
             v-bind="email.form()"
             class="space-y-6"
+            @error="focusFirstError"
             v-slot="{ errors, processing }"
         >
             <div class="grid gap-2">
@@ -51,8 +44,10 @@ defineProps<{ status?: string }>();
                     autofocus
                     required
                     class="h-11"
+                    :aria-invalid="errors.email ? true : undefined"
+                    :aria-describedby="errors.email ? 'email-error' : undefined"
                 />
-                <InputError :message="errors.email" />
+                <InputError id="email-error" :message="errors.email" />
             </div>
 
             <Button
@@ -72,7 +67,7 @@ defineProps<{ status?: string }>();
             Remember your password?
             <TextLink
                 :href="login()"
-                class="font-medium underline underline-offset-4"
+                class="inline-block py-2 font-medium underline underline-offset-4"
             >
                 Log in
             </TextLink>
