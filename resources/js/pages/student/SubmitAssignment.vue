@@ -483,7 +483,19 @@ const answering = computed(
         !alreadySubmitted.value,
 );
 
-useFocusMode(answering);
+/** The terms step sits between the lobby and the questions, so it looks the same. */
+const acceptingTerms = computed(
+    () =>
+        isQuestionBased &&
+        Boolean(props.exam) &&
+        !examStarted.value &&
+        !isPastDue.value &&
+        !closed.value,
+);
+
+const onStage = computed(() => answering.value || acceptingTerms.value);
+
+useFocusMode(onStage);
 
 /*
 |--------------------------------------------------------------------------
@@ -1636,7 +1648,7 @@ onBeforeUnmount(() => {
     <div
         class="w-full min-w-0 flex-1"
         :class="
-            answering
+            onStage
                 ? 'dark exam-stage flex min-h-dvh flex-col'
                 : 'min-h-full bg-muted/20'
         "
@@ -1717,14 +1729,52 @@ onBeforeUnmount(() => {
             :class="
                 answering
                     ? 'mx-auto max-w-screen-2xl flex-1'
-                    : 'mx-auto max-w-6xl sm:gap-6 lg:p-8'
+                    : acceptingTerms
+                      ? 'mx-auto max-w-5xl flex-1 sm:gap-6'
+                      : 'mx-auto max-w-6xl sm:gap-6 lg:p-8'
             "
         >
             <!-- ==========================================================
                  HEADER
             =========================================================== -->
+            <template v-if="acceptingTerms">
+                <div>
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        as-child
+                        class="size-9"
+                    >
+                        <Link
+                            :href="`/my-sections/${assignment.section.id}/assignments`"
+                        >
+                            <ArrowLeft class="size-4" />
+                            <span class="sr-only">Back</span>
+                        </Link>
+                    </Button>
+                </div>
+
+                <header
+                    class="w-full rounded-2xl bg-background/70 px-5 pt-7 pb-6 text-center sm:px-8"
+                >
+                    <h1 class="text-2xl font-bold break-words sm:text-3xl">
+                        {{ assignment.title }}
+                    </h1>
+                    <p class="mt-2 text-sm text-muted-foreground">
+                        {{ assignment.section.subject.code }} ·
+                        {{ assignment.section.name }}
+                    </p>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Max {{ assignment.max_score }} pts
+                        <template v-if="assignment.due_date">
+                            · Due {{ formatDateTime(assignment.due_date) }}
+                        </template>
+                    </p>
+                </header>
+            </template>
+
             <div
-                v-if="!answering"
+                v-else-if="!answering"
                 class="rounded-2xl border bg-card px-4 py-4 shadow-sm sm:px-6"
             >
                 <div class="flex min-w-0 items-start gap-3 sm:gap-4">
@@ -1817,6 +1867,7 @@ onBeforeUnmount(() => {
             =========================================================== -->
             <details
                 class="group rounded-2xl border bg-card shadow-sm"
+                :class="acceptingTerms ? 'mx-auto w-full max-w-3xl' : ''"
                 :open="!answering && !examStarted"
             >
                 <summary
@@ -1856,12 +1907,14 @@ onBeforeUnmount(() => {
                 :class="
                     answering
                         ? ''
-                        : 'overflow-hidden rounded-2xl border border-amber-200 bg-card shadow-sm dark:border-amber-900'
+                        : acceptingTerms
+                          ? 'mx-auto w-full max-w-3xl rounded-2xl border bg-card'
+                          : 'overflow-hidden rounded-2xl border border-amber-200 bg-card shadow-sm dark:border-amber-900'
                 "
             >
                 <!-- Exam Header -->
                 <div
-                    v-if="!answering"
+                    v-if="!onStage"
                     class="border-b border-amber-200 bg-amber-50/70 px-4 py-4 sm:px-6 dark:border-amber-900 dark:bg-amber-950/20"
                 >
                     <div
