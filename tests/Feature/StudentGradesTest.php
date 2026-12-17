@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\Enrollment;
 use App\Models\Grade;
 use App\Models\GradingComponent;
 use App\Models\GradingItem;
 use App\Models\GradingItemScore;
+use App\Models\Semester;
 use App\Models\Submission;
 use App\Models\TransmutationScale;
 use Inertia\Testing\AssertableInertia as Page;
@@ -59,4 +61,54 @@ test('my grades shows a released assessment score unless the teacher entered ano
     $shows(null, null);
     $manual->forceFill(['is_released' => true])->save();
     $shows(fn ($score) => (float) $score === 8.0, '2.50');
+});
+
+test('the final grade waits until every item is released', function () {
+    $student = $this->room['student'];
+    $component = GradingComponent::where('section_id', $this->section->id)->value('id');
+    $scores = collect(['Quiz 1', 'Quiz 2'])->map(function ($name, $order) use ($component, $student) {
+        $item = GradingItem::create([
+            'section_id' => $this->section->id, 'component_id' => $component,
+            'name' => $name, 'max_score' => 10, 'order' => $order, 'is_enabled' => true,
+        ]);
+        $score = GradingItemScore::create([
+            'grading_item_id' => $item->id, 'student_id' => $student->id, 'section_id' => $this->section->id, 'score' => 8,
+        ]);
+        $score->forceFill(['is_released' => $order === 0])->save();
+
+        return $score;
+    });
+    $shows = fn ($final) => $this->actingAs($this->room['studentUser'])
+        ->get(route('student.grades', F::enc($this->section->id)))
+        ->assertInertia(fn (Page $page) => $page
+            ->where('weightedTotal', $final === null ? null : fn ($total) => $total !== null)
+            ->where('transmutedGrade', $final));
+
+    $shows(null);
+    $scores[1]->forceFill(['is_released' => true])->save();
+    $shows('2.50');
+});
+
+test('students can only find and join classes in the active semester', function () {
+    $this->actingAs($this->room['studentUser']);
+    Enrollment::query()->delete();
+    $join = route('student.self-enroll', F::enc($this->section->id));
+    $browse = fn (int $count) => $this->get(route('student.browse'))
+        ->assertInertia(fn (Page $page) => $page->has('sections', $count));
+
+    // No active semester: nothing is open.
+    Semester::query()->update(['is_active' => false]);
+    $browse(0);
+    $this->postJson($join)->assertStatus(422);
+
+    // Another semester is active.
+    $other = Semester::create(['name' => 'Next', 'school_year' => '2027-2028', 'start_date' => '2027-01-01', 'end_date' => '2027-05-31', 'is_active' => true]);
+    $browse(0);
+    $this->postJson($join)->assertStatus(422);
+    expect(Enrollment::count())->toBe(0);
+
+    $other->update(['is_active' => false]);
+    $this->section->semester->update(['is_active' => true]);
+    $browse(1);
+    $this->postJson($join)->assertCreated();
 });

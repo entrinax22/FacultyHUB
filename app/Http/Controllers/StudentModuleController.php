@@ -450,9 +450,13 @@ class StudentModuleController extends Controller
             )
             ->sum('weighted');
 
+        // A final grade needs every item released, not one per component.
         $allHaveWeighted = $components->every(
             fn ($component) =>
-                $component['weighted'] !== null
+                $component['weighted'] !== null &&
+                $component['items']->every(
+                    fn ($item) => $item['is_released']
+                )
         );
 
         $transmutedGrade = $allHaveWeighted &&
@@ -510,12 +514,11 @@ class StudentModuleController extends Controller
                     ),
             ]);
 
-        if ($activeSemester) {
-            $query->where(
-                'semester_id',
-                $activeSemester->id
-            );
-        }
+        // Only classes of the active semester are open; without one, none are.
+        $query->where(
+            'semester_id',
+            $activeSemester?->id
+        );
 
         $sections = $query
             ->latest()
@@ -591,6 +594,15 @@ class StudentModuleController extends Controller
             $student = $this->resolveStudent($request);
 
             $section = $this->resolveSection($id);
+
+            if ((int) $section->semester_id !== (int) Semester::getActive()?->id) {
+                return response()->json([
+                    'success' => false,
+
+                    'message' =>
+                        'This class is not open for enrollment. Only classes in the active semester can be joined.',
+                ], 422);
+            }
 
             $alreadyEnrolled = Enrollment::where(
                 'student_id',

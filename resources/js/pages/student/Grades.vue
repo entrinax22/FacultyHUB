@@ -182,8 +182,8 @@ return '';
             v-else
             class="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground"
         >
-            Your final grade will appear here once all components have
-            released scores.
+            Your final grade will appear here once all scores have been
+            released.
         </div>
 
         <!-- ============================================================= -->
