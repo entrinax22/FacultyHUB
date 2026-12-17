@@ -66,7 +66,7 @@ function gradeColor(pct: number | null): string {
 return '';
 }
 
-    if (pct >= 90) {
+    if (pct >= 80) {
         return 'text-success';
     }
 
@@ -182,8 +182,8 @@ return '';
             v-else
             class="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground"
         >
-            Your final grade will appear here once all components have
-            released scores.
+            Your final grade will appear here once all scores have been
+            released.
         </div>
 
         <!-- ============================================================= -->
@@ -253,8 +253,8 @@ return '';
                                 v-if="comp.weighted !== null"
                                 class="ml-1 text-xs text-muted-foreground"
                             >
-                                (weighted:
-                                {{ comp.weighted.toFixed(2) }})
+                                Adds {{ comp.weighted }} of
+                                {{ comp.weight }} points to your grade
                             </span>
                         </span>
 

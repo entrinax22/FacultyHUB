@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Concerns\ResolvesStudent;
 use App\Models\Assignment;
 use App\Models\Enrollment;
+use App\Models\Grade;
 use App\Models\GradingComponent;
 use App\Models\GradingItemScore;
 use App\Models\Module;
@@ -141,7 +142,11 @@ class StudentModuleController extends Controller
             ->where('is_published', true)
             ->whereDoesntHave('progress', fn ($query) => $query->where('student_id', $student->id))
             ->with('section')
-            ->latest('id')
+            // Reading order; modules without a week come last.
+            ->orderByRaw('week_number is null')
+            ->orderBy('week_number')
+            ->orderBy('order')
+            ->orderBy('id')
             ->limit(4)
             ->get()
             ->map(fn (Module $module) => [
@@ -325,11 +330,21 @@ class StudentModuleController extends Controller
                     ->orderBy('order'),
             ])
             ->orderBy('order')
-            ->get()
-            ->map(function ($component) use ($student) {
+            ->get();
+
+        // Released assessment grades, for items linked to an assessment.
+        $assessmentScores = Grade::query()
+            ->where('student_id', $student->id)
+            ->where('section_id', $section->id)
+            ->where('is_released', true)
+            ->whereHas('assignment', fn ($query) => $query->where('is_published', true))
+            ->pluck('raw_score', 'assignment_id');
+
+        $components = $components
+            ->map(function ($component) use ($student, $assessmentScores) {
 
                 $items = $component->items
-                    ->map(function ($item) use ($student) {
+                    ->map(function ($item) use ($student, $assessmentScores) {
 
                         $scoreRecord = GradingItemScore::where(
                             'grading_item_id',
@@ -339,11 +354,15 @@ class StudentModuleController extends Controller
                                 'student_id',
                                 $student->id
                             )
-                            ->where(
-                                'is_released',
-                                true
-                            )
+                            ->whereNotNull('score')
                             ->first();
+
+                        // Same rule as the class record: a score the teacher
+                        // entered replaces the assessment grade, even while
+                        // it is not released yet.
+                        $score = $scoreRecord
+                            ? ($scoreRecord->is_released ? $scoreRecord->score : null)
+                            : $assessmentScores->get($item->assignment_id);
 
                         return [
                             'id' => $this->encryptId(
@@ -354,12 +373,12 @@ class StudentModuleController extends Controller
 
                             'max_score' => $item->max_score,
 
-                            'score' => $scoreRecord?->score,
+                            'score' => $score,
 
                             'is_released' =>
-                                $scoreRecord !== null,
+                                $score !== null,
 
-                            'score_id' => $scoreRecord
+                            'score_id' => $scoreRecord?->is_released
                                 ? $this->encryptId(
                                     $scoreRecord->id
                                 )
@@ -435,9 +454,13 @@ class StudentModuleController extends Controller
             )
             ->sum('weighted');
 
+        // A final grade needs every item released, not one per component.
         $allHaveWeighted = $components->every(
             fn ($component) =>
-                $component['weighted'] !== null
+                $component['weighted'] !== null &&
+                $component['items']->every(
+                    fn ($item) => $item['is_released']
+                )
         );
 
         $transmutedGrade = $allHaveWeighted &&
@@ -495,12 +518,11 @@ class StudentModuleController extends Controller
                     ),
             ]);
 
-        if ($activeSemester) {
-            $query->where(
-                'semester_id',
-                $activeSemester->id
-            );
-        }
+        // Only classes of the active semester are open; without one, none are.
+        $query->where(
+            'semester_id',
+            $activeSemester?->id
+        );
 
         $sections = $query
             ->latest()
@@ -576,6 +598,15 @@ class StudentModuleController extends Controller
             $student = $this->resolveStudent($request);
 
             $section = $this->resolveSection($id);
+
+            if ((int) $section->semester_id !== (int) Semester::getActive()?->id) {
+                return response()->json([
+                    'success' => false,
+
+                    'message' =>
+                        'This class is not open for enrollment. Only classes in the active semester can be joined.',
+                ], 422);
+            }
 
             $alreadyEnrolled = Enrollment::where(
                 'student_id',
@@ -821,7 +852,7 @@ class StudentModuleController extends Controller
                 $student->id
             ),
 
-            'student_number' => $student->student_number,
+            'student_no' => $student->student_no,
 
             'first_name' => $student->first_name,
 
@@ -1022,12 +1053,12 @@ class StudentModuleController extends Controller
                         $file->id
                     ),
 
-                    'file_name' => $file->name,
+                    'file_name' => $file->file_name,
 
-                    'file_type' => $file->mime_type,
+                    'file_type' => $file->file_type,
 
                     'size_formatted' => $this->formatFileSize(
-                        $file->size
+                        $file->file_size
                     ),
 
                     'url' => '/module-files/' .

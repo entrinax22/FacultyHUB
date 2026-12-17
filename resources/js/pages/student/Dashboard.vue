@@ -156,7 +156,7 @@ function actionLabel(item: Todo): string {
                         </div>
                         <Button
                             :variant="item.in_progress ? 'default' : 'outline'"
-                            class="min-h-10 w-full sm:w-auto"
+                            class="min-h-11 w-full sm:min-h-10 sm:w-auto"
                             as-child
                         >
                             <Link
@@ -292,9 +292,9 @@ function actionLabel(item: Todo): string {
                 <ClassNotebook
                     v-for="{ id, section } in enrollments"
                     :key="id"
-                    :name="section.name"
+                    :name="section.subject?.name ?? section.name"
                     :subject-code="section.subject?.code ?? null"
-                    :subject-name="section.subject?.name ?? null"
+                    :subject-name="section.name"
                     :cover="section.cover"
                     :href="`/my-sections/${section.id}/assignments`"
                 >
@@ -303,18 +303,18 @@ function actionLabel(item: Todo): string {
                         <p v-if="section.schedule">{{ section.schedule }}</p>
                     </div>
                     <div class="mt-auto flex flex-wrap gap-2">
-                        <Button variant="outline" class="min-h-10" as-child>
+                        <Button variant="outline" class="min-h-11 sm:min-h-10" as-child>
                             <Link
                                 :href="`/my-sections/${section.id}/assignments`"
                                 >Assignments</Link
                             >
                         </Button>
-                        <Button variant="outline" class="min-h-10" as-child>
+                        <Button variant="outline" class="min-h-11 sm:min-h-10" as-child>
                             <Link :href="`/my-sections/${section.id}`"
                                 >Modules</Link
                             >
                         </Button>
-                        <Button variant="outline" class="min-h-10" as-child>
+                        <Button variant="outline" class="min-h-11 sm:min-h-10" as-child>
                             <Link :href="`/my-sections/${section.id}/grades`"
                                 >Grades</Link
                             >

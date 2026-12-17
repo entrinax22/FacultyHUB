@@ -1,4 +1,3 @@
-```vue
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
@@ -170,7 +169,7 @@ async function markAsRead() {
                     v-if="!marked"
                     size="sm"
                     variant="outline"
-                    class="w-full shrink-0 sm:w-auto"
+                    class="min-h-11 w-full shrink-0 sm:min-h-9 sm:w-auto"
                     @click="markAsRead"
                 >
                     <CheckCircle
@@ -188,10 +187,9 @@ async function markAsRead() {
                 class="rounded-xl border bg-muted/30 px-4 py-3 sm:px-5 sm:py-4"
             >
                 <p
-                    class="break-words text-sm leading-relaxed text-muted-foreground"
+                    class="text-sm leading-relaxed break-words whitespace-pre-line text-muted-foreground"
+                    >{{ module.description }}</p
                 >
-                    {{ module.description }}
-                </p>
             </div>
 
             <!-- FILES -->
@@ -254,4 +252,3 @@ async function markAsRead() {
         </div>
     </div>
 </template>
-```

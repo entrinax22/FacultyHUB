@@ -484,15 +484,21 @@ const isPastDue = computed(() =>
     ),
 );
 
+/** The server refuses new work; a started exam follows its own deadline. */
+const deadlinePassed = computed(
+    () =>
+        isPastDue.value && !closed.value && (!props.existing || !props.exam),
+);
+
 /*
  * Answering questions takes over the screen: no portal header or tabs, the
  * progress stays on top and the navigation stays at the bottom.
  */
 const answering = computed(
     () =>
-        isQuestionBased &&
+        (isQuestionBased || Boolean(props.exam)) &&
         (!props.exam || examStarted.value) &&
-        !(isPastDue.value && !props.existing) &&
+        !deadlinePassed.value &&
         props.existing?.status !== 'approved' &&
         !alreadySubmitted.value,
 );
@@ -500,7 +506,6 @@ const answering = computed(
 /** The terms step sits between the lobby and the questions, so it looks the same. */
 const acceptingTerms = computed(
     () =>
-        isQuestionBased &&
         Boolean(props.exam) &&
         !examStarted.value &&
         !isPastDue.value &&
@@ -1696,11 +1701,21 @@ onBeforeUnmount(() => {
                     <h1 class="truncate text-sm font-semibold sm:text-base">
                         {{ assignment.title }}
                     </h1>
-                    <p class="text-xs text-muted-foreground sm:text-sm">
+                    <p
+                        v-if="isQuestionBased"
+                        class="text-xs text-muted-foreground sm:text-sm"
+                    >
                         {{
                             `${answeredCount} of ${assignment.questions.length} answered`
                         }}
                     </p>
+                    <AutosaveStatus
+                        v-else-if="!timeExpired"
+                        :state="draft.state.value"
+                        :saved-at="draft.savedAt.value"
+                        :online="draft.online.value"
+                        @retry="draft.save()"
+                    />
                 </div>
 
                 <p
@@ -1721,7 +1736,7 @@ onBeforeUnmount(() => {
                 </p>
 
                 <Button
-                    v-if="!isLastQuestion"
+                    v-if="isQuestionBased && !isLastQuestion"
                     type="button"
                     variant="ghost"
                     size="sm"
@@ -1733,6 +1748,7 @@ onBeforeUnmount(() => {
                 </Button>
             </div>
             <div
+                v-if="isQuestionBased"
                 class="mt-2 h-1 overflow-hidden rounded-full bg-muted"
                 aria-hidden="true"
             >
@@ -1749,7 +1765,9 @@ onBeforeUnmount(() => {
             class="flex w-full flex-col gap-5 p-3 sm:p-5"
             :class="
                 answering
-                    ? 'mx-auto max-w-screen-2xl flex-1'
+                    ? isQuestionBased
+                        ? 'mx-auto max-w-screen-2xl flex-1'
+                        : 'mx-auto max-w-4xl flex-1'
                     : acceptingTerms
                       ? 'mx-auto max-w-5xl flex-1 sm:gap-6'
                       : 'mx-auto max-w-6xl sm:gap-6 lg:p-8'
@@ -2070,7 +2088,7 @@ onBeforeUnmount(() => {
 
                     <Button
                         type="button"
-                        class="w-full sm:w-auto"
+                        class="min-h-11 w-full sm:min-h-9 sm:w-auto"
                         :disabled="
                             !termsAccepted || startingExam || askingCamera
                         "
@@ -2196,7 +2214,7 @@ onBeforeUnmount(() => {
                     </p>
 
                     <AutosaveStatus
-                        v-else-if="existing?.status !== 'approved'"
+                        v-else-if="isQuestionBased && existing?.status !== 'approved'"
                         :state="draft.state.value"
                         :saved-at="draft.savedAt.value"
                         :online="draft.online.value"
@@ -2209,12 +2227,22 @@ onBeforeUnmount(() => {
                  PAST DUE
             =========================================================== -->
             <div
-                v-if="isPastDue && !existing"
+                v-if="deadlinePassed"
                 class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/20 dark:text-red-400"
             >
                 <Clock class="mt-0.5 h-4 w-4 shrink-0" />
 
-                <p class="leading-relaxed">
+                <p v-if="existing" class="leading-relaxed">
+                    This assignment is past its due date, so your submission can
+                    no longer be changed.
+                    <Link
+                        :href="`/submissions/${existing.id}`"
+                        class="font-medium underline underline-offset-4"
+                    >
+                        View submission
+                    </Link>
+                </p>
+                <p v-else class="leading-relaxed">
                     This assignment is past its due date and can no longer be
                     submitted.
                 </p>
@@ -2316,7 +2344,7 @@ onBeforeUnmount(() => {
                     <textarea
                         id="essay-response"
                         v-model="essayContent"
-                        :disabled="blocked"
+                        :disabled="blocked || timeExpired"
                         rows="16"
                         required
                         minlength="10"
@@ -2335,13 +2363,13 @@ onBeforeUnmount(() => {
 
                     <Button
                         type="submit"
-                        class="w-full sm:w-auto"
-                        :disabled="submitting || blocked"
+                        class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                        :disabled="submitting || blocked || timeExpired"
                     >
                         {{
                             submitting
                                 ? 'Submitting...'
-                                : existing
+                                : existing && !exam
                                   ? 'Update submission'
                                   : 'Submit essay'
                         }}
@@ -2383,7 +2411,7 @@ onBeforeUnmount(() => {
                     <textarea
                         id="code-response"
                         v-model="essayContent"
-                        :disabled="blocked"
+                        :disabled="blocked || timeExpired"
                         rows="20"
                         required
                         placeholder="# Write your code here…"
@@ -2402,13 +2430,13 @@ onBeforeUnmount(() => {
 
                     <Button
                         type="submit"
-                        class="w-full sm:w-auto"
-                        :disabled="submitting || blocked"
+                        class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                        :disabled="submitting || blocked || timeExpired"
                     >
                         {{
                             submitting
                                 ? 'Submitting...'
-                                : existing
+                                : existing && !exam
                                   ? 'Update submission'
                                   : 'Submit code'
                         }}

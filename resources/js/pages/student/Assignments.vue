@@ -138,10 +138,12 @@ function actionsFor(assignment: Assignment): Action[] {
     const actions: Action[] = [];
 
     // Mirrors the server: mixed assessments and timed exams are single-attempt,
-    // and graded or approved work is final. Other work can still be revised.
+    // and graded or approved work is final. Other work can still be revised
+    // until its due date.
     const canRevise =
         assignment.type !== 'mixed' &&
         !isExam &&
+        !dueInfo(assignment.due_date).pastDue &&
         !['graded', 'approved'].includes(submission.status);
 
     if (canRevise) {
@@ -369,7 +371,7 @@ function dueClass(row: Row): string {
                                                 ? 'default'
                                                 : 'outline'
                                         "
-                                        class="w-full sm:w-auto"
+                                        class="min-h-11 w-full sm:min-h-9 sm:w-auto"
                                         as-child
                                     >
                                         <Link
