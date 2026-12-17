@@ -249,6 +249,7 @@ class AssessmentLobbyController extends Controller
     /** Undo an accidental submission. */
     public function reopen(Request $request, string $id, string $participant, ExamAttemptService $attempts): JsonResponse
     {
+        $minutes = $request->validate(['minutes' => ['nullable', 'integer', 'min:1', 'max:600']])['minutes'] ?? null;
         $assignment = $this->assignment($id);
         $submission = $this->submission($assignment, $this->participant($assignment, $participant)->student_id);
 
@@ -256,7 +257,7 @@ class AssessmentLobbyController extends Controller
             return $this->refuse('This attempt has not been submitted.');
         }
 
-        $error = $attempts->reopen($submission, $request->user()->id);
+        $error = $attempts->reopen($submission, $request->user()->id, $minutes === null ? null : (int) $minutes);
 
         return $error ? $this->refuse($error) : $this->board($assignment, 'Attempt reopened.');
     }

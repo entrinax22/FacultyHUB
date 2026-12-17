@@ -74,7 +74,8 @@ class GradingController extends Controller
 
     public function reopen(Request $request, string $id, ExamAttemptService $attempts): JsonResponse
     {
-        $error = $attempts->reopen($this->resolveSubmission($id), $request->user()->id);
+        $minutes = $request->validate(['minutes' => ['nullable', 'integer', 'min:1', 'max:600']])['minutes'] ?? null;
+        $error = $attempts->reopen($this->resolveSubmission($id), $request->user()->id, $minutes === null ? null : (int) $minutes);
 
         return response()->json([
             'success' => $error === null,

@@ -121,11 +121,40 @@ function leaveTab($test, string $submissionId): void
 {
     $test->actingAs($test->room['studentUser'])
         ->postJson(route('submissions.proctoring-events', $submissionId), ['events' => [
+            // Back from any earlier absence.
+            ['event_type' => 'tab_visible'],
             // One action, two events: a single incident.
             ['event_type' => 'tab_hidden'], ['event_type' => 'fullscreen_exited'],
         ]])->assertSuccessful();
     $test->travel(10)->seconds();
 }
+
+test('only real incidents count toward the violation limit', function () {
+    $submission = monitoredLobby($this, 'submit');
+    $send = fn (string $type, array $metadata = []) => $this->actingAs($this->room['studentUser'])
+        ->postJson(route('submissions.proctoring-events', $submission), ['events' => [['event_type' => $type, 'metadata' => $metadata]]])
+        ->assertSuccessful();
+    $count = fn () => app(App\Services\LobbyService::class)->violations(Submission::sole());
+
+    // Fullscreen lost while the exam was opening.
+    $send('fullscreen_exited', ['source' => 'monitoring_attached']);
+    expect($count())->toBe(0);
+    $this->travel(10)->seconds();
+
+    // One absence: sent again after lost replies, fullscreen reported on return.
+    foreach (range(1, 3) as $attempt) {
+        $send('tab_hidden', ['event_id' => 'page-1'])->assertJsonPath('data.stored', $attempt === 1 ? 1 : 0);
+        $this->travel(15)->seconds();
+    }
+    $send('tab_visible', ['event_id' => 'page-2']);
+    $send('fullscreen_exited', ['event_id' => 'page-3']);
+    expect($count())->toBe(1)->and(Submission::sole()->finalized_at)->toBeNull();
+
+    // Leaving again is a second violation.
+    $this->travel(10)->seconds();
+    $send('tab_hidden', ['event_id' => 'page-4']);
+    expect($count())->toBe(2)->and(Submission::sole()->closedReason())->toBe('violation_limit_reached');
+});
 
 test('the violation limit locks the attempt until the teacher unlocks it', function () {
     $submission = monitoredLobby($this, 'lock');
@@ -167,6 +196,19 @@ test('the violation limit can submit the attempt automatically', function () {
         ->getJson(route('assignments.submissions.data', $this->id))->assertOk()
         ->assertJsonPath('data.0.proctoring_alerts_count', 2)
         ->assertJsonPath('data.0.closed_reason', 'violation_limit_reached');
+});
+
+test('saving answers keeps a student online when pings are lost', function () {
+    monitoredLobby($this, 'warn');
+    $online = fn () => $this->actingAs($this->room['faculty'])
+        ->getJson(route('assignments.lobby.show', $this->id))->json('data.participants.0.online');
+
+    $this->travel(2)->minutes();
+    expect($online())->toBeFalse();
+
+    $this->actingAs($this->room['studentUser'])
+        ->postJson(route('assignments.draft', $this->id), ['answers' => []])->assertOk();
+    expect($online())->toBeTrue();
 });
 
 test('another teacher cannot act on a participant', function () {

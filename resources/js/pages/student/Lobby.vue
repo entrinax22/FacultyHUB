@@ -48,6 +48,8 @@ usePolling(async () => {
 
     const response = await axios.post(
         `/assignments/${props.assignment.id}/lobby/ping`,
+        {},
+        { timeout: 10000 },
     );
     const data = response.data?.data;
 

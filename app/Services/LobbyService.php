@@ -15,6 +15,9 @@ class LobbyService
     /** Events that count against the limit (window resizing does not). */
     private const VIOLATIONS = ['tab_hidden', 'fullscreen_exited', 'copy_detected', 'paste_detected', 'cut_detected'];
 
+    /** Events that show the student is back; 'heartbeat' is a (re)opened exam page. */
+    private const RETURNS = ['tab_visible', 'heartbeat'];
+
     /** One action, such as switching apps, fires several events at once. */
     private const INCIDENT_SECONDS = 3;
 
@@ -66,28 +69,64 @@ class LobbyService
     /** Eager load for violations(), leaving the other events in the database. */
     public static function withViolations(): array
     {
-        return ['proctoringEvents' => fn ($query) => $query->whereIn('event_type', self::VIOLATIONS)];
+        return ['proctoringEvents' => fn ($query) => $query->whereIn('event_type', [...self::VIOLATIONS, ...self::RETURNS])];
     }
 
     /** Violations plus the log entries the teacher's board reports. */
     public static function withActivity(): array
     {
-        return ['proctoringEvents' => fn ($query) => $query->whereIn('event_type', [...self::VIOLATIONS, ...Submission::LOG_EVENTS])];
+        return ['proctoringEvents' => fn ($query) => $query->whereIn('event_type', [...self::VIOLATIONS, ...self::RETURNS, ...Submission::LOG_EVENTS])];
     }
 
+    /**
+     * Incidents, not events: everything from leaving the page until coming
+     * back is one violation, and so are events within a few seconds.
+     */
     public function violations(Submission $submission): int
     {
         $count = 0;
         $last = null;
+        $returned = null;
+        $away = false;
+        $types = [...self::VIOLATIONS, ...self::RETURNS];
 
         $events = $submission->relationLoaded('proctoringEvents')
-            ? $submission->proctoringEvents->whereIn('event_type', self::VIOLATIONS)->sortBy('created_at')->pluck('created_at')
-            : $submission->proctoringEvents()->whereIn('event_type', self::VIOLATIONS)->orderBy('created_at')->pluck('created_at');
+            ? $submission->proctoringEvents->whereIn('event_type', $types)->sortBy('id')
+            : $submission->proctoringEvents()->whereIn('event_type', $types)->orderBy('id')->get();
 
-        foreach ($events as $at) {
-            if ($last === null || $at->getTimestamp() - $last > self::INCIDENT_SECONDS) {
+        foreach ($events as $event) {
+            $at = $event->created_at->getTimestamp();
+
+            if (in_array($event->event_type, self::RETURNS, true)) {
+                $returned = $away ? $at : $returned;
+                $away = false;
+
+                continue;
+            }
+
+            if ($event->event_type === 'fullscreen_exited') {
+                // The camera prompt can close fullscreen while the exam opens.
+                if (($event->metadata['source'] ?? null) === 'monitoring_attached') {
+                    continue;
+                }
+
+                // Browsers may report the exit only once the student is back.
+                if ($away || ($returned !== null && $at - $returned <= self::INCIDENT_SECONDS)) {
+                    continue;
+                }
+            }
+
+            if ($event->event_type === 'tab_hidden') {
+                if ($away) {
+                    continue;
+                }
+
+                $away = true;
+            }
+
+            if ($last === null || $at - $last > self::INCIDENT_SECONDS) {
                 $count++;
-                $last = $at->getTimestamp();
+                $last = $at;
             }
         }
 

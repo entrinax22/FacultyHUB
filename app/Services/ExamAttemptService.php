@@ -464,6 +464,11 @@ class ExamAttemptService
                 'draft_saved_at' => now(),
             ])->save();
 
+            // Saving answers shows the student is there, even if pings are lost.
+            $assignment->lobby?->participants()
+                ->where('student_id', $student->id)
+                ->update(['last_seen_at' => now()]);
+
             return ['submission' => $submission, 'error' => null, 'expired' => false, 'finalized' => false];
         });
     }
@@ -548,12 +553,13 @@ class ExamAttemptService
      * Teacher undo of a submission made by accident: the answers go back to
      * being the saved draft, the score is removed, and a timed attempt gets
      * the time it had left (at least MIN_REOPEN_MINUTES), counted from when
-     * the student opens it again (see resumeReopened()). The removed result is
-     * kept in the activity log. Returns an error message, or null.
+     * the student opens it again (see resumeReopened()). The teacher may give
+     * a number of minutes instead. The removed result is kept in the activity
+     * log. Returns an error message, or null.
      */
-    public function reopen(Submission $submission, int $teacherId): ?string
+    public function reopen(Submission $submission, int $teacherId, ?int $minutes = null): ?string
     {
-        return DB::transaction(function () use ($submission, $teacherId) {
+        return DB::transaction(function () use ($submission, $teacherId, $minutes) {
             // Same lock order as submit() and saveDraft(): assignment, then attempt.
             $assignment = Assignment::query()->whereKey($submission->assignment_id)->sharedLock()->firstOrFail();
             $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->firstOrFail();
@@ -581,7 +587,7 @@ class ExamAttemptService
             $left = null;
 
             if ($locked->expires_at !== null) {
-                $left = max(
+                $left = $minutes !== null ? $minutes * 60 : max(
                     self::MIN_REOPEN_MINUTES * 60,
                     (int) $locked->submitted_at->diffInSeconds($locked->expires_at)
                 );

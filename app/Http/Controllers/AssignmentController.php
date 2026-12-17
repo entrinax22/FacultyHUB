@@ -1657,10 +1657,11 @@ class AssignmentController extends Controller
                 $submission->status,
 
             'finalized' => $submission->finalized_at !== null,
+            'in_progress' => $submission->isInProgress(),
             'retake_request' => $submission->retakeRequest(),
 
             'submitted_at' =>
-                $submission->submitted_at,
+                $submission->isInProgress() ? null : $submission->submitted_at,
 
             'grade' => $submission->grade
                 ? [

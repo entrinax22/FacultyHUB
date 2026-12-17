@@ -111,6 +111,15 @@ class Submission extends Model
         return $this->status === 'approved';
     }
 
+    /**
+     * Started but not submitted. submitted_at cannot tell: the database fills
+     * it in when the attempt starts.
+     */
+    public function isInProgress(): bool
+    {
+        return $this->started_at !== null && $this->finalized_at === null && ! $this->isGraded();
+    }
+
     public function isFinalized(): bool
     {
         return $this->finalized_at !== null;

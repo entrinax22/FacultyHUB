@@ -64,6 +64,8 @@ const duration = ref<number | string>(30);
 const limit = ref<number | string>(3);
 const action = ref('warn');
 const messages = ref<Record<string, string>>({});
+/** Minutes to give back on reopening; empty means the time that was left. */
+const reopenMinutes = ref<Record<string, number | string>>({});
 const busy = ref(false);
 // Encrypted ids change on every poll, so ticks are kept by the stable key.
 const picked = ref<string[]>([]);
@@ -244,14 +246,15 @@ async function warn(participant: Participant) {
 }
 
 async function reopen(participant: Participant) {
+    const minutes = reopenMinutes.value[participant.key] || null;
     const confirmed = await confirmAction({
         title: 'Reopen this attempt?',
-        message: `${participant.name} keeps their answers and gets back the time they had left (at least 5 minutes). Their score is removed until they submit again.`,
+        message: `${participant.name} keeps their answers and gets ${minutes ? `${minutes} minute(s)` : 'back the time they had left (at least 5 minutes)'}, counted from when they return. Their score is removed until they submit again.`,
         confirmText: 'Reopen',
     });
 
-    if (confirmed) {
-        await act(participant, 'reopen');
+    if (confirmed && (await act(participant, 'reopen', { minutes }))) {
+        delete reopenMinutes.value[participant.key];
     }
 }
 
@@ -512,6 +515,15 @@ async function submitFor(participant: Participant) {
                                     · offline
                                 </template>
                             </p>
+                            <p
+                                v-if="
+                                    participant.status === 'in_progress' &&
+                                    !participant.online
+                                "
+                                class="text-xs text-amber-700 dark:text-amber-300"
+                            >
+                                Exam page closed or no connection
+                            </p>
                         </div>
                     </div>
 
@@ -551,8 +563,18 @@ async function submitFor(participant: Participant) {
 
                     <div
                         v-if="participant.status === 'submitted'"
-                        class="flex gap-2"
+                        class="flex flex-wrap gap-2"
                     >
+                        <Input
+                            v-model="reopenMinutes[participant.key]"
+                            type="number"
+                            min="1"
+                            max="600"
+                            placeholder="Minutes"
+                            title="Minutes to give. Leave empty for the time they had left."
+                            :aria-label="`Minutes to give ${participant.name}`"
+                            class="h-8 w-24"
+                        />
                         <Button
                             type="button"
                             size="sm"

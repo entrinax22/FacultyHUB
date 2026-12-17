@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { useNow } from '@vueuse/core';
 import axios from 'axios';
 import {
     ArrowLeft,
@@ -30,6 +31,7 @@ import type {
     MixedAnswerValue,
     PlayerQuestion,
 } from '@/lib/assignmentTypes';
+import { closedReasonText } from '@/lib/closedReason';
 import {
     hasEnforcedEndTime,
     isAttemptStarted,
@@ -71,6 +73,7 @@ type Existing = {
     draft_saved_at: string | null;
     finalized_at: string | null;
     status: string;
+    closed_reason?: string | null;
 };
 
 type Assignment = {
@@ -140,7 +143,7 @@ const props = defineProps<{
 }>();
 
 // Set when the teacher runs this assessment from a lobby.
-const lobby = props.exam?.lobby ?? null;
+const lobby = ref<LobbySnapshot | null>(props.exam?.lobby ?? null);
 
 // Questions are withheld until a timed exam is started. The start response
 // supplies them without reloading the document, so fullscreen can remain
@@ -503,6 +506,62 @@ function serverNow() {
     return Date.now() + serverClockOffset;
 }
 
+/** Minutes a student gets if they start now; a lobby ends for all at once. */
+const now = useNow({ interval: 1000 });
+const minutesIfStarted = computed(() => {
+    const current = now.value.getTime() + serverClockOffset;
+    const ends = [
+        lobby.value?.ends_at
+            ? new Date(lobby.value.ends_at).getTime()
+            : props.exam?.duration_minutes
+              ? current + props.exam.duration_minutes * 60000
+              : Infinity,
+        assignment.value.due_date
+            ? new Date(assignment.value.due_date).getTime()
+            : Infinity,
+    ];
+    const left = Math.min(...ends) - current;
+
+    return Number.isFinite(left) ? Math.max(0, Math.floor(left / 60000)) : null;
+});
+
+/** Says so once when 5 minutes, and then 1 minute, are left. */
+function warnTimeLeft(before: number, left: number) {
+    const minutes = [1, 5].find(
+        (mark) => before > mark * 60 && left <= mark * 60 && left > 0,
+    );
+
+    if (minutes) {
+        toast.warning(
+            `${minutes} minute${minutes === 1 ? '' : 's'} left. Your answers are submitted automatically when time runs out.`,
+            { duration: 10000 },
+        );
+    }
+}
+
+/** Leaving does not stop the clock, and a tap on Back is easily an accident. */
+async function leaveExam() {
+    if (
+        props.exam &&
+        !(await confirmAction({
+            title: 'Leave the exam?',
+            message:
+                'Your exam is not submitted and the timer keeps running. To continue, open the exam again and tap Resume before time runs out.',
+            confirmText: 'Leave',
+            cancelText: 'Keep working',
+            initialFocus: 'cancel',
+        }))
+    ) {
+        return;
+    }
+
+    if (props.exam) {
+        await draft.save();
+    }
+
+    router.visit(`/my-sections/${assignment.value.section.id}/assignments`);
+}
+
 function updateRemainingTime() {
     if (!examExpiresAt.value) {
         remainingSeconds.value = 0;
@@ -510,12 +569,16 @@ function updateRemainingTime() {
         return;
     }
 
+    const before = remainingSeconds.value;
+
     remainingSeconds.value = Math.max(
         0,
         Math.floor(
             (new Date(examExpiresAt.value).getTime() - serverNow()) / 1000,
         ),
     );
+
+    warnTimeLeft(before, remainingSeconds.value);
 
     if (remainingSeconds.value === 0 && examStarted.value) {
         void handleTimeUp();
@@ -843,17 +906,6 @@ async function startExam() {
         monitored && fullscreenSupported
             ? requestFullscreen()
             : Promise.resolve(true);
-    const cameraPermissionRequest = monitored
-        ? checkCameraPermission()
-        : Promise.resolve(null);
-
-    void cameraPermissionRequest.then((granted) => {
-        if (granted === false) {
-            recordOrQueueEvent('camera_permission_denied', {
-                source: 'getUserMedia',
-            });
-        }
-    });
 
     // Fullscreen is required for monitored exams. This must happen from the
     // Start button gesture, before any network request or page transition.
@@ -885,6 +937,13 @@ async function startExam() {
         showApiToast(response);
 
         const data = response.data?.data ?? {};
+
+        lobby.value = data.lobby ?? lobby.value;
+
+        if (data.server_now) {
+            serverClockOffset =
+                new Date(data.server_now).getTime() - Date.now();
+        }
 
         assignment.value = {
             ...assignment.value,
@@ -933,14 +992,41 @@ async function startExam() {
 |--------------------------------------------------------------------------
 */
 
-let askingCamera = false;
+/** Long enough to answer the prompt; a browser that never replies is skipped. */
+const CAMERA_WAIT_MS = 20000;
+const askingCamera = ref(false);
+let cameraAsked = false;
+
+// Asked when the terms are accepted, before fullscreen: the prompt can close
+// fullscreen, which looked like the student leaving it.
+watch(termsAccepted, async (accepted) => {
+    if (
+        !accepted ||
+        cameraAsked ||
+        examStarted.value ||
+        !isMonitored(props.exam)
+    ) {
+        return;
+    }
+
+    cameraAsked = true;
+
+    if ((await checkCameraPermission()) === false) {
+        recordOrQueueEvent('camera_permission_denied', {
+            source: 'getUserMedia',
+        });
+    }
+});
 
 async function checkCameraPermission() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         return null;
     }
 
-    askingCamera = true;
+    askingCamera.value = true;
+    const giveUp = window.setTimeout(() => {
+        askingCamera.value = false;
+    }, CAMERA_WAIT_MS);
 
     try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -954,7 +1040,8 @@ async function checkCameraPermission() {
     } catch {
         return false;
     } finally {
-        askingCamera = false;
+        window.clearTimeout(giveUp);
+        askingCamera.value = false;
     }
 }
 
@@ -1021,8 +1108,23 @@ const monitoringActive = computed(
         Boolean(props.exam?.proctoring_enabled),
 );
 
+/*
+ * On a phone the keyboard, the address bar and rotation all resize the
+ * window, so a resize says nothing about leaving the exam.
+ */
+const reportsResize = !window.matchMedia('(pointer: coarse)').matches;
+
+const monitoringText = reportsResize
+    ? 'Monitoring active: tab, window, fullscreen, clipboard, and resize activity is being recorded.'
+    : 'Monitoring active: tab, window, fullscreen, and clipboard activity is being recorded.';
+
+let eventNumber = 0;
+const pageKey = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+
 function getMonitoringMetadata() {
     return {
+        // Lets the server ignore an event that is sent twice.
+        event_id: `${pageKey}-${++eventNumber}`,
         visible: !document.hidden,
         fullscreen: Boolean(document.fullscreenElement),
         timestamp: new Date().toISOString(),
@@ -1138,6 +1240,14 @@ async function flushEvents() {
 
                 eventDeliveryError.value = false;
             } catch (error) {
+                // The attempt is closed: sending again cannot help.
+                if (
+                    axios.isAxiosError(error) &&
+                    [403, 404, 422].includes(error.response?.status ?? 0)
+                ) {
+                    continue;
+                }
+
                 pendingEvents.value.unshift(...events);
 
                 eventDeliveryError.value = true;
@@ -1256,7 +1366,7 @@ function cancelBlur() {
 }
 
 function handleWindowBlur() {
-    if (askingCamera) {
+    if (askingCamera.value) {
         return;
     }
 
@@ -1396,7 +1506,9 @@ function attachMonitoring() {
 
     document.addEventListener('keydown', handleKeyDown);
 
-    window.addEventListener('resize', handleResize);
+    if (reportsResize) {
+        window.addEventListener('resize', handleResize);
+    }
 
     window.addEventListener('blur', handleWindowBlur);
 
@@ -1538,17 +1650,14 @@ onBeforeUnmount(() => {
         >
             <div class="flex items-center gap-3">
                 <Button
+                    type="button"
                     variant="outline"
                     size="icon"
-                    as-child
                     class="h-9 w-9 shrink-0"
+                    @click="leaveExam"
                 >
-                    <Link
-                        :href="`/my-sections/${assignment.section.id}/assignments`"
-                    >
-                        <ArrowLeft class="h-4 w-4" />
-                        <span class="sr-only"> Back </span>
-                    </Link>
+                    <ArrowLeft class="h-4 w-4" />
+                    <span class="sr-only"> Back </span>
                 </Button>
 
                 <div class="min-w-0 flex-1">
@@ -1841,6 +1950,26 @@ onBeforeUnmount(() => {
                         </div>
                     </div>
 
+                    <p
+                        v-if="minutesIfStarted !== null"
+                        class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+                    >
+                        <span class="font-semibold">
+                            {{
+                                minutesIfStarted < 1
+                                    ? 'You have less than a minute'
+                                    : `You have about ${minutesIfStarted} minute${minutesIfStarted === 1 ? '' : 's'}`
+                            }}
+                            if you start now.
+                        </span>
+                        <template v-if="lobby?.ends_at">
+                            The exam ends at the same time for everyone, even if
+                            you start late.
+                        </template>
+                        Your answers are submitted automatically when time runs
+                        out.
+                    </p>
+
                     <label
                         class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/30"
                     >
@@ -1868,13 +1997,17 @@ onBeforeUnmount(() => {
                     <Button
                         type="button"
                         class="w-full sm:w-auto"
-                        :disabled="!termsAccepted || startingExam"
+                        :disabled="
+                            !termsAccepted || startingExam || askingCamera
+                        "
                         @click="startExam"
                     >
                         {{
                             startingExam
                                 ? 'Starting Exam...'
-                                : 'Accept Terms and Start Exam'
+                                : askingCamera
+                                  ? 'Answer the camera request first'
+                                  : 'Accept Terms and Start Exam'
                         }}
                     </Button>
                 </div>
@@ -1920,7 +2053,7 @@ onBeforeUnmount(() => {
                     >
                         {{
                             monitoringActive
-                                ? 'Monitoring active: tab, window, fullscreen, clipboard, and resize activity is being recorded.'
+                                ? monitoringText
                                 : 'Monitoring is initializing...'
                         }}
                     </p>
@@ -1952,7 +2085,7 @@ onBeforeUnmount(() => {
                             >
                                 {{
                                     monitoringActive
-                                        ? 'Monitoring active: tab, window, fullscreen, clipboard, and resize activity is being recorded.'
+                                        ? monitoringText
                                         : 'Monitoring is initializing...'
                                 }}
                             </p>
@@ -2031,6 +2164,7 @@ onBeforeUnmount(() => {
                         <p
                             class="text-sm leading-relaxed text-green-700 dark:text-green-400"
                         >
+                            {{ closedReasonText(existing.closed_reason) }}
                             Your submission has been graded and approved. You
                             can no longer edit it.
                         </p>
@@ -2064,8 +2198,12 @@ onBeforeUnmount(() => {
                             class="mt-0.5 h-5 w-5 shrink-0 text-green-600"
                         />
                         <p class="text-sm leading-relaxed">
-                            Your answers were submitted. Your instructor will
-                            release your score after grading.
+                            {{
+                                closedReasonText(existing.closed_reason) ||
+                                'Your answers were submitted.'
+                            }}
+                            Your instructor will release your score after
+                            grading.
                         </p>
                     </div>
                     <Button

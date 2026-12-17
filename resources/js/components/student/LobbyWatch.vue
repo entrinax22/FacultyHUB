@@ -25,6 +25,9 @@ usePolling(async () => {
     const response = await axios.post(
         `/assignments/${props.assignmentId}/lobby/ping`,
         { seen: sent },
+        // Without a limit, one request lost on a weak connection would stop
+        // all later ones, and the teacher would see the student as offline.
+        { timeout: 10000 },
     );
     const data = response.data?.data;
 
