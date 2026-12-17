@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Concerns\ResolvesStudent;
 use App\Models\Assignment;
 use App\Models\Enrollment;
+use App\Models\Grade;
 use App\Models\GradingComponent;
 use App\Models\GradingItemScore;
 use App\Models\Module;
@@ -325,11 +326,21 @@ class StudentModuleController extends Controller
                     ->orderBy('order'),
             ])
             ->orderBy('order')
-            ->get()
-            ->map(function ($component) use ($student) {
+            ->get();
+
+        // Released assessment grades, for items linked to an assessment.
+        $assessmentScores = Grade::query()
+            ->where('student_id', $student->id)
+            ->where('section_id', $section->id)
+            ->where('is_released', true)
+            ->whereHas('assignment', fn ($query) => $query->where('is_published', true))
+            ->pluck('raw_score', 'assignment_id');
+
+        $components = $components
+            ->map(function ($component) use ($student, $assessmentScores) {
 
                 $items = $component->items
-                    ->map(function ($item) use ($student) {
+                    ->map(function ($item) use ($student, $assessmentScores) {
 
                         $scoreRecord = GradingItemScore::where(
                             'grading_item_id',
@@ -339,11 +350,15 @@ class StudentModuleController extends Controller
                                 'student_id',
                                 $student->id
                             )
-                            ->where(
-                                'is_released',
-                                true
-                            )
+                            ->whereNotNull('score')
                             ->first();
+
+                        // Same rule as the class record: a score the teacher
+                        // entered replaces the assessment grade, even while
+                        // it is not released yet.
+                        $score = $scoreRecord
+                            ? ($scoreRecord->is_released ? $scoreRecord->score : null)
+                            : $assessmentScores->get($item->assignment_id);
 
                         return [
                             'id' => $this->encryptId(
@@ -354,12 +369,12 @@ class StudentModuleController extends Controller
 
                             'max_score' => $item->max_score,
 
-                            'score' => $scoreRecord?->score,
+                            'score' => $score,
 
                             'is_released' =>
-                                $scoreRecord !== null,
+                                $score !== null,
 
-                            'score_id' => $scoreRecord
+                            'score_id' => $scoreRecord?->is_released
                                 ? $this->encryptId(
                                     $scoreRecord->id
                                 )
@@ -821,7 +836,7 @@ class StudentModuleController extends Controller
                 $student->id
             ),
 
-            'student_number' => $student->student_number,
+            'student_no' => $student->student_no,
 
             'first_name' => $student->first_name,
 

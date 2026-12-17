@@ -36,23 +36,15 @@ class TransmutationScale extends Model
 
     public static function transmute(float $score, int $sectionId): string
     {
-        $scale = static::where('section_id', $sectionId)->orderByDesc('min_score')->get();
+        // Averages have decimals, so a row applies from its minimum up to the
+        // next row's minimum. Its maximum is only shown, never compared.
+        $score = round($score, 2);
 
-        if ($scale->isEmpty()) {
-            foreach (static::defaultScale() as $row) {
-                if ($score >= $row['min'] && $score <= $row['max']) {
-                    return $row['grade'];
-                }
-            }
-            return '5.00';
-        }
+        $rows = static::where('section_id', $sectionId)->get()
+            ->map(fn (self $row) => ['min' => $row->min_score, 'grade' => $row->grade]);
 
-        foreach ($scale as $row) {
-            if ($score >= $row->min_score && $score <= $row->max_score) {
-                return $row->grade;
-            }
-        }
-
-        return '5.00';
+        return collect($rows->isEmpty() ? static::defaultScale() : $rows)
+            ->sortByDesc('min')
+            ->first(fn (array $row) => $score >= $row['min'])['grade'] ?? '5.00';
     }
 }

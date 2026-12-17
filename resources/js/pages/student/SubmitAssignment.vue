@@ -484,6 +484,12 @@ const isPastDue = computed(() =>
     ),
 );
 
+/** The server refuses new work; a started exam follows its own deadline. */
+const deadlinePassed = computed(
+    () =>
+        isPastDue.value && !closed.value && (!props.existing || !props.exam),
+);
+
 /*
  * Answering questions takes over the screen: no portal header or tabs, the
  * progress stays on top and the navigation stays at the bottom.
@@ -492,7 +498,7 @@ const answering = computed(
     () =>
         isQuestionBased &&
         (!props.exam || examStarted.value) &&
-        !(isPastDue.value && !props.existing) &&
+        !deadlinePassed.value &&
         props.existing?.status !== 'approved' &&
         !alreadySubmitted.value,
 );
@@ -509,7 +515,16 @@ const acceptingTerms = computed(
 
 const onStage = computed(() => answering.value || acceptingTerms.value);
 
-useFocusMode(onStage);
+/** A running essay or code exam: no portal links to leave by accident. */
+const writingExam = computed(
+    () =>
+        !isQuestionBased &&
+        Boolean(props.exam) &&
+        examStarted.value &&
+        !closed.value,
+);
+
+useFocusMode(computed(() => onStage.value || writingExam.value));
 
 /*
 |--------------------------------------------------------------------------
@@ -1800,6 +1815,18 @@ onBeforeUnmount(() => {
             >
                 <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                     <Button
+                        v-if="writingExam"
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        class="mt-0.5 h-9 w-9 shrink-0"
+                        @click="leaveExam"
+                    >
+                        <ArrowLeft class="h-4 w-4" />
+                        <span class="sr-only"> Back </span>
+                    </Button>
+                    <Button
+                        v-else
                         variant="outline"
                         size="icon"
                         as-child
@@ -2209,12 +2236,22 @@ onBeforeUnmount(() => {
                  PAST DUE
             =========================================================== -->
             <div
-                v-if="isPastDue && !existing"
+                v-if="deadlinePassed"
                 class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/20 dark:text-red-400"
             >
                 <Clock class="mt-0.5 h-4 w-4 shrink-0" />
 
-                <p class="leading-relaxed">
+                <p v-if="existing" class="leading-relaxed">
+                    This assignment is past its due date, so your submission can
+                    no longer be changed.
+                    <Link
+                        :href="`/submissions/${existing.id}`"
+                        class="font-medium underline underline-offset-4"
+                    >
+                        View submission
+                    </Link>
+                </p>
+                <p v-else class="leading-relaxed">
                     This assignment is past its due date and can no longer be
                     submitted.
                 </p>

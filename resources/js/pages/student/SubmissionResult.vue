@@ -212,8 +212,11 @@ function getDisplayedPercentage(): number | null {
         return props.submission.grade.percentage;
     }
 
-    if (isAiGraded && aiScore !== null) {
-        return aiScore;
+    // The AI score is in points, not percent.
+    const maxScore = props.submission.assignment.max_score;
+
+    if (isAiGraded && aiScore !== null && maxScore > 0) {
+        return (aiScore / maxScore) * 100;
     }
 
     return null;
