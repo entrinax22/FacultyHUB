@@ -15,6 +15,7 @@ import {
 import { computed, ref, onMounted, watch } from 'vue';
 
 import ClassNotebook from '@/components/ClassNotebook.vue';
+import ContentSkeleton from '@/components/ContentSkeleton.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -660,16 +661,11 @@ onMounted(() => {
         <!-- INITIAL LOADING -->
         <!-- ========================================================= -->
 
-        <div
+        <ContentSkeleton
             v-if="loading && sections.length === 0"
-            class="flex min-h-48 items-center justify-center rounded-xl border border-dashed p-6"
-        >
-            <div class="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 class="h-4 w-4 animate-spin" />
-
-                Loading sections...
-            </div>
-        </div>
+            variant="cards"
+            label="Loading sections"
+        />
 
         <!-- ========================================================= -->
         <!-- EMPTY STATE -->

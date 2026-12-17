@@ -13,6 +13,7 @@ import {
 import { computed, onMounted, ref } from 'vue';
 
 
+import ContentSkeleton from '@/components/ContentSkeleton.vue';
 import InputError from '@/components/InputError.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import CopySetupDialog from '@/components/sections/CopySetupDialog.vue';
@@ -628,12 +629,10 @@ function applyPreset(
         </div>
 
         <!-- Loading -->
-        <div
+        <ContentSkeleton
             v-if="loading"
-            class="rounded-xl border p-8 text-center text-sm text-muted-foreground"
-        >
-            Loading grading components...
-        </div>
+            label="Loading grading components"
+        />
 
         <template v-else>
             <!-- Weight Progress -->

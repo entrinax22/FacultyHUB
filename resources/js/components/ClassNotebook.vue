@@ -13,8 +13,8 @@ defineProps<{
 
 <template>
     <article
-        class="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md"
-        :class="`cover-${cover}`"
+        class="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-[box-shadow,translate] duration-200 hover:shadow-md"
+        :class="[`cover-${cover}`, href && 'hover:-translate-y-0.5']"
     >
         <div class="notebook-cover relative py-5 pr-5 pl-9">
             <div class="notebook-label">

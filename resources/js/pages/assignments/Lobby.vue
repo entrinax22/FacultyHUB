@@ -14,6 +14,7 @@ import { confirmAction } from '@/composables/useConfirmDialog';
 import { useFocusMode } from '@/composables/useFocusMode';
 import { closedReasonText } from '@/lib/closedReason';
 import { showApiError, showApiToast } from '@/lib/flashToast';
+import { holdPlace } from '@/lib/listMotion';
 import { lobbyTime, usePolling } from '@/lib/lobby';
 import type { LobbyDetails } from '@/lib/lobby';
 
@@ -83,6 +84,21 @@ const groups = computed(() => {
     ].filter((group) => group.rows.length);
 });
 
+/** One flat list, so a card can glide from one group to the next. */
+const entries = computed(() =>
+    groups.value.flatMap((group) => [
+        { key: group.title, group, participant: null },
+        ...group.rows.map((participant) => ({
+            key: participant.key,
+            group,
+            participant,
+        })),
+    ]),
+);
+
+/** Students with a new violation or retake request since the last check. */
+const alerts = ref(new Set<string>());
+
 const STATUS = {
     waiting: 'Not started',
     in_progress: 'Answering',
@@ -92,6 +108,24 @@ const STATUS = {
 /** Shows the newest board; replies still on their way are older. */
 function apply(data: Board) {
     latest++;
+
+    const before = new Map(
+        board.value?.participants.map((p) => [p.key, p] as const),
+    );
+    alerts.value = new Set(
+        data.participants
+            .filter((now) => {
+                const old = before.get(now.key);
+
+                return (
+                    old &&
+                    (now.violations > old.violations ||
+                        (now.retake_request !== null &&
+                            old.retake_request === null))
+                );
+            })
+            .map((p) => p.key),
+    );
     board.value = data;
 }
 
@@ -371,23 +405,23 @@ async function submitFor(participant: Participant) {
             </header>
 
             <!-- Waiting room -->
-            <ul
+            <TransitionGroup
                 v-if="board && state === 'waiting'"
-                class="grid grid-cols-2 gap-2 min-[360px]:grid-cols-3 sm:flex sm:flex-wrap sm:justify-center sm:gap-4"
+                tag="ul"
+                name="tile"
+                class="relative grid grid-cols-2 gap-2 min-[360px]:grid-cols-3 sm:flex sm:flex-wrap sm:justify-center sm:gap-4"
+                @before-leave="holdPlace"
             >
                 <li
-                    v-for="(participant, index) in board.participants"
+                    v-for="participant in board.participants"
                     :key="participant.key"
                     class="stage-tile flex min-w-0 flex-col items-center gap-1 rounded-xl p-2 text-center text-white sm:w-36 sm:p-3"
                     :class="participant.online ? '' : 'opacity-50'"
                 >
                     <LobbyAvatar
+                        :key="participant.avatar"
                         :name="participant.avatar"
-                        class="size-14 motion-safe:animate-bounce sm:size-20"
-                        :style="{
-                            animationDelay: `${(index % 6) * 150}ms`,
-                            animationDuration: '2s',
-                        }"
+                        class="size-14 animate-hop sm:size-20"
                     />
                     <span class="w-full truncate font-semibold">{{
                         participant.nickname
@@ -418,33 +452,37 @@ async function submitFor(participant: Participant) {
                         Remove student
                     </button>
                 </li>
-            </ul>
+            </TransitionGroup>
 
             <!-- Monitor board -->
-            <section
-                v-for="group in board && state && state !== 'waiting'
-                    ? groups
-                    : []"
-                :key="group.title"
-                class="space-y-2"
+            <TransitionGroup
+                v-if="board && state !== 'waiting'"
+                tag="div"
+                name="card"
+                class="relative grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                @before-leave="holdPlace"
             >
-                <h2 class="text-sm font-semibold">
-                    {{ group.title }} ({{ group.rows.length }})
-                </h2>
-                <ul
-                    class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                <template
+                    v-for="{ key, group, participant } in entries"
+                    :key="key"
                 >
-                    <li
-                        v-for="participant in group.rows"
-                        :key="participant.key"
+                    <h2
+                        v-if="!participant"
+                        class="col-span-full mt-3 text-sm font-semibold first:mt-0"
+                    >
+                        {{ group.title }} ({{ group.rows.length }})
+                    </h2>
+                    <article
+                        v-else
                         class="space-y-2 rounded-2xl border bg-card p-3"
-                        :class="
+                        :class="[
                             participant.locked
                                 ? 'border-destructive/30'
                                 : participant.violations
                                   ? 'border-warning/30'
-                                  : ''
-                        "
+                                  : '',
+                            alerts.has(participant.key) && 'animate-alert',
+                        ]"
                     >
                         <div class="flex items-center gap-3">
                             <LobbyAvatar
@@ -615,9 +653,9 @@ async function submitFor(participant: Participant) {
                                 Warn
                             </Button>
                         </form>
-                    </li>
-                </ul>
-            </section>
+                    </article>
+                </template>
+            </TransitionGroup>
         </div>
     </div>
 </template>

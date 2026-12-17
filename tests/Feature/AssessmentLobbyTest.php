@@ -125,6 +125,12 @@ test('students are sent to the lobby and pick a unique nickname and character', 
     // Classmates see nicknames, never real names.
     $players = $this->postJson(route('assignments.lobby.ping', $this->id))->assertOk()->json('data.players');
     expect(json_encode($players))->toContain('Ace')->not->toContain('Test Student');
+
+    // Each player keeps one key between checks, so tiles follow the right student.
+    $again = $this->postJson(route('assignments.lobby.ping', $this->id))->assertOk()->json('data.players');
+    expect(array_column($players, 'key'))->toHaveCount(2)
+        ->and(array_unique(array_column($players, 'key')))->toHaveCount(2)
+        ->and(array_column($again, 'key'))->toBe(array_column($players, 'key'));
 });
 
 function monitoredLobby($test, string $action): string

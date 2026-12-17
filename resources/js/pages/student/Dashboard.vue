@@ -98,7 +98,7 @@ function actionLabel(item: Todo): string {
 <template>
     <Head title="My classes" />
 
-    <div class="flex flex-1 flex-col gap-6">
+    <div class="stagger flex flex-1 flex-col gap-6">
         <HomeBanner
             :title="`Hi, ${student.first_name}`"
             :description="

@@ -375,7 +375,11 @@ class AssessmentLobbyController extends Controller
                 'me' => $me?->card(),
                 'players' => $me && $session->state() === AssessmentSession::WAITING
                     ? $session->participants()->orderBy('joined_at')->orderBy('id')->get()
-                        ->map(fn ($participant) => [...$participant->card(), 'you' => $participant->id === $me->id])
+                        ->map(fn ($participant) => [
+                            'key' => $participant->publicKey(),
+                            ...$participant->card(),
+                            'you' => $participant->id === $me->id,
+                        ])
                         ->all()
                     : [],
                 'locked' => $me?->locked_at !== null,
@@ -589,7 +593,7 @@ class AssessmentLobbyController extends Controller
                 return [
                     'id' => Crypt::encryptString((string) $participant->id),
                     // Encrypted ids change every time; this one does not.
-                    'key' => substr(hash_hmac('sha256', "participant:{$participant->id}", (string) config('app.key')), 0, 16),
+                    'key' => $participant->publicKey(),
                     ...$participant->card(),
                     'name' => $participant->student->full_name,
                     'online' => $participant->isOnline(),

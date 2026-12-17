@@ -12,6 +12,7 @@ import type {
     GradingQuestion,
 } from '@/components/assessment/grading/MixedGradingQuestion.vue';
 import StatusPill from '@/components/assignments/StatusPill.vue';
+import ContentSkeleton from '@/components/ContentSkeleton.vue';
 import FormattedText from '@/components/FormattedText.vue';
 import InputError from '@/components/InputError.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
@@ -388,13 +389,11 @@ onMounted(() => {
     <!-- Loading -->
     <!-- ================================================================ -->
 
-    <div v-if="loading" class="flex min-h-[400px] items-center justify-center">
-        <div class="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 class="h-4 w-4 animate-spin" />
-
-            Loading submission...
-        </div>
-    </div>
+    <ContentSkeleton
+        v-if="loading"
+        label="Loading submission"
+        class="p-3 sm:p-4 lg:p-6"
+    />
 
     <!-- ================================================================ -->
     <!-- Failed to Load -->

@@ -253,7 +253,7 @@ function dueClass(row: Row): string {
                     : ''
             "
         >
-            <div class="min-w-0 space-y-6">
+            <div class="stagger min-w-0 space-y-6">
                 <section
                     v-for="group in groups"
                     :key="group.key"

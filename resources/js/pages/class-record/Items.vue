@@ -10,6 +10,7 @@ import {
 } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 
+import ContentSkeleton from '@/components/ContentSkeleton.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -541,12 +542,10 @@ function presetsFor(
         </div>
 
         <!-- Loading -->
-        <div
+        <ContentSkeleton
             v-if="loading"
-            class="rounded-xl border p-10 text-center text-sm text-muted-foreground"
-        >
-            Loading assessment items...
-        </div>
+            label="Loading assessment items"
+        />
 
         <template v-else>
 

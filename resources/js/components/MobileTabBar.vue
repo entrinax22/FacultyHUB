@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { computed, useSlots } from 'vue';
 import type { Component } from 'vue';
 
 /** Main pages within thumb reach on phones. Layouts leave room below. */
-defineProps<{
+const props = defineProps<{
     label: string;
     tabs: {
         title: string;
@@ -12,24 +13,44 @@ defineProps<{
         active: boolean;
     }[];
 }>();
+
+const slots = useSlots();
+const activeIndex = computed(() => props.tabs.findIndex((tab) => tab.active));
+/** Every tab, and the slot's button, takes an equal share of the width. */
+const tabWidth = computed(
+    () => `${100 / (props.tabs.length + (slots.default ? 1 : 0))}%`,
+);
 </script>
 
 <template>
     <nav
         :aria-label="label"
-        class="fixed inset-x-0 bottom-0 z-30 flex h-16 border-t bg-card md:hidden print:hidden"
+        class="tab-bar fixed inset-x-0 bottom-0 z-30 flex h-16 border-t bg-card md:hidden print:hidden"
     >
+        <!-- Slides under the open tab. Laid out like a tab, so it lines up. -->
+        <span
+            v-if="activeIndex >= 0"
+            class="pointer-events-none absolute inset-y-0 left-0 flex flex-col items-center justify-center gap-0.5 transition-transform duration-300 ease-settle"
+            :style="{
+                width: tabWidth,
+                transform: `translateX(${activeIndex * 100}%)`,
+            }"
+            aria-hidden="true"
+        >
+            <span class="h-7 w-12 rounded-full bg-accent" />
+            <span class="h-4" />
+        </span>
         <Link
             v-for="tab in tabs"
             :key="tab.href"
             :href="tab.href"
             :aria-current="tab.active ? 'page' : undefined"
-            class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium outline-none focus-visible:bg-muted"
+            class="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium outline-none focus-visible:bg-muted"
             :class="tab.active ? 'text-foreground' : 'text-muted-foreground'"
         >
             <span
-                class="flex h-7 w-12 items-center justify-center rounded-full"
-                :class="tab.active && 'bg-accent text-accent-foreground'"
+                class="flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200"
+                :class="tab.active && 'text-accent-foreground'"
             >
                 <component :is="tab.icon" class="size-5" aria-hidden="true" />
             </span>

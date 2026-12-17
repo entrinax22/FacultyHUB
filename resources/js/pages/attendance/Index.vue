@@ -6,12 +6,12 @@ import {
     Trash2,
     Lock,
     BarChart2,
-    Loader2,
     ClipboardList,
 } from 'lucide-vue-next';
 import { onMounted, ref } from 'vue';
 
 import BaseTable from '@/components/BaseTable.vue';
+import ContentSkeleton from '@/components/ContentSkeleton.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
@@ -439,15 +439,10 @@ onMounted(() => {
         </div>
 
         <!-- Loading -->
-        <div
+        <ContentSkeleton
             v-if="loading"
-            class="flex items-center justify-center rounded-xl border p-12 text-sm text-muted-foreground"
-        >
-            <div class="flex items-center gap-2">
-                <Loader2 class="h-4 w-4 animate-spin" />
-                Loading attendance sessions...
-            </div>
-        </div>
+            label="Loading attendance sessions"
+        />
 
         <template v-else>
 

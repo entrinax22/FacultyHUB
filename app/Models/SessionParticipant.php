@@ -43,6 +43,12 @@ class SessionParticipant extends Model
         ];
     }
 
+    /** Stable and safe to show classmates: it names no student and opens nothing. */
+    public function publicKey(): string
+    {
+        return substr(hash_hmac('sha256', "participant:{$this->id}", (string) config('app.key')), 0, 16);
+    }
+
     public function student()
     {
         return $this->belongsTo(Student::class);

@@ -121,7 +121,7 @@ defineOptions({
                 class="h-2 w-full overflow-hidden rounded-full bg-muted"
             >
                 <div
-                    class="h-full rounded-full bg-primary transition-all"
+                    class="h-full animate-fill rounded-full bg-primary transition-[width]"
                     :style="{
                         width: `${
                             progress.total > 0
@@ -150,7 +150,7 @@ defineOptions({
 
         <div
             v-else
-            class="min-w-0 space-y-2"
+            class="stagger min-w-0 space-y-2"
         >
             <Link
                 v-for="mod in modules"

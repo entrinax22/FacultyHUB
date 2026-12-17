@@ -12,6 +12,7 @@ import {
 import { computed, nextTick, onMounted, ref } from 'vue';
 
 import BaseTable from '@/components/BaseTable.vue';
+import ContentSkeleton from '@/components/ContentSkeleton.vue';
 
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
@@ -893,20 +894,11 @@ onMounted(() => {
     <!-- LOADING -->
     <!-- ============================================================= -->
 
-    <div
+    <ContentSkeleton
         v-if="loading && !section"
-        class="flex flex-1 items-center justify-center p-6"
-    >
-        <div
-            class="flex items-center gap-2 text-sm text-muted-foreground"
-        >
-            <Loader2
-                class="h-4 w-4 animate-spin"
-            />
-
-            Loading section...
-        </div>
-    </div>
+        label="Loading section"
+        class="p-3 sm:p-4 lg:p-6"
+    />
 
     <!-- ============================================================= -->
     <!-- CONTENT -->
