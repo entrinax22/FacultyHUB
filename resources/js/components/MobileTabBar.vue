@@ -47,8 +47,14 @@ const tabWidth = computed(
             }"
             aria-hidden="true"
         >
-            <span class="h-7 w-12 rounded-full bg-accent" />
-            <span class="h-4" />
+            <span
+                v-if="floating"
+                class="absolute inset-1.5 rounded-full bg-primary/20"
+            />
+            <template v-else>
+                <span class="h-7 w-12 rounded-full bg-accent" />
+                <span class="h-4" />
+            </template>
         </span>
         <Link
             v-for="tab in tabs"
@@ -56,11 +62,17 @@ const tabWidth = computed(
             :href="tab.href"
             :aria-current="tab.active ? 'page' : undefined"
             class="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[inherit] text-xs font-medium outline-none focus-visible:bg-muted"
-            :class="tab.active ? 'text-foreground' : 'text-muted-foreground'"
+            :class="
+                !tab.active
+                    ? 'text-muted-foreground'
+                    : floating
+                      ? 'text-primary'
+                      : 'text-foreground'
+            "
         >
             <span
                 class="flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200"
-                :class="tab.active && 'text-accent-foreground'"
+                :class="tab.active && !floating && 'text-accent-foreground'"
             >
                 <component :is="tab.icon" class="size-5" aria-hidden="true" />
             </span>

@@ -439,7 +439,7 @@
     --sidebar-accent: var(--accent);
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: var(--primary-foreground);
-    border-radius: 1.75rem;
+    border-radius: 2rem;
     background: var(--background);
     color: var(--foreground);
     box-shadow:
@@ -459,12 +459,12 @@
 
 /* The top bar draws in once the page scrolls. */
 .island[data-compact] {
-    max-width: 60rem;
+    max-width: 56rem;
     transition: max-width 0.45s var(--ease-settle);
 }
 
 .island[data-compact='true'] {
-    max-width: 48rem;
+    max-width: 52rem;
 }
 
 .island-panel {

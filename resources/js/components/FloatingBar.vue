@@ -33,7 +33,10 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
         "
     >
         <div class="island pointer-events-auto w-full" :data-compact="compact">
-            <div class="flex h-14 items-center gap-2 pr-2 pl-4">
+            <!-- Equal side columns keep the links in the exact middle. -->
+            <div
+                class="grid h-14 grid-cols-[1fr_auto] items-center gap-3 pr-2 pl-4 md:h-16 md:grid-cols-[1fr_auto_1fr] md:px-4"
+            >
                 <slot />
             </div>
             <slot name="below" />

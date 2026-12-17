@@ -98,7 +98,7 @@ const tabs = computed(() => [
                 :items="tabs.slice(0, 2)"
             />
 
-            <div class="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
+            <div class="flex shrink-0 items-center gap-1 justify-self-end">
                 <NotificationBell
                     endpoint="/student/notifications"
                     variant="student"

@@ -24,14 +24,14 @@ defineProps<{
     <NavigationMenu
         :viewport="false"
         :aria-label="label"
-        class="mx-auto hidden md:flex"
+        class="hidden rounded-full bg-foreground/8 p-1 md:flex"
     >
         <NavigationMenuList>
             <NavigationMenuItem v-for="item in items" :key="item.href">
                 <NavigationMenuLink
                     as-child
                     :active="item.active"
-                    class="h-10 flex-row items-center gap-2 rounded-full px-3.5 font-medium data-[active]:bg-accent data-[active]:text-accent-foreground [&_svg]:text-current"
+                    class="h-9 flex-row items-center gap-2 rounded-full px-4 font-medium whitespace-nowrap text-muted-foreground hover:text-foreground data-[active]:bg-primary/20 data-[active]:text-primary data-[active]:hover:bg-primary/20 data-[active]:focus:bg-primary/20 [&_svg]:text-current"
                 >
                     <a
                         v-if="item.href.startsWith('#')"

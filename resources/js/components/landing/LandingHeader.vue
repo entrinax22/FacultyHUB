@@ -86,7 +86,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 
         <FloatingBarNav label="Page sections" :items="links" />
 
-        <div class="ml-auto flex items-center gap-1 md:ml-0">
+        <div class="flex items-center gap-1 justify-self-end">
             <template v-if="props.user">
                 <Button
                     variant="ghost"
