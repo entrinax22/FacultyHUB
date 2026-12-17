@@ -66,7 +66,7 @@ function gradeColor(pct: number | null): string {
 return '';
 }
 
-    if (pct >= 90) {
+    if (pct >= 80) {
         return 'text-success';
     }
 
@@ -253,8 +253,8 @@ return '';
                                 v-if="comp.weighted !== null"
                                 class="ml-1 text-xs text-muted-foreground"
                             >
-                                (weighted:
-                                {{ comp.weighted.toFixed(2) }})
+                                Adds {{ comp.weighted }} of
+                                {{ comp.weight }} points to your grade
                             </span>
                         </span>
 

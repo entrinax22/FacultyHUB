@@ -449,7 +449,7 @@ const codeMetrics = [
             <!-- AI feedback (essay / code) -->
             <section
                 v-if="isAiGraded && submission.ai_feedback"
-                class="space-y-4 rounded-xl border bg-card p-4 sm:p-6"
+                class="mx-auto w-full max-w-3xl space-y-4 rounded-xl border bg-card p-4 sm:p-6"
                 aria-labelledby="feedback-heading"
             >
                 <h2 id="feedback-heading" class="text-base font-semibold">
@@ -546,7 +546,7 @@ const codeMetrics = [
             <!-- Essay / code content -->
             <section
                 v-if="!isMcq && submission.content"
-                class="min-w-0 space-y-2"
+                class="mx-auto w-full max-w-3xl min-w-0 space-y-2"
                 aria-labelledby="work-heading"
             >
                 <h2 id="work-heading" class="text-base font-semibold">

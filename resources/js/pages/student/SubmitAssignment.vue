@@ -496,7 +496,7 @@ const deadlinePassed = computed(
  */
 const answering = computed(
     () =>
-        isQuestionBased &&
+        (isQuestionBased || Boolean(props.exam)) &&
         (!props.exam || examStarted.value) &&
         !deadlinePassed.value &&
         props.existing?.status !== 'approved' &&
@@ -506,7 +506,6 @@ const answering = computed(
 /** The terms step sits between the lobby and the questions, so it looks the same. */
 const acceptingTerms = computed(
     () =>
-        isQuestionBased &&
         Boolean(props.exam) &&
         !examStarted.value &&
         !isPastDue.value &&
@@ -515,16 +514,7 @@ const acceptingTerms = computed(
 
 const onStage = computed(() => answering.value || acceptingTerms.value);
 
-/** A running essay or code exam: no portal links to leave by accident. */
-const writingExam = computed(
-    () =>
-        !isQuestionBased &&
-        Boolean(props.exam) &&
-        examStarted.value &&
-        !closed.value,
-);
-
-useFocusMode(computed(() => onStage.value || writingExam.value));
+useFocusMode(onStage);
 
 /*
 |--------------------------------------------------------------------------
@@ -1711,11 +1701,21 @@ onBeforeUnmount(() => {
                     <h1 class="truncate text-sm font-semibold sm:text-base">
                         {{ assignment.title }}
                     </h1>
-                    <p class="text-xs text-muted-foreground sm:text-sm">
+                    <p
+                        v-if="isQuestionBased"
+                        class="text-xs text-muted-foreground sm:text-sm"
+                    >
                         {{
                             `${answeredCount} of ${assignment.questions.length} answered`
                         }}
                     </p>
+                    <AutosaveStatus
+                        v-else-if="!timeExpired"
+                        :state="draft.state.value"
+                        :saved-at="draft.savedAt.value"
+                        :online="draft.online.value"
+                        @retry="draft.save()"
+                    />
                 </div>
 
                 <p
@@ -1736,7 +1736,7 @@ onBeforeUnmount(() => {
                 </p>
 
                 <Button
-                    v-if="!isLastQuestion"
+                    v-if="isQuestionBased && !isLastQuestion"
                     type="button"
                     variant="ghost"
                     size="sm"
@@ -1748,6 +1748,7 @@ onBeforeUnmount(() => {
                 </Button>
             </div>
             <div
+                v-if="isQuestionBased"
                 class="mt-2 h-1 overflow-hidden rounded-full bg-muted"
                 aria-hidden="true"
             >
@@ -1764,7 +1765,9 @@ onBeforeUnmount(() => {
             class="flex w-full flex-col gap-5 p-3 sm:p-5"
             :class="
                 answering
-                    ? 'mx-auto max-w-screen-2xl flex-1'
+                    ? isQuestionBased
+                        ? 'mx-auto max-w-screen-2xl flex-1'
+                        : 'mx-auto max-w-4xl flex-1'
                     : acceptingTerms
                       ? 'mx-auto max-w-5xl flex-1 sm:gap-6'
                       : 'mx-auto max-w-6xl sm:gap-6 lg:p-8'
@@ -1815,18 +1818,6 @@ onBeforeUnmount(() => {
             >
                 <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                     <Button
-                        v-if="writingExam"
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        class="mt-0.5 h-9 w-9 shrink-0"
-                        @click="leaveExam"
-                    >
-                        <ArrowLeft class="h-4 w-4" />
-                        <span class="sr-only"> Back </span>
-                    </Button>
-                    <Button
-                        v-else
                         variant="outline"
                         size="icon"
                         as-child
@@ -2097,7 +2088,7 @@ onBeforeUnmount(() => {
 
                     <Button
                         type="button"
-                        class="w-full sm:w-auto"
+                        class="min-h-11 w-full sm:min-h-9 sm:w-auto"
                         :disabled="
                             !termsAccepted || startingExam || askingCamera
                         "
@@ -2223,7 +2214,7 @@ onBeforeUnmount(() => {
                     </p>
 
                     <AutosaveStatus
-                        v-else-if="existing?.status !== 'approved'"
+                        v-else-if="isQuestionBased && existing?.status !== 'approved'"
                         :state="draft.state.value"
                         :saved-at="draft.savedAt.value"
                         :online="draft.online.value"
@@ -2353,7 +2344,7 @@ onBeforeUnmount(() => {
                     <textarea
                         id="essay-response"
                         v-model="essayContent"
-                        :disabled="blocked"
+                        :disabled="blocked || timeExpired"
                         rows="16"
                         required
                         minlength="10"
@@ -2372,13 +2363,13 @@ onBeforeUnmount(() => {
 
                     <Button
                         type="submit"
-                        class="w-full sm:w-auto"
-                        :disabled="submitting || blocked"
+                        class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                        :disabled="submitting || blocked || timeExpired"
                     >
                         {{
                             submitting
                                 ? 'Submitting...'
-                                : existing
+                                : existing && !exam
                                   ? 'Update submission'
                                   : 'Submit essay'
                         }}
@@ -2420,7 +2411,7 @@ onBeforeUnmount(() => {
                     <textarea
                         id="code-response"
                         v-model="essayContent"
-                        :disabled="blocked"
+                        :disabled="blocked || timeExpired"
                         rows="20"
                         required
                         placeholder="# Write your code here…"
@@ -2439,13 +2430,13 @@ onBeforeUnmount(() => {
 
                     <Button
                         type="submit"
-                        class="w-full sm:w-auto"
-                        :disabled="submitting || blocked"
+                        class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                        :disabled="submitting || blocked || timeExpired"
                     >
                         {{
                             submitting
                                 ? 'Submitting...'
-                                : existing
+                                : existing && !exam
                                   ? 'Update submission'
                                   : 'Submit code'
                         }}

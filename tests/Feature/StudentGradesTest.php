@@ -5,6 +5,8 @@ use App\Models\Grade;
 use App\Models\GradingComponent;
 use App\Models\GradingItem;
 use App\Models\GradingItemScore;
+use App\Models\Module;
+use App\Models\ModuleFile;
 use App\Models\Semester;
 use App\Models\Submission;
 use App\Models\TransmutationScale;
@@ -111,4 +113,32 @@ test('students can only find and join classes in the active semester', function 
     $this->section->semester->update(['is_active' => true]);
     $browse(1);
     $this->postJson($join)->assertCreated();
+});
+
+test('module files show their name and size, and home lists modules by week', function () {
+    $this->actingAs($this->room['studentUser']);
+    Module::query()->delete();
+
+    foreach ([null, 2, 1] as $order => $week) {
+        $module = Module::create([
+            'section_id' => $this->section->id, 'title' => 'Week '.($week ?? 'none'),
+            'week_number' => $week, 'order' => $order, 'is_published' => true,
+        ]);
+    }
+
+    ModuleFile::create([
+        'module_id' => $module->id, 'file_name' => 'Handout.pdf', 'file_path' => 'x.pdf',
+        'file_type' => 'application/pdf', 'file_size' => 2048,
+    ]);
+
+    $this->get(route('student.module', [F::enc($this->section->id), F::enc($module->id)]))
+        ->assertInertia(fn (Page $page) => $page
+            ->where('module.files.0.file_name', 'Handout.pdf')
+            ->where('module.files.0.file_type', 'application/pdf')
+            ->where('module.files.0.size_formatted', '2 KB'));
+
+    $this->get(route('student.dashboard'))->assertInertia(fn (Page $page) => $page
+        ->where('newModules.0.title', 'Week 1')
+        ->where('newModules.1.title', 'Week 2')
+        ->where('newModules.2.title', 'Week none'));
 });

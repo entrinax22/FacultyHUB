@@ -19,7 +19,7 @@ defineProps<{
         <div class="notebook-cover relative py-5 pr-5 pl-9">
             <div class="notebook-label">
                 <h3
-                    class="truncate text-lg leading-tight font-semibold"
+                    class="line-clamp-2 text-lg leading-tight font-semibold break-words"
                     :title="name"
                 >
                     <Link

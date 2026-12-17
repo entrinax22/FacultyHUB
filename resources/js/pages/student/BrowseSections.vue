@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import { Head, router, usePage } from '@inertiajs/vue3';
-
-
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { Search, CheckCircle, Compass } from 'lucide-vue-next';
+import { Search, Compass } from 'lucide-vue-next';
 import { ref, computed, watch } from 'vue';
 
 import ClassNotebook from '@/components/ClassNotebook.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { confirmAction } from '@/composables/useConfirmDialog';
 import { showApiError, showApiToast } from '@/lib/flashToast';
 
 // =====================================================
@@ -120,10 +119,25 @@ const filtered = computed(() => {
 // Enroll
 // =====================================================
 
-async function enroll(sectionId: string) {
+async function enroll({ id: sectionId, ...chosen }: SectionItem) {
     if (page.props.auth.needs_email_verification) {
         router.visit('/email/verify');
 
+        return;
+    }
+
+    const subject = [chosen.subject_code, chosen.subject_name]
+        .filter(Boolean)
+        .join(' ');
+
+    if (
+        !(await confirmAction({
+            title: 'Join this class?',
+            message: `${subject || chosen.name}, section ${chosen.name}, with ${chosen.faculty_name}. Only your teacher can remove you from a class.`,
+            confirmText: 'Join class',
+            initialFocus: 'cancel',
+        }))
+    ) {
         return;
     }
 
@@ -229,9 +243,9 @@ async function enroll(sectionId: string) {
             <ClassNotebook
                 v-for="section in filtered"
                 :key="section.id"
-                :name="section.name"
+                :name="section.subject_name ?? section.name"
                 :subject-code="section.subject_code"
-                :subject-name="section.subject_name"
+                :subject-name="section.name"
                 :cover="section.cover"
             >
                 <div class="space-y-1 text-sm text-muted-foreground">
@@ -246,12 +260,12 @@ async function enroll(sectionId: string) {
                     <!-- Not enrolled -->
                     <Button
                         v-if="!section.is_enrolled"
-                        class="w-full"
+                        class="min-h-11 w-full sm:min-h-9"
                         size="sm"
                         :disabled="
                             enrolling === section.id
                         "
-                        @click="enroll(section.id)"
+                        @click="enroll(section)"
                     >
                         {{
                             enrolling === section.id
@@ -261,16 +275,20 @@ async function enroll(sectionId: string) {
                     </Button>
 
                     <!-- Already enrolled -->
-                    <p
+                    <Button
                         v-else
-                        class="flex min-h-9 items-center justify-center text-center text-xs font-medium text-primary"
+                        variant="outline"
+                        class="min-h-11 w-full sm:min-h-9"
+                        size="sm"
+                        as-child
                     >
-                        <CheckCircle
-                            class="mr-1.5 h-3.5 w-3.5"
-                        />
-
-                        You are in this class
-                    </p>
+                        <Link
+                            :href="`/my-sections/${section.id}/assignments`"
+                            :aria-label="`Open class: ${section.subject_name ?? section.name}, ${section.name}`"
+                        >
+                            Open class
+                        </Link>
+                    </Button>
                 </div>
             </ClassNotebook>
         </div>

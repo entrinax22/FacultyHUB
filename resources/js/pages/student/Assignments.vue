@@ -371,7 +371,7 @@ function dueClass(row: Row): string {
                                                 ? 'default'
                                                 : 'outline'
                                         "
-                                        class="w-full sm:w-auto"
+                                        class="min-h-11 w-full sm:min-h-9 sm:w-auto"
                                         as-child
                                     >
                                         <Link

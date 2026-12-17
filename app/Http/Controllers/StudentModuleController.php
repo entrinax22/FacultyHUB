@@ -142,7 +142,11 @@ class StudentModuleController extends Controller
             ->where('is_published', true)
             ->whereDoesntHave('progress', fn ($query) => $query->where('student_id', $student->id))
             ->with('section')
-            ->latest('id')
+            // Reading order; modules without a week come last.
+            ->orderByRaw('week_number is null')
+            ->orderBy('week_number')
+            ->orderBy('order')
+            ->orderBy('id')
             ->limit(4)
             ->get()
             ->map(fn (Module $module) => [
@@ -1049,12 +1053,12 @@ class StudentModuleController extends Controller
                         $file->id
                     ),
 
-                    'file_name' => $file->name,
+                    'file_name' => $file->file_name,
 
-                    'file_type' => $file->mime_type,
+                    'file_type' => $file->file_type,
 
                     'size_formatted' => $this->formatFileSize(
-                        $file->size
+                        $file->file_size
                     ),
 
                     'url' => '/module-files/' .
