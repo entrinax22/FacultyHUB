@@ -12,6 +12,7 @@ use App\Models\ModuleProgress;
 use App\Models\Section;
 use App\Models\Semester;
 use App\Models\TransmutationScale;
+use App\Services\CurrentClassService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -47,7 +48,7 @@ class StudentModuleController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | Upcoming Assignments
+        | Work To Do
         |--------------------------------------------------------------------------
         */
 
@@ -56,34 +57,37 @@ class StudentModuleController extends Controller
             ->where(fn ($query) => $query->whereNull('started_at')->orWhereNotNull('finalized_at'))
             ->pluck('assignment_id');
 
-        $upcoming = Assignment::whereIn('section_id', $sectionIds)
+        $runningIds = $student->submissions()
+            ->whereNotNull('started_at')
+            ->whereNull('finalized_at')
+            ->pluck('assignment_id');
+
+        $openWork = Assignment::whereIn('section_id', $sectionIds)
             ->where('is_published', true)
-            ->whereNotNull('due_date')
-            ->where('due_date', '>=', now())
-            ->where('due_date', '<=', now()->addDays(14))
             ->whereNotIn('id', $submittedIds)
-            ->with([
-                'section.subject',
-            ])
-            ->orderBy('due_date')
+            ->where(fn ($query) => $query->whereNull('due_date')->orWhere('due_date', '>=', now()));
+
+        $todoCount = (clone $openWork)->count();
+
+        // Running work first, then the nearest deadline, then work without one.
+        $todo = $openWork
+            ->with('section.subject')
             ->get()
+            ->sortBy(fn ($assignment) => [
+                $runningIds->contains($assignment->id) ? 0 : 1,
+                $assignment->due_date?->getTimestamp() ?? PHP_INT_MAX,
+                -$assignment->id,
+            ])
+            ->take(6)
             ->map(fn ($assignment) => [
                 'id' => $this->encryptId($assignment->id),
-
                 'title' => $assignment->title,
-
+                'category' => $assignment->category,
                 'due_date' => $assignment->due_date?->toIso8601String(),
-
+                'in_progress' => $runningIds->contains($assignment->id),
                 'section_name' => $assignment->section?->name,
-
-                'subject_code' => $assignment
-                    ->section
-                    ?->subject
-                    ?->code,
-
-                'section_id' => $this->encryptId(
-                    $assignment->section_id
-                ),
+                'subject_code' => $assignment->section?->subject?->code,
+                'cover' => CurrentClassService::cover($assignment->section_id),
             ])
             ->values();
 
@@ -132,6 +136,22 @@ class StudentModuleController extends Controller
             ])
             ->values();
 
+        // Published modules the student has not opened yet.
+        $newModules = Module::whereIn('section_id', $sectionIds)
+            ->where('is_published', true)
+            ->whereDoesntHave('progress', fn ($query) => $query->where('student_id', $student->id))
+            ->with('section')
+            ->latest('id')
+            ->limit(4)
+            ->get()
+            ->map(fn (Module $module) => [
+                'id' => $this->encryptId($module->id),
+                'section_id' => $this->encryptId($module->section_id),
+                'title' => $module->title,
+                'section_name' => $module->section?->name,
+                'cover' => CurrentClassService::cover($module->section_id),
+            ]);
+
         return Inertia::render('student/Dashboard', [
             'student' => $this->transformStudent($student),
 
@@ -141,9 +161,13 @@ class StudentModuleController extends Controller
                 )
                 ->values(),
 
-            'upcoming' => $upcoming,
+            'todo' => $todo,
+
+            'todoCount' => $todoCount,
 
             'recentGrades' => $recentGrades,
+
+            'newModules' => $newModules,
         ]);
     }
 
@@ -487,6 +511,8 @@ class StudentModuleController extends Controller
                 ),
 
                 'name' => $section->name,
+
+                'cover' => CurrentClassService::cover($section->id),
 
                 'schedule' => $section->schedule,
 
@@ -870,6 +896,8 @@ class StudentModuleController extends Controller
             ),
 
             'name' => $section->name,
+
+            'cover' => CurrentClassService::cover($section->id),
 
             'schedule' => $section->schedule,
 

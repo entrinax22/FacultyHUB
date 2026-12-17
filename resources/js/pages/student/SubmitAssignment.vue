@@ -159,11 +159,11 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'My Classes',
+                title: 'My classes',
                 href: '/my-sections',
             },
             {
-                title: 'Submit Assignment',
+                title: 'Submit assignment',
                 href: '#',
             },
         ],
@@ -1933,7 +1933,7 @@ onBeforeUnmount(() => {
                                 <h2
                                     class="font-semibold text-amber-950 dark:text-amber-100"
                                 >
-                                    Timed Exam
+                                    Timed exam
                                 </h2>
 
                                 <p
@@ -1957,7 +1957,7 @@ onBeforeUnmount(() => {
                                 <p
                                     class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
                                 >
-                                    Time Remaining
+                                    Time remaining
                                 </p>
 
                                 <p
@@ -2230,7 +2230,7 @@ onBeforeUnmount(() => {
                         as-child
                     >
                         <Link :href="`/submissions/${existing.id}`">
-                            View Result
+                            View result
                         </Link>
                     </Button>
                 </div>
@@ -2321,8 +2321,8 @@ onBeforeUnmount(() => {
                             submitting
                                 ? 'Submitting...'
                                 : existing
-                                  ? 'Update Submission'
-                                  : 'Submit Essay'
+                                  ? 'Update submission'
+                                  : 'Submit essay'
                         }}
                     </Button>
                 </div>
@@ -2388,8 +2388,8 @@ onBeforeUnmount(() => {
                             submitting
                                 ? 'Submitting...'
                                 : existing
-                                  ? 'Update Submission'
-                                  : 'Submit Code'
+                                  ? 'Update submission'
+                                  : 'Submit code'
                         }}
                     </Button>
                 </div>

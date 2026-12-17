@@ -155,7 +155,7 @@ defineOptions({
                 href: '#',
             },
             {
-                title: 'Grade Submission',
+                title: 'Grade submission',
                 href: '#',
             },
         ],
@@ -380,7 +380,7 @@ onMounted(() => {
         :title="
             submission
                 ? `Grade — ${submission.student?.last_name}, ${submission.student?.first_name}`
-                : 'Grade Submission'
+                : 'Grade submission'
         "
     />
 
@@ -429,13 +429,13 @@ onMounted(() => {
             class="-mb-3"
             v-if="submission.assignment"
             :href="`/assignments/${submission.assignment.id}`"
-            label="Back to Assignment"
+            label="Back to assignment"
         />
         <SectionBackLink
             class="-mb-3"
             v-else
             href="/sections"
-            label="Back to Sections"
+            label="Back to sections"
         />
         <header
             class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
@@ -448,7 +448,7 @@ onMounted(() => {
                     </span>
                 </p>
                 <h1
-                    class="text-xl font-semibold tracking-tight break-words sm:text-2xl"
+                    class="break-words text-xl font-semibold sm:text-2xl"
                 >
                     {{ submission.student?.last_name }},
                     {{ submission.student?.first_name }}
@@ -523,7 +523,7 @@ onMounted(() => {
                     class="rounded-xl border bg-zinc-950 p-4"
                 >
                     <pre
-                        class="overflow-x-auto font-mono text-sm whitespace-pre-wrap text-green-400"
+                        class="overflow-x-auto font-mono text-sm whitespace-pre-wrap text-success"
                         >{{ submission.content || '(No code)' }}</pre
                     >
                 </div>
@@ -593,10 +593,10 @@ onMounted(() => {
                                 :key="choice.id"
                                 class="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
                                 :class="{
-                                    'border-green-200 bg-green-50 text-green-900 dark:border-green-800 dark:bg-green-950 dark:text-green-100':
+                                    'border-success/30 bg-success/10 text-success':
                                         choice.is_correct,
 
-                                    'border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100':
+                                    'border-destructive/30 bg-destructive/10 text-destructive':
                                         isIncorrectStudentChoice(choice),
 
                                     'border-slate-200 text-slate-900 dark:border-slate-700 dark:text-slate-100':
@@ -620,7 +620,7 @@ onMounted(() => {
 
                                 <span
                                     v-if="choice.is_correct"
-                                    class="text-xs font-medium text-green-600 dark:text-green-400"
+                                    class="text-xs font-medium text-success"
                                 >
                                     Correct
                                 </span>
@@ -632,11 +632,11 @@ onMounted(() => {
                                     class="text-xs font-medium"
                                     :class="
                                         choice.is_correct
-                                            ? 'text-green-600 dark:text-green-400'
-                                            : 'text-red-600 dark:text-red-400'
+                                            ? 'text-success'
+                                            : 'text-destructive'
                                     "
                                 >
-                                    Student Answer
+                                    Student answer
                                 </span>
                             </div>
                         </div>
@@ -716,7 +716,7 @@ onMounted(() => {
                     <!-- Header -->
 
                     <div class="flex items-center gap-2">
-                        <Bot class="h-4 w-4 text-blue-500" />
+                        <Bot class="h-4 w-4 text-info" />
 
                         <span class="text-sm font-semibold">
                             AI Assessment
@@ -757,7 +757,7 @@ onMounted(() => {
 
                         <div class="rounded-lg border bg-muted/30 p-3">
                             <p class="text-xs text-muted-foreground">
-                                Code Quality
+                                Code quality
                             </p>
 
                             <p class="mt-1 text-lg font-semibold">
@@ -772,7 +772,7 @@ onMounted(() => {
 
                         <div class="rounded-lg border bg-muted/30 p-3">
                             <p class="text-xs text-muted-foreground">
-                                Logic Quality
+                                Logic quality
                             </p>
 
                             <p class="mt-1 text-lg font-semibold">
@@ -787,7 +787,7 @@ onMounted(() => {
 
                         <div class="rounded-lg border bg-muted/30 p-3">
                             <p class="text-xs text-muted-foreground">
-                                Overall Score
+                                Overall score
                             </p>
 
                             <p class="mt-1 text-lg font-semibold">
@@ -805,7 +805,7 @@ onMounted(() => {
                         <p
                             class="mb-1 text-xs font-medium text-muted-foreground"
                         >
-                            Overall Feedback
+                            Overall feedback
                         </p>
 
                         <p class="text-sm leading-relaxed">
@@ -825,7 +825,7 @@ onMounted(() => {
                         class="space-y-2"
                     >
                         <p class="text-xs font-medium text-muted-foreground">
-                            Inline Comments
+                            Inline comments
                         </p>
 
                         <div
@@ -889,7 +889,7 @@ onMounted(() => {
                         <User class="h-4 w-4" />
 
                         <span class="text-sm font-semibold">
-                            Faculty Decision
+                            Faculty decision
                         </span>
 
                         <Badge
@@ -909,7 +909,7 @@ onMounted(() => {
                     >
                         <div class="flex items-center justify-between text-sm">
                             <span class="text-muted-foreground">
-                                Current Grade
+                                Current grade
                             </span>
 
                             <span class="font-semibold">
@@ -948,7 +948,7 @@ onMounted(() => {
                         </p>
                         <p
                             v-if="ungradedEssays > 0"
-                            class="text-xs text-amber-700 dark:text-amber-400"
+                            class="text-xs text-warning"
                         >
                             Score {{ ungradedEssays }} essay question{{
                                 ungradedEssays === 1 ? '' : 's'
@@ -968,7 +968,7 @@ onMounted(() => {
 
                     <div v-else class="grid gap-1.5">
                         <Label for="raw_score">
-                            Final Score (max
+                            Final score (max
                             {{ submission.assignment?.max_score }})
                         </Label>
 
@@ -1045,8 +1045,8 @@ onMounted(() => {
                             processing
                                 ? 'Saving...'
                                 : submission.status === 'approved'
-                                  ? 'Update Grade'
-                                  : 'Approve & Save Grade'
+                                  ? 'Update grade'
+                                  : 'Approve & Save grade'
                         }}
                     </Button>
                 </div>

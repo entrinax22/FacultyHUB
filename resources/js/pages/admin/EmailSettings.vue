@@ -20,8 +20,8 @@ const props = defineProps<{ settings: Settings }>();
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Admin', href: '/admin' },
-            { title: 'Email Settings', href: '/admin/email-settings' },
+            { title: 'Admin panel', href: '/admin' },
+            { title: 'Email settings', href: '/admin/email-settings' },
         ],
     },
 });
@@ -58,7 +58,7 @@ async function save(): Promise<void> {
 <template>
     <Head title="Email settings" />
 
-    <div class="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6 p-4">
+    <div class="flex w-full max-w-4xl min-w-0 flex-col gap-6 p-4 lg:p-6">
         <PageHeader
             title="Email settings"
             description="Choose when FacultyHUB relies on email."

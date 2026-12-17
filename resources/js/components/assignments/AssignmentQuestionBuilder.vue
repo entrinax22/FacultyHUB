@@ -80,7 +80,7 @@ function setCorrect(questionIndex: number, choiceIndex: number) {
                 @click="addQuestion"
             >
                 <Plus class="mr-1.5 h-4 w-4" />
-                Add Question
+                Add question
             </Button>
         </div>
 
@@ -88,7 +88,7 @@ function setCorrect(questionIndex: number, choiceIndex: number) {
             v-if="questions.length === 0"
             class="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground"
         >
-            No questions yet. Click "Add Question" to start.
+            No questions yet. Click "Add question" to start.
         </div>
 
         <div
@@ -233,7 +233,7 @@ function setCorrect(questionIndex: number, choiceIndex: number) {
                     @click="addChoice(questionIndex)"
                 >
                     <Plus class="mr-1 h-3.5 w-3.5" />
-                    Add Choice
+                    Add choice
                 </Button>
             </div>
         </div>

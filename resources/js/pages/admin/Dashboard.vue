@@ -172,7 +172,7 @@ const metrics = computed(() => [
     {
         title: 'Total users',
         value: data.value.stats.users,
-        description: `${data.value.stats.faculty} faculty · ${data.value.stats.students} students; filtered by account creation date.`,
+        description: `${data.value.stats.faculty} faculty and ${data.value.stats.students} students; filtered by account creation date.`,
         icon: Users,
     },
     {
@@ -205,23 +205,23 @@ const metrics = computed(() => [
 const colors = computed(() =>
     resolvedAppearance.value === 'dark'
         ? {
-              text: '#d1fae5',
-              grid: 'rgba(167,243,208,.16)',
-              green: '#34d399',
-              greenSoft: 'rgba(52,211,153,.22)',
-              blue: '#60a5fa',
-              amber: '#fbbf24',
-              red: '#f87171',
+              text: '#dfe6e1',
+              grid: 'rgba(223,230,225,.14)',
+              green: '#8fbfa0',
+              greenSoft: 'rgba(143,191,160,.22)',
+              blue: '#8ab4e0',
+              amber: '#e0b060',
+              red: '#e58a84',
               slate: '#94a3b8',
           }
         : {
               text: '#374151',
               grid: 'rgba(17,24,39,.10)',
-              green: '#15803d',
+              green: '#2c6843',
               greenSoft: 'rgba(21,128,61,.16)',
-              blue: '#2563eb',
-              amber: '#d97706',
-              red: '#dc2626',
+              blue: '#2760a0',
+              amber: '#b4610a',
+              red: '#b81e1e',
               slate: '#64748b',
           },
 );
@@ -229,6 +229,8 @@ const chartOptions = computed(() => ({
     responsive: true,
     maintainAspectRatio: false,
     animation: false as const,
+    font: { family: 'Instrument Sans, sans-serif', size: 13 },
+    maxBarThickness: 40,
     plugins: {
         legend: {
             labels: {
@@ -275,7 +277,8 @@ const trendChart = computed(() => ({
         },
     ],
 }));
-const formatLabel = (label: string) => label.replaceAll('_', ' ');
+const formatLabel = (label: string) =>
+    label.charAt(0).toUpperCase() + label.slice(1).replaceAll('_', ' ');
 const statusLabels = computed(() => [
     ...new Set(
         [
@@ -529,35 +532,35 @@ onMounted(() => {
     loadDashboard();
 });
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Admin Panel', href: '/admin' }] },
+    layout: { breadcrumbs: [{ title: 'Admin panel', href: '/admin' }] },
 });
 </script>
 
 <template>
-    <Head title="Admin Dashboard" />
+    <Head title="Admin dashboard" />
     <div class="flex flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6">
         <PageHeader
-            title="Admin Dashboard"
-            :description="`Analytics and system monitoring · ${selectedSemesterLabel}`"
+            title="Admin dashboard"
+            :description="selectedSemesterLabel"
             :icon="Shield"
         >
             <template #actions>
                 <Button size="sm" variant="outline" as-child>
                     <Link href="/admin/users">
                         <Users class="mr-2 size-4" aria-hidden="true" />
-                        Manage Users
+                        Manage users
                     </Link>
                 </Button>
                 <Button size="sm" as-child>
                     <Link href="/admin/reports">
                         <FileCheck class="mr-2 size-4" aria-hidden="true" />
-                        View Reports
+                        View reports
                     </Link>
                 </Button>
             </template>
         </PageHeader>
 
-        <Card class="border-primary/20 bg-primary/[.03]">
+        <Card class="gap-0 bg-muted/40 py-0">
             <CardContent class="space-y-3 p-3 sm:p-4">
                 <div
                     class="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_auto] lg:items-end"
@@ -747,7 +750,7 @@ defineOptions({
                 variant="outline"
                 @click="loadDashboard"
             >
-                Try Again
+                Try again
             </Button>
         </section>
 
@@ -1037,7 +1040,7 @@ defineOptions({
                                     :class="
                                         alert.type === 'error'
                                             ? 'text-destructive'
-                                            : 'text-orange-500'
+                                            : 'text-warning'
                                     "
                                     aria-hidden="true"
                                 />

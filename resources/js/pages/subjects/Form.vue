@@ -153,12 +153,12 @@ async function submit() {
 </script>
 
 <template>
-    <Head :title="subject ? 'Edit Subject' : 'New Subject'" />
+    <Head :title="subject ? 'Edit subject' : 'New subject'" />
 
     <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
         <PageHeader
-            :title="subject ? 'Edit Subject' : 'New Subject'"
+            :title="subject ? 'Edit subject' : 'New subject'"
             :description="
                 subject
                     ? 'Update subject details'
@@ -176,7 +176,7 @@ async function submit() {
             <!-- Subject Code -->
             <FormField
                 id="code"
-                label="Subject Code"
+                label="Subject code"
                 :error="errors.code"
                 required
                 v-slot="{ id, describedBy }"
@@ -194,7 +194,7 @@ async function submit() {
             <!-- Subject Name -->
             <FormField
                 id="name"
-                label="Subject Name"
+                label="Subject name"
                 :error="errors.name"
                 required
                 v-slot="{ id, describedBy }"
@@ -260,8 +260,8 @@ async function submit() {
                         processing
                             ? 'Saving...'
                             : subject
-                                ? 'Update Subject'
-                                : 'Create Subject'
+                                ? 'Update subject'
+                                : 'Create subject'
                     }}
                 </Button>
 

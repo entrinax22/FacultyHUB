@@ -1,65 +1,37 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import {
-    BookOpen,
-    ChevronRight,
-    GraduationCap,
-    Clock,
-    Star,
-} from 'lucide-vue-next';
+import { BookOpen, CheckCircle2 } from 'lucide-vue-next';
 
+import ClassNotebook from '@/components/ClassNotebook.vue';
 import EmptyState from '@/components/EmptyState.vue';
-import { Badge } from '@/components/ui/badge';
+import HomeBanner from '@/components/HomeBanner.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
 
 type Enrollment = {
     id: string;
-    status: string;
-    semester: {
-        name: string;
-        school_year: string;
-    };
     section: {
         id: string;
         name: string;
+        cover: number;
         schedule: string | null;
-        subject: {
-            code: string;
-            name: string;
-        };
-        semester: {
-            name: string;
-            school_year: string;
-            is_active: boolean;
-        };
+        subject: { code: string; name: string } | null;
+        faculty: { name: string } | null;
     };
 };
 
-type Student = {
-    id: string;
-    first_name: string;
-    last_name: string;
-    student_no: string;
-    course: string;
-    year_level: number;
-};
-
-type UpcomingAssignment = {
+type Todo = {
     id: string;
     title: string;
-    due_date: string;
-    section_name: string;
-    subject_code: string;
-    section_id: string;
+    category: string | null;
+    due_date: string | null;
+    in_progress: boolean;
+    section_name: string | null;
+    subject_code: string | null;
+    cover: number;
 };
 
 type RecentGrade = {
+    id: string;
     raw_score: number;
     max_score: number;
     assignment_title: string | null;
@@ -67,457 +39,289 @@ type RecentGrade = {
     section_id: string | null;
 };
 
-type ActiveSemester = {
+type NewModule = {
     id: string;
-    name: string;
-    school_year: string;
+    section_id: string;
+    title: string;
+    section_name: string | null;
+    cover: number;
 };
 
 defineProps<{
-    student: Student;
+    student: { first_name: string; last_name: string };
     enrollments: Enrollment[];
-    upcoming: UpcomingAssignment[];
+    todo: Todo[];
+    todoCount: number;
     recentGrades: RecentGrade[];
-    activeSemester?: ActiveSemester | null;
+    newModules: NewModule[];
 }>();
 
 defineOptions({
     layout: {
-        breadcrumbs: [
-            {
-                title: 'My Classes',
-                href: '/my-sections',
-            },
-        ],
+        breadcrumbs: [{ title: 'My classes', href: '/my-sections' }],
     },
 });
 
-function daysUntil(date: string): number {
-    const diff = new Date(date).getTime() - Date.now();
+const DAY = 1000 * 60 * 60 * 24;
 
-    return Math.ceil(
-        diff / (1000 * 60 * 60 * 24),
+function isUrgent(item: Todo): boolean {
+    return (
+        item.in_progress ||
+        (item.due_date !== null &&
+            new Date(item.due_date).getTime() - Date.now() < DAY)
     );
 }
 
-function dueBadgeVariant(
-    date: string,
-): 'destructive' | 'default' | 'secondary' {
-    const d = daysUntil(date);
-
-    if (d <= 1) {
-        return 'destructive';
+function dueText(date: string | null): string {
+    if (!date) {
+        return 'No deadline';
     }
 
-    if (d <= 3) {
-        return 'default';
+    return `Due ${new Date(date).toLocaleString([], {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+    })}`;
+}
+
+function actionLabel(item: Todo): string {
+    if (item.in_progress) {
+        return 'Resume';
     }
 
-    return 'secondary';
+    return item.category === 'exam' ? 'Start exam' : 'Start';
 }
 </script>
 
 <template>
-    <Head title="My Classes" />
+    <Head title="My classes" />
 
-    <div class="flex min-h-full flex-1 flex-col gap-5 sm:gap-6">
-        <!-- ============================================================= -->
-        <!-- STUDENT WELCOME -->
-        <!-- ============================================================= -->
+    <div class="flex flex-1 flex-col gap-6">
+        <HomeBanner
+            :title="`Hi, ${student.first_name}`"
+            :description="
+                todoCount
+                    ? 'Here is what needs your attention.'
+                    : 'You are all caught up.'
+            "
+            :stats="[
+                { label: 'to do', value: todoCount },
+                {
+                    label: enrollments.length === 1 ? 'class' : 'classes',
+                    value: enrollments.length,
+                },
+            ]"
+        />
 
         <div
-            class="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-4 shadow-sm sm:gap-4 sm:p-5"
+            v-if="enrollments.length"
+            class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
         >
-            <div
-                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base font-bold text-primary sm:h-12 sm:w-12 sm:text-lg"
-            >
-                {{ student.first_name[0] }}{{ student.last_name[0] }}
-            </div>
+            <!-- Open work, running exams first -->
+            <section aria-labelledby="todo-title" class="min-w-0 space-y-3">
+                <h2 id="todo-title" class="font-semibold">To do</h2>
 
-            <div class="min-w-0">
-                <h1
-                    class="truncate text-lg font-semibold sm:text-xl"
-                    :title="`${student.first_name} ${student.last_name}`"
-                >
-                    {{ student.first_name }}
-                    {{ student.last_name }}
-                </h1>
+                <ul v-if="todo.length" class="divide-y rounded-xl border bg-card">
+                    <li
+                        v-for="item in todo"
+                        :key="item.id"
+                        class="flex flex-wrap items-center gap-3 p-4"
+                    >
+                        <span
+                            class="notebook-swatch h-8 w-6 shrink-0"
+                            :class="`cover-${item.cover}`"
+                            aria-hidden="true"
+                        />
+                        <div class="min-w-0 flex-1 basis-44">
+                            <p class="font-medium break-words">
+                                {{ item.title }}
+                            </p>
+                            <p class="text-sm text-muted-foreground">
+                                {{ item.subject_code }}, {{ item.section_name }}
+                            </p>
+                            <p
+                                class="text-sm"
+                                :class="
+                                    isUrgent(item)
+                                        ? 'font-medium text-destructive'
+                                        : 'text-muted-foreground'
+                                "
+                            >
+                                <template v-if="item.in_progress"
+                                    >In progress. </template
+                                >{{ dueText(item.due_date) }}
+                            </p>
+                        </div>
+                        <Button
+                            :variant="item.in_progress ? 'default' : 'outline'"
+                            class="min-h-10 w-full sm:w-auto"
+                            as-child
+                        >
+                            <Link
+                                :href="`/assignments/${item.id}/submit`"
+                                :aria-label="`${actionLabel(item)}: ${item.title}`"
+                            >
+                                {{ actionLabel(item) }}
+                            </Link>
+                        </Button>
+                    </li>
+                </ul>
 
                 <p
-                    class="mt-0.5 break-words text-xs text-muted-foreground sm:text-sm"
+                    v-else
+                    class="flex items-center gap-2 rounded-xl border bg-card p-4 text-sm text-muted-foreground"
                 >
-                    {{
-                        [
-                            student.student_no,
-                            student.course,
-                            student.year_level
-                                ? `Year ${student.year_level}`
-                                : null,
-                        ]
-                            .filter(Boolean)
-                            .join(' · ')
-                    }}
+                    <CheckCircle2
+                        class="size-4 shrink-0 text-success"
+                        aria-hidden="true"
+                    />
+                    Nothing to do. New work from your teachers will show here.
                 </p>
-            </div>
-        </div>
 
-        <!-- ============================================================= -->
-        <!-- NOTIFICATIONS -->
-        <!-- ============================================================= -->
-
-        <div
-            v-if="upcoming.length || recentGrades.length"
-            class="grid min-w-0 gap-4 lg:grid-cols-2"
-        >
-            <!-- ========================================================= -->
-            <!-- DUE SOON -->
-            <!-- ========================================================= -->
-
-            <div
-                v-if="upcoming.length"
-                class="min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm"
-            >
-                <div
-                    class="flex items-center gap-2 border-b px-4 py-3"
+                <p
+                    v-if="todoCount > todo.length"
+                    class="text-sm text-muted-foreground"
                 >
-                    <Clock
-                        class="h-4 w-4 shrink-0 text-orange-500"
-                    />
+                    {{ todoCount - todo.length }} more in your classes below.
+                </p>
+            </section>
 
-                    <span class="min-w-0 truncate text-sm font-semibold">
-                        Due Soon
-                    </span>
-
-                    <Badge
-                        variant="secondary"
-                        class="ml-auto shrink-0 text-xs"
+            <div class="grid min-w-0 gap-6 sm:grid-cols-2 lg:grid-cols-1">
+            <section
+                aria-labelledby="modules-title"
+                class="min-w-0 space-y-3"
+            >
+                <h2 id="modules-title" class="font-semibold">Modules to read</h2>
+                <ul
+                    v-if="newModules.length"
+                    class="divide-y rounded-xl border bg-card"
+                >
+                    <li
+                        v-for="item in newModules"
+                        :key="item.id"
+                        class="relative flex gap-3 p-4 text-sm hover:bg-muted/50"
                     >
-                        {{ upcoming.length }}
-                    </Badge>
-                </div>
-
-                <div class="divide-y">
-                    <div
-                        v-for="assignment in upcoming"
-                        :key="assignment.id"
-                        class="flex min-w-0 items-center justify-between gap-3 px-4 py-3 text-sm"
-                    >
-                        <div class="min-w-0 flex-1">
-                            <p
-                                class="truncate font-medium"
-                                :title="assignment.title"
+                        <span
+                            class="notebook-swatch mt-0.5 h-7 w-5 shrink-0"
+                            :class="`cover-${item.cover}`"
+                            aria-hidden="true"
+                        />
+                        <div class="min-w-0">
+                            <Link
+                                :href="`/my-sections/${item.section_id}/modules/${item.id}`"
+                                class="rounded-sm font-medium break-words outline-none after:absolute after:inset-0 focus-visible:underline focus-visible:underline-offset-4"
+                                >{{ item.title }}</Link
                             >
-                                {{ assignment.title }}
-                            </p>
-
-                            <p
-                                class="mt-0.5 truncate text-xs text-muted-foreground"
-                            >
-                                {{ assignment.subject_code }}
-                                ·
-                                {{ assignment.section_name }}
+                            <p class="text-muted-foreground">
+                                {{ item.section_name }}
                             </p>
                         </div>
-
-                        <div class="shrink-0 text-right">
-                            <Badge
-                                :variant="
-                                    dueBadgeVariant(
-                                        assignment.due_date,
-                                    )
-                                "
-                                class="text-xs"
-                            >
-                                {{
-                                    daysUntil(
-                                        assignment.due_date,
-                                    ) === 0
-                                        ? 'Today'
-                                        : daysUntil(
-                                              assignment.due_date,
-                                          ) === 1
-                                          ? 'Tomorrow'
-                                          : `${daysUntil(
-                                                assignment.due_date,
-                                            )}d`
-                                }}
-                            </Badge>
-
-                            <p
-                                class="mt-0.5 text-[11px] text-muted-foreground sm:text-xs"
-                            >
-                                {{
-                                    new Date(
-                                        assignment.due_date,
-                                    ).toLocaleDateString()
-                                }}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ========================================================= -->
-            <!-- RECENT GRADES -->
-            <!-- ========================================================= -->
-
-            <div
-                v-if="recentGrades.length"
-                class="min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm"
-            >
-                <div
-                    class="flex items-center gap-2 border-b px-4 py-3"
+                    </li>
+                </ul>
+                <p
+                    v-else
+                    class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
                 >
-                    <Star
-                        class="h-4 w-4 shrink-0 text-yellow-500"
-                    />
+                    No new modules to read.
+                </p>
+            </section>
 
-                    <span class="min-w-0 truncate text-sm font-semibold">
-                        New Grades Released
-                    </span>
-
-                    <Badge
-                        variant="secondary"
-                        class="ml-auto shrink-0 text-xs"
+            <section
+                aria-labelledby="grades-title"
+                class="min-w-0 space-y-3"
+            >
+                <h2 id="grades-title" class="font-semibold">New grades</h2>
+                <p
+                    v-if="!recentGrades.length"
+                    class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
+                >
+                    No grades released in the last 7 days.
+                </p>
+                <ul v-else class="divide-y rounded-xl border bg-card">
+                    <li
+                        v-for="grade in recentGrades"
+                        :key="grade.id"
+                        class="relative flex items-center justify-between gap-3 p-4 hover:bg-muted/50"
                     >
-                        {{ recentGrades.length }}
-                    </Badge>
-                </div>
-
-                <div class="divide-y">
-                    <div
-                        v-for="(grade, index) in recentGrades"
-                        :key="index"
-                        class="flex min-w-0 items-center justify-between gap-3 px-4 py-3 text-sm"
-                    >
-                        <div class="min-w-0 flex-1">
-                            <p
-                                class="truncate font-medium"
-                                :title="
-                                    grade.assignment_title ??
-                                    'Grade'
+                        <div class="min-w-0">
+                            <Link
+                                :href="
+                                    grade.section_id
+                                        ? `/my-sections/${grade.section_id}/grades`
+                                        : '/my-sections'
                                 "
+                                class="block rounded-sm font-medium break-words outline-none after:absolute after:inset-0 focus-visible:underline focus-visible:underline-offset-4"
                             >
-                                {{
-                                    grade.assignment_title ??
-                                    'Grade'
-                                }}
-                            </p>
-
-                            <p
-                                class="mt-0.5 truncate text-xs text-muted-foreground"
-                            >
+                                {{ grade.assignment_title ?? 'Grade' }}
+                            </Link>
+                            <p class="text-sm text-muted-foreground">
                                 {{ grade.subject_code }}
                             </p>
                         </div>
-
-                        <div class="shrink-0 text-right">
-                            <div>
-                                <span class="font-bold">
-                                    {{ grade.raw_score }}
-                                </span>
-
-                                <span class="text-muted-foreground">
-                                    /
-                                    {{ grade.max_score }}
-                                </span>
-                            </div>
-
-                            <p
-                                class="text-[11px] text-muted-foreground sm:text-xs"
+                        <p class="shrink-0 tabular-nums">
+                            <span class="text-lg font-semibold">{{
+                                grade.raw_score
+                            }}</span>
+                            <span class="text-sm text-muted-foreground">
+                                / {{ grade.max_score }}</span
                             >
-                                {{
-                                    (
-                                        (grade.raw_score /
-                                            grade.max_score) *
-                                        100
-                                    ).toFixed(0)
-                                }}%
-                            </p>
-                        </div>
-                    </div>
-                </div>
+                        </p>
+                    </li>
+                </ul>
+            </section>
             </div>
         </div>
 
-        <!-- ============================================================= -->
-        <!-- ENROLLED SECTIONS -->
-        <!-- ============================================================= -->
+        <section aria-labelledby="classes-title" class="space-y-3">
+            <h2 id="classes-title" class="font-semibold">Classes</h2>
 
-        <div class="min-w-0">
-            <h2
-                class="mb-3 flex items-center gap-2 font-semibold"
-            >
-                <GraduationCap class="h-4 w-4 shrink-0" />
-
-                My Enrolled Sections
-            </h2>
-
-            <!-- Empty -->
             <EmptyState
                 v-if="enrollments.length === 0"
                 :icon="BookOpen"
-                title="You are not enrolled in any sections yet."
+                title="You have not joined a class yet"
+                description="Find your class and enroll to see its modules and assignments."
             >
-                <Button variant="outline" size="sm" as-child>
+                <Button as-child>
                     <Link href="/my-sections/browse">Browse classes</Link>
                 </Button>
             </EmptyState>
 
-            <!-- Section Cards -->
-            <div
-                v-else
-                class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3"
-            >
-                <Card
-                    v-for="enrollment in enrollments"
-                    :key="enrollment.id"
-                    class="min-w-0 overflow-hidden transition-shadow hover:shadow-md"
+            <div v-else class="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <ClassNotebook
+                    v-for="{ id, section } in enrollments"
+                    :key="id"
+                    :name="section.name"
+                    :subject-code="section.subject?.code ?? null"
+                    :subject-name="section.subject?.name ?? null"
+                    :cover="section.cover"
+                    :href="`/my-sections/${section.id}/assignments`"
                 >
-                    <!-- Card Header -->
-                    <CardHeader class="pb-2">
-                        <div
-                            class="flex min-w-0 items-start justify-between gap-3"
-                        >
-                            <CardTitle
-                                class="min-w-0 truncate text-base"
-                                :title="
-                                    enrollment.section.subject.code
-                                "
+                    <div class="text-sm text-muted-foreground">
+                        <p v-if="section.faculty">{{ section.faculty.name }}</p>
+                        <p v-if="section.schedule">{{ section.schedule }}</p>
+                    </div>
+                    <div class="mt-auto flex flex-wrap gap-2">
+                        <Button variant="outline" class="min-h-10" as-child>
+                            <Link
+                                :href="`/my-sections/${section.id}/assignments`"
+                                >Assignments</Link
                             >
-                                {{
-                                    enrollment.section.subject.code
-                                }}
-                            </CardTitle>
-
-                            <Badge
-                                :variant="
-                                    enrollment.section.semester
-                                        .is_active
-                                        ? 'default'
-                                        : 'secondary'
-                                "
-                                class="shrink-0 text-xs"
+                        </Button>
+                        <Button variant="outline" class="min-h-10" as-child>
+                            <Link :href="`/my-sections/${section.id}`"
+                                >Modules</Link
                             >
-                                {{
-                                    enrollment.section.semester
-                                        .is_active
-                                        ? 'Active'
-                                        : enrollment.semester
-                                              .school_year
-                                }}
-                            </Badge>
-                        </div>
-
-                        <p
-                            class="mt-1 break-words text-sm text-muted-foreground"
-                        >
-                            {{ enrollment.section.subject.name }}
-                        </p>
-                    </CardHeader>
-
-                    <!-- Card Content -->
-                    <CardContent class="space-y-4">
-                        <div
-                            class="space-y-2 text-xs text-muted-foreground"
-                        >
-                            <!-- Section -->
-                            <div
-                                class="flex min-w-0 items-start justify-between gap-3"
+                        </Button>
+                        <Button variant="outline" class="min-h-10" as-child>
+                            <Link :href="`/my-sections/${section.id}/grades`"
+                                >Grades</Link
                             >
-                                <span class="shrink-0">
-                                    Section
-                                </span>
-
-                                <span
-                                    class="break-words text-right font-medium text-foreground"
-                                >
-                                    {{
-                                        enrollment.section.name
-                                    }}
-                                </span>
-                            </div>
-
-                            <!-- Schedule -->
-                            <div
-                                v-if="enrollment.section.schedule"
-                                class="flex min-w-0 items-start justify-between gap-3"
-                            >
-                                <span class="shrink-0">
-                                    Schedule
-                                </span>
-
-                                <span
-                                    class="break-words text-right font-medium text-foreground"
-                                >
-                                    {{
-                                        enrollment.section.schedule
-                                    }}
-                                </span>
-                            </div>
-
-                            <!-- Semester -->
-                            <div
-                                class="flex min-w-0 items-start justify-between gap-3"
-                            >
-                                <span class="shrink-0">
-                                    Semester
-                                </span>
-
-                                <span
-                                    class="break-words text-right font-medium text-foreground"
-                                >
-                                    {{
-                                        enrollment.semester.name
-                                    }}
-                                    {{
-                                        enrollment.semester
-                                            .school_year
-                                    }}
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- Actions -->
-                        <div
-                            class="grid grid-cols-1 gap-2 border-t pt-4 sm:grid-cols-2"
-                        >
-                            <Button
-                                class="w-full"
-                                size="sm"
-                                as-child
-                            >
-                                <Link
-                                    :href="`/my-sections/${enrollment.section.id}`"
-                                >
-                                    <BookOpen
-                                        class="mr-1.5 h-3.5 w-3.5 shrink-0"
-                                    />
-
-                                    Modules
-                                </Link>
-                            </Button>
-
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                class="w-full"
-                                as-child
-                            >
-                                <Link
-                                    :href="`/my-sections/${enrollment.section.id}/grades`"
-                                >
-                                    Grades
-
-                                    <ChevronRight
-                                        class="ml-1 h-3.5 w-3.5 shrink-0"
-                                    />
-                                </Link>
-                            </Button>
-                        </div>
-                    </CardContent>
-                </Card>
+                        </Button>
+                    </div>
+                </ClassNotebook>
             </div>
-        </div>
+        </section>
     </div>
 </template>

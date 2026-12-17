@@ -257,7 +257,7 @@ async function submitFor(participant: Participant) {
                 <Button variant="outline" size="icon" as-child class="size-9">
                     <Link :href="list">
                         <ArrowLeft class="size-4" />
-                        <span class="sr-only">Back to Lobbies</span>
+                        <span class="sr-only">Back to lobbies</span>
                     </Link>
                 </Button>
             </div>
@@ -266,7 +266,7 @@ async function submitFor(participant: Participant) {
                 :status="connection"
                 missing-text="This lobby is no longer available."
                 :back-href="list"
-                back-label="Back to Lobbies"
+                back-label="Back to lobbies"
             />
 
             <header
@@ -440,9 +440,9 @@ async function submitFor(participant: Participant) {
                         class="space-y-2 rounded-2xl border bg-card p-3"
                         :class="
                             participant.locked
-                                ? 'border-red-500'
+                                ? 'border-destructive/30'
                                 : participant.violations
-                                  ? 'border-amber-500'
+                                  ? 'border-warning/30'
                                   : ''
                         "
                     >
@@ -479,7 +479,7 @@ async function submitFor(participant: Participant) {
                                         participant.status === 'in_progress' &&
                                         !participant.online
                                     "
-                                    class="text-xs text-amber-700 dark:text-amber-300"
+                                    class="text-xs text-warning"
                                 >
                                     Exam page closed or no connection
                                 </p>
@@ -517,7 +517,7 @@ async function submitFor(participant: Participant) {
 
                         <div
                             v-if="participant.retake_request !== null"
-                            class="rounded-lg border border-amber-500 p-2 text-xs"
+                            class="rounded-lg border border-warning/30 p-2 text-xs"
                         >
                             <p class="font-semibold">Asks to retake</p>
                             <p class="break-words">

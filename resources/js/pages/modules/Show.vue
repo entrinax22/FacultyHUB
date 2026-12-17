@@ -80,13 +80,13 @@ function formatFileSize(bytes: number): string {
     <Head :title="module.title" />
 
     <div
-        class="flex h-full max-w-2xl flex-1 flex-col gap-6 p-4"
+        class="flex h-full flex-1 flex-col gap-6 p-4 lg:max-w-4xl lg:p-6"
     >
         <!-- Header -->
         <SectionBackLink
             class="-mb-3"
             :href="`/sections/${module.section.id}/modules`"
-            label="Back to Modules"
+            label="Back to modules"
         />
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="flex items-start gap-3">
@@ -97,7 +97,7 @@ function formatFileSize(bytes: number): string {
                         class="flex flex-wrap items-center gap-2"
                     >
                         <h1
-                            class="text-xl font-semibold"
+                            class="text-xl font-semibold sm:text-2xl"
                         >
                             {{ module.title }}
                         </h1>
@@ -123,14 +123,6 @@ function formatFileSize(bytes: number): string {
                             }}
                         </Badge>
                     </div>
-
-                    <p
-                        class="text-sm text-muted-foreground"
-                    >
-                        {{ module.section.subject.code }}
-                        ·
-                        {{ module.section.name }}
-                    </p>
                 </div>
             </div>
 
@@ -227,7 +219,7 @@ function formatFileSize(bytes: number): string {
                         `/modules/${module.id}/edit`
                     "
                 >
-                    Upload Files
+                    Upload files
                 </Link>
             </Button>
         </div>

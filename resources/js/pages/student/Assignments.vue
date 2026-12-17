@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowLeft, ClipboardList, Clock, Timer } from 'lucide-vue-next';
+import { ClipboardList, Clock, Timer } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 import CategoryBadge from '@/components/assignments/CategoryBadge.vue';
@@ -70,7 +70,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'My Classes',
+                title: 'My classes',
                 href: '/my-sections',
             },
             {
@@ -212,11 +212,11 @@ function dueClass(row: Row): string {
     const tone = dueInfo(row.assignment.due_date).tone;
 
     if (tone === 'danger') {
-        return 'font-medium text-red-600 dark:text-red-400';
+        return 'font-medium text-destructive';
     }
 
     return tone === 'warning'
-        ? 'font-medium text-amber-700 dark:text-amber-300'
+        ? 'font-medium text-warning'
         : 'text-muted-foreground';
 }
 </script>
@@ -230,31 +230,11 @@ function dueClass(row: Row): string {
     >
         <!-- Header -->
         <div class="flex min-w-0 items-start gap-2 sm:gap-3">
-            <Button
-                variant="ghost"
-                size="icon"
-                as-child
-                class="-ml-2 size-9 shrink-0"
-            >
-                <Link
-                    :href="`/my-sections/${section.id}`"
-                    aria-label="Back to class"
-                >
-                    <ArrowLeft class="size-4" />
-                </Link>
-            </Button>
 
             <div class="min-w-0">
-                <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">
+                <h1 class="text-xl font-semibold sm:text-2xl">
                     Assignments
                 </h1>
-                <p
-                    class="mt-1 truncate text-sm text-muted-foreground"
-                    :title="`${section.subject.code} · ${section.name} · ${section.semester.name}`"
-                >
-                    {{ section.subject.code }} · {{ section.name }} ·
-                    {{ section.semester.name }}
-                </p>
             </div>
         </div>
 

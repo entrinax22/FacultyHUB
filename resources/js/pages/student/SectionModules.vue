@@ -4,13 +4,10 @@ import {
     CheckCircle,
     Circle,
     FileText,
-    ArrowLeft,
-    ClipboardList,
-    BarChart3,
 } from 'lucide-vue-next';
 
+import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 
 type ModuleFile = {
     id: string;
@@ -64,7 +61,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'My Classes',
+                title: 'My classes',
                 href: '/my-sections',
             },
             {
@@ -90,132 +87,14 @@ defineOptions({
         <!-- HEADER -->
         <!-- ============================================================= -->
 
-        <div class="flex min-w-0 items-start gap-2 sm:gap-3">
-
-            <!-- Back -->
-
-            <Button
-                variant="ghost"
-                size="sm"
-                as-child
-                class="-ml-2 mt-0.5 shrink-0"
-            >
-                <Link href="/my-sections">
-                    <ArrowLeft class="h-4 w-4" />
-
-                    <span class="sr-only">
-                        Back to My Classes
-                    </span>
-                </Link>
-            </Button>
-
-            <div class="min-w-0 flex-1 space-y-3">
-
-                <!-- Title + Actions -->
-
-                <div
-                    class="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"
-                >
-                    <!-- Title -->
-
-                    <div class="min-w-0">
-
-                        <h1
-                            class="break-words text-xl font-semibold sm:text-2xl"
-                        >
-                            {{ section.subject?.name ?? section.name }}
-                        </h1>
-
-                        <p
-                            class="mt-1 break-words text-xs text-muted-foreground sm:text-sm"
-                        >
-                            <span
-                                v-if="section.subject"
-                                class="font-medium text-foreground"
-                            >
-                                {{ section.subject.code }}
-                            </span>
-
-                            <span v-if="section.subject">
-                                ·
-                            </span>
-
-                            {{ section.name }}
-
-                            <template v-if="section.semester">
-                                ·
-                                {{ section.semester.name }}
-                                {{ section.semester.school_year }}
-                            </template>
-                        </p>
-
-                        <!-- Section Details -->
-
-                        <div
-                            class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
-                        >
-                            <span
-                                v-if="section.schedule"
-                                class="break-words"
-                            >
-                                {{ section.schedule }}
-                            </span>
-
-                            <span
-                                v-if="section.faculty"
-                                class="break-words"
-                            >
-                                {{ section.faculty.name }}
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Actions -->
-
-                    <div
-                        class="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:w-auto lg:shrink-0"
-                    >
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            class="w-full lg:w-auto"
-                            as-child
-                        >
-                            <Link
-                                :href="
-                                    `/my-sections/${section.id}/assignments`
-                                "
-                            >
-                                <ClipboardList
-                                    class="mr-1.5 h-3.5 w-3.5 shrink-0"
-                                />
-
-                                Assignments
-                            </Link>
-                        </Button>
-
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            class="w-full lg:w-auto"
-                            as-child
-                        >
-                            <Link
-                                :href="
-                                    `/my-sections/${section.id}/grades`
-                                "
-                            >
-                                <BarChart3
-                                    class="mr-1.5 h-3.5 w-3.5 shrink-0"
-                                />
-
-                                My Grades
-                            </Link>
-                        </Button>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <PageHeader
+            title="Modules"
+            :description="
+                [section.faculty?.name, section.schedule]
+                    .filter(Boolean)
+                    .join(', ')
+            "
+        />
 
         <!-- ============================================================= -->
         <!-- PROGRESS -->
@@ -293,7 +172,7 @@ defineOptions({
                     <div class="shrink-0 pt-0.5">
                         <CheckCircle
                             v-if="mod.is_read"
-                            class="h-5 w-5 text-green-500"
+                            class="h-5 w-5 text-success"
                         />
 
                         <Circle
@@ -358,7 +237,7 @@ defineOptions({
                 <Badge
                     v-if="mod.is_read"
                     variant="outline"
-                    class="w-fit shrink-0 border-green-200 text-green-600"
+                    class="w-fit shrink-0 border-success/30 text-success"
                 >
                     <CheckCircle
                         class="mr-1 h-3 w-3 shrink-0"

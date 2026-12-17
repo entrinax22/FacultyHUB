@@ -34,7 +34,7 @@ withDefaults(
     >
         <div
             v-if="icon"
-            class="mb-3 flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground"
+            class="mb-3 flex size-12 items-center justify-center rounded-full bg-accent text-accent-foreground"
             aria-hidden="true"
         >
             <component :is="icon" class="size-5" />

@@ -1,4 +1,5 @@
 import type { Auth } from '@/types/auth';
+import type { ClassSummary, CurrentClass } from '@/types/class';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -19,6 +20,8 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            currentClass: CurrentClass | null;
+            taughtClasses: ClassSummary[];
             [key: string]: unknown;
         };
     }

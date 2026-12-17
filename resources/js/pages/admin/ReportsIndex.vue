@@ -123,26 +123,28 @@ const { resolvedAppearance } = useAppearance();
 const colors = computed(() =>
     resolvedAppearance.value === 'dark'
         ? {
-              text: '#d1fae5',
-              grid: 'rgba(167,243,208,.16)',
-              green: '#34d399',
-              blue: '#60a5fa',
-              amber: '#fbbf24',
-              red: '#f87171',
+              text: '#dfe6e1',
+              grid: 'rgba(223,230,225,.14)',
+              green: '#8fbfa0',
+              blue: '#8ab4e0',
+              amber: '#e0b060',
+              red: '#e58a84',
           }
         : {
               text: '#374151',
               grid: 'rgba(17,24,39,.10)',
-              green: '#15803d',
-              blue: '#2563eb',
-              amber: '#d97706',
-              red: '#dc2626',
+              green: '#2c6843',
+              blue: '#2760a0',
+              amber: '#b4610a',
+              red: '#b81e1e',
           },
 );
 const chartOptions = computed(() => ({
     responsive: true,
     maintainAspectRatio: false,
     animation: false as const,
+    font: { family: 'Instrument Sans, sans-serif', size: 13 },
+    maxBarThickness: 40,
     plugins: {
         legend: {
             labels: {
@@ -312,7 +314,7 @@ onMounted(() => {
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Admin Panel', href: '/admin' },
+            { title: 'Admin panel', href: '/admin' },
             { title: 'Reports', href: '/admin/reports' },
         ],
     },
@@ -320,7 +322,7 @@ defineOptions({
 </script>
 
 <template>
-    <Head title="System Reports" />
+    <Head title="System reports" />
     <div class="flex flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6">
         <div
             class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
@@ -333,7 +335,7 @@ defineOptions({
                 </div>
                 <div>
                     <h1 class="text-xl font-semibold sm:text-2xl">
-                        System Reports
+                        System reports
                     </h1>
                     <p class="text-xs text-muted-foreground sm:text-sm">
                         Analyze academic performance, enrollment, submissions,
@@ -342,7 +344,7 @@ defineOptions({
                 </div>
             </div>
         </div>
-        <Card class="border-primary/20 bg-primary/[.03]"
+        <Card class="gap-0 bg-muted/40 py-0"
             ><CardContent class="p-3"
                 ><div class="flex flex-col gap-2 md:flex-row md:items-end">
                     <div class="grid min-w-0 flex-1 gap-1 text-xs font-medium">
@@ -429,7 +431,7 @@ defineOptions({
             <div
                 class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7"
             >
-                <Card
+                <Card class="gap-0 py-0 min-w-0"
                     v-for="metric in [
                         {
                             label: 'Users',
@@ -475,7 +477,6 @@ defineOptions({
                         },
                     ]"
                     :key="metric.label"
-                    class="min-w-0"
                     ><CardContent class="p-3 sm:p-4"
                         ><component
                             :is="metric.icon"
@@ -485,7 +486,7 @@ defineOptions({
                             {{ metric.value }}
                         </p>
                         <p class="text-xs font-medium">{{ metric.label }}</p>
-                        <p class="mt-1 text-[10px] text-muted-foreground">
+                        <p class="mt-1 text-xs text-muted-foreground">
                             {{ metric.help }}
                         </p></CardContent
                     ></Card
@@ -633,7 +634,7 @@ defineOptions({
                             class="flex gap-3 rounded-lg border p-3"
                         >
                             <AlertTriangle
-                                class="mt-0.5 h-4 w-4 shrink-0 text-orange-500"
+                                class="mt-0.5 h-4 w-4 shrink-0 text-warning"
                             />
                             <div>
                                 <div class="flex items-center gap-2">

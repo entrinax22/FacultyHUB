@@ -125,17 +125,17 @@ async function submit() {
 </script>
 
 <template>
-    <Head :title="section ? 'Edit Section' : 'New Section'" />
+    <Head :title="section ? 'Edit section' : 'New section'" />
 
     <div class="flex flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6">
         <!-- HEADER -->
         <SectionBackLink
             class="-mb-3"
             :href="sectionBackHref"
-            :label="backToSection ? 'Back to Section' : 'Back to Sections'"
+            :label="backToSection ? 'Back to section' : 'Back to sections'"
         />
         <PageHeader
-            :title="section ? 'Edit Section' : 'New Section'"
+            :title="section ? 'Edit section' : 'New section'"
             :description="
                 section
                     ? 'Update section details'
@@ -152,7 +152,7 @@ async function submit() {
             <!-- SECTION NAME -->
             <FormField
                 id="name"
-                label="Section Name"
+                label="Section name"
                 :error="errors.name"
                 required
                 v-slot="{ id, describedBy }"
@@ -196,7 +196,7 @@ async function submit() {
 
                             <span
                                 v-if="sem.is_active"
-                                class="ml-1 text-xs text-green-600"
+                                class="ml-1 text-xs text-success"
                             >
                                 (Active)
                             </span>
@@ -283,7 +283,7 @@ async function submit() {
                     class="w-full sm:w-auto"
                     :disabled="processing"
                 >
-                    {{ section ? 'Update Section' : 'Create Section' }}
+                    {{ section ? 'Update section' : 'Create section' }}
                 </Button>
 
                 <Button variant="outline" class="w-full sm:w-auto" as-child>

@@ -157,11 +157,11 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'My Classes',
+                title: 'My classes',
                 href: '/my-sections',
             },
             {
-                title: 'Submission Result',
+                title: 'Submission result',
                 href: '#',
             },
         ],

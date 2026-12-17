@@ -185,7 +185,7 @@ onMounted(() => {
                 <Button as-child>
                     <Link href="/students/create">
                         <Plus class="mr-2 h-4 w-4" />
-                        Add Student
+                        Add student
                     </Link>
                 </Button>
             </template>
@@ -193,6 +193,7 @@ onMounted(() => {
 
         <!-- Table -->
         <BaseTable
+            title-key="name"
             :columns="columns"
             :data="students"
             :pagination="pagination ?? undefined"

@@ -66,17 +66,17 @@ const columns = [
     },
     {
         key: 'school_year',
-        label: 'School Year',
+        label: 'School year',
         class: 'hidden sm:table-cell',
     },
     {
         key: 'start_date',
-        label: 'Start Date',
+        label: 'Start date',
         class: 'hidden md:table-cell',
     },
     {
         key: 'end_date',
-        label: 'End Date',
+        label: 'End date',
         class: 'hidden md:table-cell',
     },
     {
@@ -298,7 +298,7 @@ onMounted(() => {
                 <Button as-child>
                     <Link href="/admin/semesters/create">
                         <Plus class="mr-2 h-4 w-4" />
-                        New Semester
+                        New semester
                     </Link>
                 </Button>
             </template>

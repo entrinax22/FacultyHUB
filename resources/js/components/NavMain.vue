@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
     SidebarGroup,
     SidebarGroupLabel,
@@ -16,8 +16,18 @@ defineProps<{
     label?: string;
 }>();
 
-const { isCurrentUrl } = useCurrentUrl();
+const page = usePage();
+const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
 const { isMobile, setOpenMobile } = useSidebar();
+
+/** Pages inside a class, such as an assignment, still belong to Sections. */
+function isActive(item: NavItem): boolean {
+    return (
+        isCurrentUrl(item.href) ||
+        isCurrentOrParentUrl(`${item.href}/`) ||
+        (item.href === '/sections' && page.props.currentClass !== null)
+    );
+}
 
 function handleNavigation() {
     if (isMobile.value) {
@@ -28,7 +38,7 @@ function handleNavigation() {
 
 <template>
     <SidebarGroup class="px-3 py-0">
-        <SidebarGroupLabel class="px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-sidebar-foreground/55">
+        <SidebarGroupLabel class="px-2 text-xs font-semibold text-sidebar-foreground/75">
             {{ label ?? 'Navigation' }}
         </SidebarGroupLabel>
         <SidebarMenu class="gap-1">
@@ -36,7 +46,7 @@ function handleNavigation() {
                 <SidebarMenuButton
                     as-child
                     size="default"
-                    :is-active="isCurrentUrl(item.href)"
+                    :is-active="isActive(item)"
                     :tooltip="item.title"
                 >
                     <Link :href="item.href" class="min-h-10" @click="handleNavigation">

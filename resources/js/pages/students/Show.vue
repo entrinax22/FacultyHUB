@@ -90,7 +90,7 @@ defineOptions({
         <SectionBackLink
             class="-mb-3"
             :href="backHref"
-            :label="sectionContextId ? 'Back to Section' : 'Back to Students'"
+            :label="sectionContextId ? 'Back to section' : 'Back to students'"
         />
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
@@ -106,7 +106,7 @@ defineOptions({
 
                     <!-- Student Name -->
                     <div>
-                        <h1 class="text-2xl font-semibold">
+                        <h1 class="text-xl font-semibold sm:text-2xl">
                             {{ props.student.first_name }}
                             {{ props.student.last_name }}
                         </h1>
@@ -175,7 +175,7 @@ defineOptions({
                     <CardTitle
                         class="text-sm font-medium text-muted-foreground"
                     >
-                        Year Level
+                        Year level
                     </CardTitle>
                 </CardHeader>
 
@@ -191,7 +191,7 @@ defineOptions({
 
             <h2 class="flex items-center gap-2 font-semibold">
                 <GraduationCap class="h-4 w-4" />
-                Enrollment History
+                Enrollment history
             </h2>
 
             <!-- Empty -->
@@ -274,7 +274,7 @@ defineOptions({
                             <BookOpen
                                 class="mr-1.5 h-3.5 w-3.5"
                             />
-                            View Class
+                            View class
                         </Link>
                     </Button>
 

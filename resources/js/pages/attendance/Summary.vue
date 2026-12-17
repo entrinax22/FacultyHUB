@@ -179,14 +179,14 @@ function percentageColor(
     }
 
     if (pct >= 80) {
-        return 'text-green-600 font-semibold';
+        return 'text-success font-semibold';
     }
 
     if (pct >= 60) {
-        return 'text-orange-500 font-semibold';
+        return 'text-warning font-semibold';
     }
 
-    return 'text-red-600 font-semibold';
+    return 'text-destructive font-semibold';
 }
 
 /*
@@ -284,7 +284,7 @@ onMounted(() => {
 
 <template>
     <Head
-        :title="`Attendance Summary — ${section.name}`"
+        :title="`Attendance summary — ${section.name}`"
     />
 
     <div
@@ -297,7 +297,7 @@ onMounted(() => {
         <SectionBackLink
             class="-mb-3"
             :href="`/sections/${section.id}/attendance`"
-            label="Back to Attendance"
+            label="Back to attendance"
         />
         <div
             class="flex flex-wrap items-start justify-between gap-3"
@@ -309,29 +309,10 @@ onMounted(() => {
 
                 <div>
                     <h1
-                        class="text-xl font-semibold"
+                        class="text-xl font-semibold sm:text-2xl"
                     >
-                        Attendance Summary
+                        Attendance summary
                     </h1>
-
-                    <p
-                        class="text-sm text-muted-foreground"
-                    >
-                        {{ section.subject?.code ?? '—' }}
-
-                        ·
-
-                        {{ section.name }}
-
-                        ·
-
-                        {{ totalSessions }}
-                        session{{
-                            totalSessions !== 1
-                                ? 's'
-                                : ''
-                        }}
-                    </p>
                 </div>
             </div>
 
@@ -382,7 +363,7 @@ onMounted(() => {
                         for="limit"
                         class="text-sm"
                     >
-                        Max Allowed Absences
+                        Max allowed absences
                     </Label>
 
                     <div
@@ -416,7 +397,7 @@ onMounted(() => {
 
                     <div class="text-center">
                         <p
-                            class="text-2xl font-bold text-red-600"
+                            class="text-2xl font-bold text-destructive"
                         >
                             {{ flaggedCount }}
                         </p>
@@ -468,7 +449,7 @@ onMounted(() => {
 
             <div
                 v-if="flaggedCount > 0"
-                class="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700 print:hidden"
+                class="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive print:hidden"
             >
                 <AlertTriangle
                     class="h-4 w-4 shrink-0"
@@ -504,7 +485,7 @@ onMounted(() => {
 
                 <p class="text-sm">
                     {{ section.semester?.name ?? '' }}
-                    · Total Sessions:
+                    · Total sessions:
                     {{ totalSessions }}
                 </p>
             </div>
@@ -520,7 +501,7 @@ onMounted(() => {
                 :row-class="
                     (row: Row) =>
                         row.absent >= absenceLimit
-                            ? 'bg-red-50/40 dark:bg-red-950/10'
+                            ? 'bg-destructive/5'
                             : ''
                 "
             >
@@ -555,13 +536,13 @@ onMounted(() => {
                 </template>
 
                 <template #cell-present="{ row }">
-                    <span class="font-medium text-green-600">{{
+                    <span class="font-medium text-success">{{
                         row.present
                     }}</span>
                 </template>
 
                 <template #cell-late="{ row }">
-                    <span class="font-medium text-orange-500">{{
+                    <span class="font-medium text-warning">{{
                         row.late
                     }}</span>
                 </template>
@@ -569,13 +550,13 @@ onMounted(() => {
                 <template #cell-absent="{ row }">
                     <span
                         class="font-bold"
-                        :class="row.absent >= absenceLimit ? 'text-red-600' : ''"
+                        :class="row.absent >= absenceLimit ? 'text-destructive' : ''"
                         >{{ row.absent }}</span
                     >
                 </template>
 
                 <template #cell-excused="{ row }">
-                    <span class="text-blue-500">{{ row.excused }}</span>
+                    <span class="text-info">{{ row.excused }}</span>
                 </template>
 
                 <template #cell-percentage="{ row }">
@@ -593,10 +574,10 @@ onMounted(() => {
                                 class="h-full rounded-full"
                                 :class="
                                     row.percentage >= 80
-                                        ? 'bg-green-500'
+                                        ? 'bg-success/100'
                                         : row.percentage >= 60
-                                          ? 'bg-orange-400'
-                                          : 'bg-red-500'
+                                          ? 'bg-warning'
+                                          : 'bg-destructive/100'
                                 "
                                 :style="{
                                     width: `${Math.min(row.percentage, 100)}%`,
@@ -623,7 +604,7 @@ onMounted(() => {
                 class="text-xs text-muted-foreground print:hidden"
             >
                 Attendance % = (Present + Late) /
-                Total Sessions. Adjust "Max Allowed
+                Total sessions. Adjust "Max Allowed
                 Absences" to change the flagging
                 threshold.
             </p>

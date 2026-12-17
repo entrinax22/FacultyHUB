@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
+import NavClasses from '@/components/NavClasses.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
 import {
@@ -58,13 +59,14 @@ const mainNavItems = computed<NavItem[]>(() => {
             </SidebarMenu>
         </SidebarHeader>
 
-        <SidebarContent class="gap-0 py-3">
+        <SidebarContent class="gap-4 py-3">
             <NavMain
                 :items="mainNavItems"
                 :label="auth.role === 'admin'
                     ? workspace === 'administration' ? 'Administration' : 'Teaching'
                     : 'Teaching'"
             />
+            <NavClasses v-if="workspace === 'teaching'" />
         </SidebarContent>
 
         <SidebarFooter class="border-t border-sidebar-border/70 px-3 py-3">

@@ -15,7 +15,6 @@ import { ref } from 'vue';
 
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
-import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { confirmAction } from '@/composables/useConfirmDialog';
@@ -209,21 +208,15 @@ async function deleteModule(
     <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
         <!-- Header -->
-        <SectionBackLink
-            class="-mb-3"
-            :href="`/sections/show/${section.id}`"
-            label="Back to Section"
-        />
         <PageHeader
             title="Modules"
-            :description="`${section.subject.code} · ${section.name} · ${section.semester.name} ${section.semester.school_year}`"
             :icon="BookOpen"
         >
             <template #actions>
                 <Button as-child :disabled="processing">
                     <Link :href="`/sections/${section.id}/modules/create`">
                         <Plus class="mr-2 h-4 w-4" />
-                        Add Module
+                        Add module
                     </Link>
                 </Button>
             </template>
@@ -323,7 +316,7 @@ async function deleteModule(
                         size="sm"
                         :title="
                             mod.is_published
-                                ? 'Set to Draft'
+                                ? 'Set to draft'
                                 : 'Publish'
                         "
                         :disabled="processing"

@@ -237,7 +237,7 @@ async function submit() {
 </script>
 
 <template>
-    <Head :title="module ? 'Edit Module' : 'New Module'" />
+    <Head :title="module ? 'Edit module' : 'New module'" />
 
     <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
@@ -245,7 +245,7 @@ async function submit() {
         <SectionBackLink
             class="-mb-3"
             :href="formBackHref"
-            :label="backToModules ? 'Back to Modules' : module ? 'Back to Module' : 'Back to Modules'"
+            :label="backToModules ? 'Back to modules' : module ? 'Back to module' : 'Back to modules'"
         />
         <div class="flex flex-wrap items-center gap-3">
 
@@ -256,13 +256,9 @@ async function submit() {
             </div>
 
             <div>
-                <h1 class="text-xl font-semibold">
-                    {{ module ? 'Edit Module' : 'New Module' }}
+                <h1 class="text-xl font-semibold sm:text-2xl">
+                    {{ module ? 'Edit module' : 'New module' }}
                 </h1>
-
-                <p class="text-sm text-muted-foreground">
-                    {{ section.subject.code }} · {{ section.name }}
-                </p>
             </div>
         </div>
 
@@ -275,7 +271,7 @@ async function submit() {
             <!-- Title -->
             <div class="grid gap-1.5">
                 <Label for="title">
-                    Module Title
+                    Module title
                 </Label>
 
                 <Input
@@ -315,7 +311,7 @@ async function submit() {
             <!-- Week -->
             <div class="grid max-w-xs gap-1.5">
                 <Label for="week_number">
-                    Week Number
+                    Week number
                     <span class="text-muted-foreground">
                         (optional)
                     </span>
@@ -341,7 +337,7 @@ async function submit() {
                 class="grid gap-2"
             >
                 <Label>
-                    Existing Files
+                    Existing files
                 </Label>
 
                 <div class="space-y-1.5">
@@ -378,7 +374,7 @@ async function submit() {
             <!-- Upload Files -->
             <div class="grid gap-2">
                 <Label>
-                    Upload Files
+                    Upload files
                     <span class="text-muted-foreground">
                         (PDF, DOCX, PPT, images, ZIP — max 50 MB each)
                     </span>
@@ -472,8 +468,8 @@ async function submit() {
                         processing
                             ? 'Saving...'
                             : module
-                                ? 'Update Module'
-                                : 'Create Module'
+                                ? 'Update module'
+                                : 'Create module'
                     }}
                 </Button>
 

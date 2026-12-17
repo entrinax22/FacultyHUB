@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\CurrentClassService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Illuminate\Support\Facades\Crypt;
@@ -67,6 +68,8 @@ class HandleInertiaRequests extends Middleware
                     : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'currentClass' => fn () => app(CurrentClassService::class)->forRequest($request),
+            'taughtClasses' => fn () => app(CurrentClassService::class)->taughtBy($request->user()),
             'flash' => [
                 'success' => session('success'),
                 'error' => session('error'),

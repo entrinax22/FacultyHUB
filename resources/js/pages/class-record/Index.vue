@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
-import { Settings, BarChart2, Lock, FileDown } from 'lucide-vue-next';
+import { ChevronDown, FileDown, Settings } from 'lucide-vue-next';
 import { ref, computed, onMounted } from 'vue';
-import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { confirmAction } from '@/composables/useConfirmDialog';
 import { showApiToast, showApiError } from '@/lib/flashToast';
 
@@ -119,7 +124,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Sections', href: '/sections' },
-            { title: 'Class Record', href: '#' },
+            { title: 'Class record', href: '#' },
         ],
     },
 });
@@ -240,11 +245,33 @@ function isSaving(studentId: string, itemId: string): boolean {
     return Boolean(savingScores.value[studentId]?.[itemId]);
 }
 
-/*
-|--------------------------------------------------------------------------
-| Save Score
-|--------------------------------------------------------------------------
-*/
+/** Announced quietly after each save; a toast per score would pile up. */
+const saveStatus = ref('');
+
+/** Enter moves down the column, as in a spreadsheet. */
+function focusNextRow(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const column = input.closest('td')!.cellIndex;
+    let next = input.closest('tr')?.nextElementSibling;
+
+    while (next) {
+        const cell = (next as HTMLTableRowElement).cells[column];
+        const target = cell?.querySelector<HTMLInputElement>(
+            'input:not(:disabled)',
+        );
+
+        if (target) {
+            target.focus();
+            target.select();
+
+            return;
+        }
+
+        next = next.nextElementSibling;
+    }
+
+    input.blur();
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -312,27 +339,22 @@ async function saveScore(row: Row, item: GradingItem) {
             },
         );
 
-        showApiToast(response);
+        // Every response encrypts the IDs again, so a reload would replace the
+        // cell the teacher is typing in. Only the totals of this row change.
+        const saved = response.data.data.row as Row | null;
 
-        // -----------------------------------------------------
-        // IMPORTANT
-        //
-        // Crypt::encryptString() generates a different encrypted
-        // value every time it is called.
-        //
-        // Therefore, do NOT replace only rows[index].
-        //
-        // Reload the complete class record so:
-        //
-        // items.id
-        // rows.scores[item.id]
-        // components.id
-        // assignments.id
-        //
-        // all come from the same response.
-        // -----------------------------------------------------
+        row.scores[item.id] = score;
 
-        await loadClassRecord();
+        if (saved) {
+            row.midterm_grade = saved.midterm_grade;
+            row.finals_grade = saved.finals_grade;
+            row.total_grade = saved.total_grade;
+            row.final_grade = saved.final_grade;
+            row.midterm_final_grade = saved.midterm_final_grade;
+            row.finals_final_grade = saved.finals_final_grade;
+        }
+
+        saveStatus.value = `Saved ${row.student.first_name} ${row.student.last_name}, ${item.name}.`;
     } catch (error) {
         // -----------------------------------------------------
         // Restore user's input if saving fails
@@ -365,14 +387,14 @@ function gradeColor(value: number | null): string {
     }
 
     if (value >= 75) {
-        return 'text-green-600 font-semibold';
+        return 'text-success font-semibold';
     }
 
     if (value >= 60) {
-        return 'text-orange-500 font-semibold';
+        return 'text-warning font-semibold';
     }
 
-    return 'text-red-600 font-semibold';
+    return 'text-destructive font-semibold';
 }
 
 function transmutedColor(grade: string | null): string {
@@ -381,20 +403,20 @@ function transmutedColor(grade: string | null): string {
     }
 
     return parseFloat(grade) <= 3.0
-        ? 'text-green-600 font-bold'
-        : 'text-red-600 font-bold';
+        ? 'text-success font-bold'
+        : 'text-destructive font-bold';
 }
 
 function pctColor(pct: number): string {
     if (pct >= 75) {
-        return 'text-green-600';
+        return 'text-success';
     }
 
     if (pct >= 60) {
-        return 'text-orange-500';
+        return 'text-warning';
     }
 
-    return 'text-red-500';
+    return 'text-destructive';
 }
 
 /*
@@ -480,12 +502,11 @@ const hasPeriods = computed(() =>
 
 /*
 |--------------------------------------------------------------------------
-| Release Grades
+| Release grades
 |--------------------------------------------------------------------------
 */
 
 async function releaseAll() {
-    console.log('1. releaseAll() called');
 
     if (
         !(await confirmAction({
@@ -495,42 +516,25 @@ async function releaseAll() {
             initialFocus: 'cancel',
         }))
     ) {
-        console.log('2. User cancelled');
 
         return;
     }
-
-    console.log('3. User confirmed');
 
     releasing.value = true;
 
     const url = `/sections/${section.value.id}/class-record/release-all`;
 
-    console.log('4. Section ID:', section.value.id);
-    console.log('5. Request URL:', url);
-
     try {
-        console.log('6. BEFORE AXIOS POST');
 
         const response = await axios.post(url);
 
-        console.log('7. AFTER AXIOS POST');
-        console.log('8. Response:', response);
-        console.log('9. Response data:', response.data);
-
         showApiToast(response);
 
-        console.log('10. Loading class record');
-
         await loadClassRecord();
-
-        console.log('11. Class record loaded');
     } catch (error) {
-        console.error('RELEASE ERROR:', error);
         showApiError(error);
     } finally {
         releasing.value = false;
-        console.log('12. releaseAll finished');
     }
 }
 
@@ -614,6 +618,20 @@ function getGradeAverage(type: 'midterm' | 'finals' | 'total'): string {
     );
 }
 
+const setupPages = [
+    {
+        title: 'Components',
+        path: 'components',
+        help: 'What counts toward the grade, and how much',
+    },
+    { title: 'Items', path: 'items', help: 'The quizzes and tests you score' },
+    {
+        title: 'Transmutation',
+        path: 'transmutation',
+        help: 'Which percentage becomes which grade',
+    },
+];
+
 const passingCount = computed(
     () =>
         rows.value.filter(
@@ -623,66 +641,58 @@ const passingCount = computed(
 </script>
 
 <template>
-    <Head :title="`Class Record — ${section.name}`" />
+    <Head :title="`Class record — ${section.name}`" />
 
     <div class="flex h-full flex-1 flex-col gap-4 p-3 sm:p-4 lg:p-6">
         <!-- Header -->
-        <SectionBackLink
-            class="-mb-3 print:hidden"
-            :href="`/sections/show/${section.id}`"
-            label="Back to Section"
-        />
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between print:hidden">
             <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
 
                 <div>
-                    <h1 class="text-2xl font-semibold">Class Record</h1>
-
-                    <p class="text-sm text-muted-foreground">
-                        {{ section.subject?.code }} —
-                        {{ section.subject?.name }} ·
-                        {{ section.name }} ·
-                        {{ section.semester?.name }}
-                        {{ section.semester?.school_year ?? '' }}
-                    </p>
+                    <h1 class="text-xl font-semibold sm:text-2xl">Class record</h1>
                 </div>
             </div>
 
             <div class="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" as-child>
-                    <Link :href="`/sections/${section.id}/components`">
-                        <Settings class="mr-1.5 h-4 w-4" />
-                        Components
-                    </Link>
-                </Button>
+                <DropdownMenu>
+                    <DropdownMenuTrigger as-child>
+                        <Button variant="outline" size="sm">
+                            <Settings class="size-4" />
+                            Grading setup
+                            <ChevronDown class="size-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" class="w-72">
+                        <DropdownMenuItem
+                            v-for="item in setupPages"
+                            :key="item.path"
+                            as-child
+                        >
+                            <Link
+                                :href="`/sections/${section.id}/${item.path}`"
+                                class="flex-col items-start! gap-0.5!"
+                            >
+                                <span class="font-medium">{{ item.title }}</span>
+                                <span class="text-xs text-muted-foreground">{{
+                                    item.help
+                                }}</span>
+                            </Link>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
 
-                <Button variant="outline" size="sm" as-child>
-                    <Link :href="`/sections/${section.id}/transmutation`">
-                        <BarChart2 class="mr-1.5 h-4 w-4" />
-                        Transmutation
-                    </Link>
-                </Button>
-
-                <Button variant="outline" size="sm" as-child>
-                    <Link :href="`/sections/${section.id}/items`"> Items </Link>
+                <Button variant="outline" size="sm" @click="exportPdf">
+                    <FileDown class="size-4" />
+                    Export PDF
                 </Button>
 
                 <Button
                     v-if="rows.length > 0"
-                    variant="outline"
                     size="sm"
                     :disabled="releasing"
                     @click="releaseAll"
                 >
-                    <Lock class="mr-1.5 h-4 w-4" />
-
-                    {{ releasing ? 'Releasing...' : 'Release Grades' }}
-                </Button>
-
-                <Button variant="outline" size="sm" @click="exportPdf">
-                    <FileDown class="mr-1.5 h-4 w-4" />
-
-                    Export PDF
+                    {{ releasing ? 'Releasing...' : 'Release grades' }}
                 </Button>
             </div>
         </div>
@@ -699,7 +709,7 @@ const passingCount = computed(
             <!-- Weight Warning -->
             <div
                 v-if="!isWeightComplete && components.length > 0"
-                class="rounded-lg border border-orange-200 bg-orange-50 px-4 py-2 text-sm text-orange-700 print:hidden"
+                class="rounded-lg border border-warning/30 bg-warning/10 px-4 py-2 text-sm text-warning print:hidden"
             >
                 <span v-if="hasMidtermComponents && !weightOk(midtermWeight)">
                     Midterm weights:
@@ -730,14 +740,14 @@ const passingCount = computed(
                     :href="`/sections/${section.id}/components`"
                     class="ml-1 underline"
                 >
-                    Fix →
+                    Fix weights
                 </Link>
             </div>
 
             <!-- Period Tip -->
             <div
                 v-if="components.length > 0 && !hasPeriods"
-                class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-700 print:hidden"
+                class="rounded-lg border border-info/30 bg-info/10 px-4 py-2 text-sm text-info print:hidden"
             >
                 Tip: Tag each component as
                 <strong>Midterm</strong> or <strong>Finals</strong> in
@@ -759,7 +769,7 @@ const passingCount = computed(
 
                 <Button variant="outline" size="sm" class="mt-3" as-child>
                     <Link :href="`/sections/${section.id}/components`">
-                        Set Up Components
+                        Set up components
                     </Link>
                 </Button>
             </div>
@@ -797,13 +807,13 @@ const passingCount = computed(
                         <!-- Group Header -->
                         <tr>
                             <th
-                                class="sticky left-0 z-10 bg-muted/50 px-4 py-2 text-left font-medium text-muted-foreground"
+                                class="sticky left-0 z-10 bg-muted px-4 py-2 text-left font-medium text-muted-foreground"
                             >
                                 #
                             </th>
 
                             <th
-                                class="sticky left-8 z-10 bg-muted/50 px-4 py-2 text-left font-medium whitespace-nowrap text-muted-foreground"
+                                class="sticky left-8 z-10 bg-muted px-4 py-2 text-left font-medium whitespace-nowrap text-muted-foreground"
                             >
                                 Student
                             </th>
@@ -825,7 +835,7 @@ const passingCount = computed(
                                     <Badge
                                         v-if="comp.period"
                                         variant="outline"
-                                        class="px-1 py-0 text-[10px] capitalize"
+                                        class="px-1 py-0 text-xs capitalize"
                                     >
                                         {{ comp.period }}
                                     </Badge>
@@ -848,21 +858,21 @@ const passingCount = computed(
                             <!-- Summary -->
                             <th
                                 v-if="hasPeriods"
-                                class="border-l bg-blue-50/50 px-4 py-2 text-center font-medium whitespace-nowrap text-muted-foreground"
+                                class="border-l bg-info/5 px-4 py-2 text-center font-medium whitespace-nowrap text-muted-foreground"
                             >
                                 Midterm
                             </th>
 
                             <th
                                 v-if="hasPeriods"
-                                class="bg-blue-50/50 px-4 py-2 text-center font-medium whitespace-nowrap text-muted-foreground"
+                                class="bg-info/5 px-4 py-2 text-center font-medium whitespace-nowrap text-muted-foreground"
                             >
                                 Finals
                             </th>
 
                             <th
                                 class="px-4 py-2 text-center font-medium whitespace-nowrap text-muted-foreground"
-                                :class="hasPeriods ? 'bg-blue-50/50' : ''"
+                                :class="hasPeriods ? 'bg-info/5' : ''"
                             >
                                 Total %
                             </th>
@@ -870,18 +880,18 @@ const passingCount = computed(
                             <th
                                 class="bg-primary/5 px-4 py-2 text-center font-medium whitespace-nowrap text-muted-foreground"
                             >
-                                Final Grade
+                                Final grade
                             </th>
                         </tr>
 
                         <!-- Item Header -->
                         <tr class="border-t bg-muted/30">
                             <th
-                                class="sticky left-0 z-10 bg-muted/30 px-4 py-1.5"
+                                class="sticky left-0 z-10 bg-muted px-4 py-1.5"
                             ></th>
 
                             <th
-                                class="sticky left-8 z-10 bg-muted/30 px-4 py-1.5 text-left text-xs font-medium text-muted-foreground"
+                                class="sticky left-8 z-10 bg-muted px-4 py-1.5 text-left text-xs font-medium text-muted-foreground"
                             >
                                 Items
                             </th>
@@ -900,7 +910,7 @@ const passingCount = computed(
                                     </div>
 
                                     <div
-                                        class="text-[10px] font-normal opacity-70"
+                                        class="text-xs font-normal opacity-70"
                                     >
                                         /
                                         {{ item.max_score }}
@@ -919,7 +929,7 @@ const passingCount = computed(
                                     </div>
 
                                     <div
-                                        class="text-[10px] font-normal opacity-70"
+                                        class="text-xs font-normal opacity-70"
                                     >
                                         {{
                                             typeLabel[assignment.type] ??
@@ -933,17 +943,17 @@ const passingCount = computed(
 
                             <th
                                 v-if="hasPeriods"
-                                class="border-l bg-blue-50/30 px-4 py-1.5"
+                                class="border-l bg-info/5 px-4 py-1.5"
                             ></th>
 
                             <th
                                 v-if="hasPeriods"
-                                class="bg-blue-50/30 px-4 py-1.5"
+                                class="bg-info/5 px-4 py-1.5"
                             ></th>
 
                             <th
                                 class="px-4 py-1.5"
-                                :class="hasPeriods ? 'bg-blue-50/30' : ''"
+                                :class="hasPeriods ? 'bg-info/5' : ''"
                             ></th>
 
                             <th class="bg-primary/5 px-4 py-1.5"></th>
@@ -995,11 +1005,12 @@ const passingCount = computed(
                                         :max="item.max_score"
                                         step="0.5"
                                         :value="getDisplayScore(row, item)"
+                                        :aria-label="`${item.name} score for ${row.student.first_name} ${row.student.last_name}, out of ${item.max_score}`"
                                         :disabled="
                                             comp.is_locked ||
                                             isSaving(row.student.id, item.id)
                                         "
-                                        class="w-16 rounded-md border border-input bg-transparent px-2 py-1 text-center text-sm focus:ring-1 focus:ring-ring focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 print:border-0"
+                                        class="w-16 rounded-md border border-input bg-transparent px-2 py-1 text-center text-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 print:border-0"
                                         placeholder="—"
                                         @input="
                                             onInput(
@@ -1011,12 +1022,7 @@ const passingCount = computed(
                                             )
                                         "
                                         @blur="saveScore(row, item)"
-                                        @keydown.enter="
-                                            saveScore(row, item);
-                                            (
-                                                $event.target as HTMLInputElement
-                                            ).blur();
-                                        "
+                                        @keydown.enter.prevent="focusNextRow"
                                     />
                                 </td>
                             </template>
@@ -1051,7 +1057,7 @@ const passingCount = computed(
                                         </span>
 
                                         <div
-                                            class="text-[10px] text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
                                         >
                                             {{
                                                 row.assignment_grades[
@@ -1076,7 +1082,7 @@ const passingCount = computed(
                             <!-- Midterm -->
                             <td
                                 v-if="hasPeriods"
-                                class="border-l bg-blue-50/20 px-4 py-2 text-center"
+                                class="border-l bg-info/5 px-4 py-2 text-center"
                                 :class="gradeColor(row.midterm_grade)"
                             >
                                 <template v-if="row.midterm_grade !== null">
@@ -1095,7 +1101,7 @@ const passingCount = computed(
                             <!-- Finals -->
                             <td
                                 v-if="hasPeriods"
-                                class="bg-blue-50/20 px-4 py-2 text-center"
+                                class="bg-info/5 px-4 py-2 text-center"
                                 :class="gradeColor(row.finals_grade)"
                             >
                                 <template v-if="row.finals_grade !== null">
@@ -1116,7 +1122,7 @@ const passingCount = computed(
                                 class="px-4 py-2 text-center"
                                 :class="[
                                     gradeColor(row.total_grade),
-                                    hasPeriods ? 'bg-blue-50/20' : '',
+                                    hasPeriods ? 'bg-info/5' : '',
                                 ]"
                             >
                                 {{
@@ -1141,9 +1147,9 @@ const passingCount = computed(
                         <tr>
                             <td
                                 colspan="2"
-                                class="sticky left-0 bg-muted/30 px-4 py-2 text-xs font-medium text-muted-foreground"
+                                class="sticky left-0 bg-muted px-4 py-2 text-xs font-medium text-muted-foreground"
                             >
-                                Class Average
+                                Class average
                             </td>
 
                             <!-- Item averages -->
@@ -1208,11 +1214,13 @@ const passingCount = computed(
             </div>
         </template>
 
-        <p class="text-xs text-muted-foreground print:hidden">
-            Enter scores per item · Assignment grades are pulled automatically
-            from submissions · Tag components as Midterm/Finals to split the
-            grade calculation
-        </p>
+        <div class="space-y-1 text-sm text-muted-foreground print:hidden">
+            <p role="status">{{ saveStatus }}</p>
+            <p v-if="components.length && rows.length">
+                Scores save when you leave a box. Press Enter to go to the next
+                student. Assignment grades come from submissions.
+            </p>
+        </div>
     </div>
 </template>
 

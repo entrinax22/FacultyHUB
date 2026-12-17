@@ -220,7 +220,7 @@ defineOptions({
                 href: '#',
             },
             {
-                title: 'View Assignment',
+                title: 'View assignment',
                 href: '#',
             },
         ],
@@ -246,9 +246,9 @@ function typeLabel(type: string): string {
         (
             {
                 essay: 'Essay',
-                mcq: 'Multiple Choice',
-                code: 'Code Assignment',
-                mixed: 'Mixed Assessment',
+                mcq: 'Multiple choice',
+                code: 'Code assignment',
+                mixed: 'Mixed assessment',
             } as Record<string, string>
         )[type] ?? type
     );
@@ -375,12 +375,12 @@ const allColumns = [
     },
     {
         key: 'final_score',
-        label: 'Final Score',
+        label: 'Final score',
         class: 'text-center',
     },
     {
         key: 'proctoring_alerts',
-        label: 'Exam Alerts',
+        label: 'Exam alerts',
         class: 'text-center',
     },
     {
@@ -863,7 +863,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                     ? `/sections/${assignment.section.id}/assignments`
                     : '/sections'
             "
-            label="Back to Assignments"
+            label="Back to assignments"
         />
 
         <!-- Header: what it is, when it is due, and the main action -->
@@ -880,15 +880,10 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                     </StatusPill>
                 </div>
                 <h1
-                    class="text-xl font-semibold tracking-tight break-words sm:text-2xl"
+                    class="break-words text-xl font-semibold sm:text-2xl"
                 >
                     {{ assignment.title }}
                 </h1>
-                <p class="text-sm text-muted-foreground">
-                    {{ assignment.section?.subject?.code ?? 'No subject' }}
-                    ·
-                    {{ assignment.section?.name ?? 'No section' }}
-                </p>
                 <dl
                     class="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-sm text-muted-foreground"
                 >
@@ -900,7 +895,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                             <span
                                 v-if="assignment.due_date"
                                 :class="{
-                                    'font-medium text-red-600 dark:text-red-400':
+                                    'font-medium text-destructive':
                                         due.tone === 'danger',
                                 }"
                             >
@@ -1090,7 +1085,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                     <dd
                         class="mt-1 text-2xl font-semibold tabular-nums"
                         :class="{
-                            'text-amber-700 dark:text-amber-300':
+                            'text-warning':
                                 needsReviewCount > 0,
                         }"
                     >
@@ -1400,7 +1395,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                 v-if="row.proctoring_events.length > 0"
                                 variant="outline"
                                 size="sm"
-                                class="text-amber-700 dark:text-amber-300"
+                                class="text-warning"
                                 :aria-expanded="expandedSubmissionId === row.id"
                                 @click="toggleAlerts(row.id)"
                             >
@@ -1531,7 +1526,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                             row.proctoring_events.length > 0
                                         "
                                         type="button"
-                                        class="font-medium text-amber-700 underline underline-offset-2 dark:text-amber-300"
+                                        class="font-medium text-warning underline underline-offset-2"
                                         :aria-expanded="
                                             expandedSubmissionId === row.id
                                         "
@@ -1554,13 +1549,13 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                 </p>
                                 <p
                                     v-if="closedReasonText(row.closed_reason)"
-                                    class="text-xs font-medium text-amber-700 dark:text-amber-300"
+                                    class="text-xs font-medium text-warning"
                                 >
                                     {{ closedReasonText(row.closed_reason) }}
                                 </p>
                                 <div
                                     v-if="row.retake_request !== null"
-                                    class="space-y-1.5 rounded-lg border border-amber-500 p-2 text-xs"
+                                    class="space-y-1.5 rounded-lg border border-warning/30 p-2 text-xs"
                                 >
                                     <p class="break-words">
                                         <span class="font-semibold"
@@ -1607,7 +1602,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                 <!-- Expanded exam activity for one student -->
                 <div
                     v-if="expandedSubmissionId"
-                    class="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-500/30 dark:bg-amber-950/20"
+                    class="rounded-xl border border-warning/30 bg-warning/5 p-4"
                     role="region"
                     aria-label="Exam activity alerts"
                 >

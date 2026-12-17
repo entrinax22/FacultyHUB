@@ -144,13 +144,13 @@ function logout() {
             <FeaturesSection :features="features" />
             <section
                 id="audiences"
-                class="border-b border-border/40 bg-background py-16 sm:py-20"
+                class="scroll-mt-16 bg-background py-16 sm:py-20"
             >
                 <div
                     class="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-2 lg:px-8"
                 >
                     <article
-                        class="landing-fade-up rounded-2xl border border-border/70 bg-card p-6 shadow-sm sm:p-8"
+                        class="landing-fade-up rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8"
                     >
                         <p
                             class="text-xs font-bold tracking-[0.2em] text-primary uppercase"
@@ -168,7 +168,7 @@ function logout() {
                         </p>
                     </article>
                     <article
-                        class="landing-fade-up rounded-2xl border border-border/70 bg-card p-6 shadow-sm sm:p-8"
+                        class="landing-fade-up rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8"
                         style="animation-delay: 100ms"
                     >
                         <p

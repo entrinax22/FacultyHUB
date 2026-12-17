@@ -118,7 +118,7 @@ const profileForm = useForm({
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Admin Panel', href: '/admin' },
+            { title: 'Admin panel', href: '/admin' },
             { title: 'Users', href: '/admin/users' },
         ],
     },
@@ -292,12 +292,12 @@ onMounted(() => {
 </script>
 
 <template>
-    <Head title="User Management" />
+    <Head title="User management" />
 
     <div class="flex h-full flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
 
         <PageHeader
-            title="User Management"
+            title="User management"
             :description="`${pagination?.total ?? 0} total users`"
             :icon="Users"
         />
@@ -488,7 +488,7 @@ onMounted(() => {
                     class="h-7 text-xs"
                     @click="openEdit(row)"
                 >
-                    Change Role
+                    Change role
                 </Button>
             </template>
         </BaseTable>

@@ -311,7 +311,7 @@ const emptyText = computed(() => {
     <div class="flex flex-1 flex-col gap-5 p-3 sm:p-5 lg:p-8">
         <SectionBackLink
             :href="`/assignments/${assignment.id}`"
-            label="Back to Assignment"
+            label="Back to assignment"
         />
 
         <LobbyConnection
@@ -323,11 +323,8 @@ const emptyText = computed(() => {
 
         <header class="flex flex-wrap items-end justify-between gap-3">
             <div class="min-w-0">
-                <p class="text-sm text-muted-foreground">
-                    {{ assignment.section }}
-                </p>
-                <h1 class="text-2xl font-bold break-words">
-                    Lobbies — {{ assignment.title }}
+                <h1 class="break-words text-xl font-semibold sm:text-2xl">
+                    Lobbies for {{ assignment.title }}
                 </h1>
                 <p v-if="summary" class="mt-1 text-sm" role="status">
                     {{ summary.not_started }} of
@@ -534,7 +531,7 @@ const emptyText = computed(() => {
                             </p>
                             <p
                                 v-else-if="action === 'submit'"
-                                class="text-xs text-amber-700 dark:text-amber-300"
+                                class="text-xs text-warning"
                             >
                                 On phones, a notification or a page reload can
                                 count as a violation and submit a student by

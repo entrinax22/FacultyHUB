@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { BarChart2, ChevronDown, LogOut, User } from 'lucide-vue-next';
+import { BarChart2, ChevronDown, LogOut, Menu, User, X } from 'lucide-vue-next';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import BrandLogo from '@/components/BrandLogo.vue';
-import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -23,74 +23,90 @@ const props = defineProps<{
 const emit = defineEmits<{
     logout: [];
 }>();
+
+const links = [
+    { href: '#features', label: 'Features' },
+    { href: '#audiences', label: 'For faculty & students' },
+];
+
+const open = ref(false);
+const compact = ref(false);
+
+function onScroll() {
+    compact.value = window.scrollY > 48;
+}
+
+function onKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+        open.value = false;
+    }
+}
+
+onMounted(() => {
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('keydown', onKeydown);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('scroll', onScroll);
+    window.removeEventListener('keydown', onKeydown);
+});
 </script>
 
 <template>
     <header
-        class="sticky top-0 z-50 border-b border-border/60 bg-background/85 backdrop-blur-xl"
+        class="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center px-3 sm:top-4"
     >
-        <div
-            class="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
-        >
-            <Link
-                href="/"
-                aria-label="FacultyHUB home"
-                class="group h-10 w-40 shrink-0"
-            >
-                <BrandLogo class-name="h-full w-full" />
-            </Link>
+        <div class="island pointer-events-auto w-full" :data-compact="compact">
+            <div class="flex h-14 items-center gap-2 pr-2 pl-4">
+                <Link
+                    href="/"
+                    aria-label="FacultyHUB home"
+                    class="island-button h-9 w-32 shrink-0 rounded-full outline-none"
+                >
+                    <BrandLogo
+                        variant="dark"
+                        class-name="h-full w-full [&_img]:object-left"
+                    />
+                </Link>
 
-            <nav
-                aria-label="Primary navigation"
-                class="flex items-center gap-1 sm:gap-2"
-            >
-                <div class="mr-2 hidden items-center gap-5 md:flex">
+                <nav
+                    aria-label="Page sections"
+                    class="mx-auto hidden items-center gap-1 md:flex"
+                >
                     <a
-                        href="#features"
-                        class="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-                        >Features</a
+                        v-for="link in links"
+                        :key="link.href"
+                        :href="link.href"
+                        class="island-link"
+                        >{{ link.label }}</a
                     >
-                    <a
-                        href="#audiences"
-                        class="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-                        >For faculty & students</a
-                    >
-                </div>
+                </nav>
 
-                <template v-if="props.user">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        as-child
-                        class="hidden sm:inline-flex"
-                    >
-                        <Link :href="props.dashboardUrl">{{
-                            props.dashboardLabel
-                        }}</Link>
-                    </Button>
-
-                    <DropdownMenu>
-                        <DropdownMenuTrigger as-child>
-                            <Button
-                                variant="outline"
-                                class="ml-1 rounded-full px-2.5 sm:px-3"
-                                aria-label="Open account menu"
-                            >
-                                <span
-                                    class="brand-gradient flex size-7 items-center justify-center rounded-full"
+                <div class="ml-auto flex items-center gap-1 md:ml-0">
+                    <template v-if="props.user">
+                        <Link
+                            :href="props.dashboardUrl"
+                            class="island-link hidden sm:inline-flex"
+                            >{{ props.dashboardLabel }}</Link
+                        >
+                        <DropdownMenu>
+                            <DropdownMenuTrigger as-child>
+                                <button
+                                    type="button"
+                                    class="island-link gap-2 px-1.5!"
+                                    aria-label="Open account menu"
                                 >
-                                    <User class="brand-cta-text size-4" />
-                                </span>
-                                <span
-                                    class="hidden max-w-32 truncate text-sm font-medium sm:inline"
-                                    >{{ props.user.name }}</span
-                                >
-                                <ChevronDown
-                                    class="size-4 text-muted-foreground"
-                                />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" class="w-60">
+                                    <span
+                                        class="brand-gradient flex size-8 items-center justify-center rounded-full"
+                                    >
+                                        <User class="brand-cta-text size-4" />
+                                    </span>
+                                    <ChevronDown class="size-4" />
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" class="w-60">
                             <div class="px-3 py-2.5">
                                 <p class="truncate text-sm font-semibold">
                                     {{ props.user.name }}
@@ -123,23 +139,63 @@ const emit = defineEmits<{
                                 <LogOut class="size-4" /> Log out
                             </DropdownMenuItem>
                         </DropdownMenuContent>
-                    </DropdownMenu>
-                </template>
+                        </DropdownMenu>
+                    </template>
+                    <template v-else>
+                        <Link :href="login()" class="island-link">Log in</Link>
+                        <Link
+                            v-if="props.canRegister"
+                            :href="register()"
+                            class="island-button hidden min-h-10 items-center rounded-full bg-[#e8f5bd] px-4 text-sm font-semibold text-[#15281c] outline-none hover:bg-white sm:inline-flex"
+                            >Get started</Link
+                        >
+                    </template>
 
-                <template v-else>
-                    <Button variant="ghost" size="sm" as-child>
-                        <Link :href="login()">Log in</Link>
-                    </Button>
-                    <Button
-                        v-if="props.canRegister"
-                        size="sm"
-                        class="brand-gradient brand-cta-text border-0 font-semibold"
-                        as-child
+                    <button
+                        type="button"
+                        class="island-button flex size-10 items-center justify-center rounded-full bg-white/10 outline-none hover:bg-white/20 md:hidden"
+                        :aria-expanded="open"
+                        aria-controls="island-menu"
+                        :aria-label="open ? 'Close menu' : 'Open menu'"
+                        @click="open = !open"
                     >
-                        <Link :href="register()">Get started</Link>
-                    </Button>
-                </template>
-            </nav>
+                        <X v-if="open" class="size-5" />
+                        <Menu v-else class="size-5" />
+                    </button>
+                </div>
+            </div>
+
+            <!-- Phones: the island grows downward to show its links -->
+            <div
+                id="island-menu"
+                class="island-panel md:hidden"
+                :data-open="open"
+            >
+                <nav aria-label="Menu" class="min-h-0 overflow-hidden">
+                    <div class="grid gap-1 px-2 pt-1 pb-3">
+                        <a
+                            v-for="link in links"
+                            :key="link.href"
+                            :href="link.href"
+                            class="island-link min-h-12!"
+                            @click="open = false"
+                            >{{ link.label }}</a
+                        >
+                        <Link
+                            v-if="props.user"
+                            :href="props.dashboardUrl"
+                            class="island-link min-h-12!"
+                            >{{ props.dashboardLabel }}</Link
+                        >
+                        <Link
+                            v-else-if="props.canRegister"
+                            :href="register()"
+                            class="island-button mt-1 flex min-h-12 items-center justify-center rounded-full bg-[#e8f5bd] px-4 font-semibold text-[#15281c] outline-none"
+                            >Get started</Link
+                        >
+                    </div>
+                </nav>
+            </div>
         </div>
     </header>
 </template>

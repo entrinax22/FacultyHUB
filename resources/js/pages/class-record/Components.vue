@@ -88,7 +88,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Sections', href: '/sections' },
-            { title: 'Grading Components', href: '#' },
+            { title: 'Grading components', href: '#' },
         ],
     },
 });
@@ -567,38 +567,29 @@ function applyPreset(
 <template>
     <Head
         :title="
-            `Grading Components${
+            `Grading components${
                 section ? ` — ${section.name}` : ''
             }`
         "
     />
 
     <div
-        class="flex h-full flex-1 flex-col gap-6 p-4 max-w-2xl"
+        class="flex h-full flex-1 flex-col gap-6 p-4 lg:max-w-4xl lg:p-6"
     >
         <!-- Header -->
         <SectionBackLink
             class="-mb-3"
             :href="`/sections/${props.sectionId}/class-record`"
-            label="Back to Class Record"
+            label="Back to class record"
         />
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
 
                 <div>
-                    <h1 class="text-2xl font-semibold">Grading Components</h1>
+                    <h1 class="text-xl font-semibold sm:text-2xl">Grading components</h1>
 
                 <p
-                    v-if="section"
-                    class="text-sm text-muted-foreground"
-                >
-                    {{ section.subject?.code }} ·
-                    {{ section.name }} ·
-                    {{ section.semester?.name }}
-                </p>
-
-                <p
-                    v-else-if="loading"
+                    v-if="loading && !section"
                     class="text-sm text-muted-foreground"
                 >
                     Loading section...
@@ -648,7 +639,7 @@ function applyPreset(
             <!-- Weight Progress -->
             <div class="space-y-4 rounded-xl border p-4">
                 <p class="text-sm font-medium">
-                    Grade Weights
+                    Grade weights
                 </p>
 
                 <p
@@ -669,7 +660,7 @@ function applyPreset(
                         class="flex justify-between text-sm"
                     >
                         <span
-                            class="font-medium text-blue-600"
+                            class="font-medium text-info"
                         >
                             Midterm
                         </span>
@@ -679,10 +670,10 @@ function applyPreset(
                                 weightComplete(
                                     midtermWeight,
                                 )
-                                    ? 'font-semibold text-green-600'
+                                    ? 'font-semibold text-success'
                                     : midtermWeight > 100
-                                      ? 'font-semibold text-red-600'
-                                      : 'text-orange-500'
+                                      ? 'font-semibold text-destructive'
+                                      : 'text-warning'
                             "
                         >
                             {{ midtermWeight.toFixed(2) }}%
@@ -699,10 +690,10 @@ function applyPreset(
                                 weightComplete(
                                     midtermWeight,
                                 )
-                                    ? 'bg-green-500'
+                                    ? 'bg-success/100'
                                     : midtermWeight > 100
-                                      ? 'bg-red-500'
-                                      : 'bg-blue-500'
+                                      ? 'bg-destructive/100'
+                                      : 'bg-info/100'
                             "
                             :style="{
                                 width: `${Math.min(
@@ -722,8 +713,8 @@ function applyPreset(
                         class="flex items-center gap-1 text-xs"
                         :class="
                             midtermWeight > 100
-                                ? 'text-red-500'
-                                : 'text-orange-500'
+                                ? 'text-destructive'
+                                : 'text-warning'
                         "
                     >
                         <AlertTriangle class="h-3 w-3" />
@@ -746,7 +737,7 @@ function applyPreset(
 
                     <p
                         v-else
-                        class="flex items-center gap-1 text-xs text-green-600"
+                        class="flex items-center gap-1 text-xs text-success"
                     >
                         <Check class="h-3 w-3" />
                         Complete
@@ -772,10 +763,10 @@ function applyPreset(
                                 weightComplete(
                                     finalsWeight,
                                 )
-                                    ? 'font-semibold text-green-600'
+                                    ? 'font-semibold text-success'
                                     : finalsWeight > 100
-                                      ? 'font-semibold text-red-600'
-                                      : 'text-orange-500'
+                                      ? 'font-semibold text-destructive'
+                                      : 'text-warning'
                             "
                         >
                             {{ finalsWeight.toFixed(2) }}%
@@ -792,9 +783,9 @@ function applyPreset(
                                 weightComplete(
                                     finalsWeight,
                                 )
-                                    ? 'bg-green-500'
+                                    ? 'bg-success/100'
                                     : finalsWeight > 100
-                                      ? 'bg-red-500'
+                                      ? 'bg-destructive/100'
                                       : 'bg-purple-500'
                             "
                             :style="{
@@ -815,8 +806,8 @@ function applyPreset(
                         class="flex items-center gap-1 text-xs"
                         :class="
                             finalsWeight > 100
-                                ? 'text-red-500'
-                                : 'text-orange-500'
+                                ? 'text-destructive'
+                                : 'text-warning'
                         "
                     >
                         <AlertTriangle class="h-3 w-3" />
@@ -839,7 +830,7 @@ function applyPreset(
 
                     <p
                         v-else
-                        class="flex items-center gap-1 text-xs text-green-600"
+                        class="flex items-center gap-1 text-xs text-success"
                     >
                         <Check class="h-3 w-3" />
                         Complete
@@ -865,10 +856,10 @@ function applyPreset(
                                 weightComplete(
                                     generalWeight,
                                 )
-                                    ? 'font-semibold text-green-600'
+                                    ? 'font-semibold text-success'
                                     : generalWeight > 100
-                                      ? 'font-semibold text-red-600'
-                                      : 'text-orange-500'
+                                      ? 'font-semibold text-destructive'
+                                      : 'text-warning'
                             "
                         >
                             {{ generalWeight.toFixed(2) }}%
@@ -885,9 +876,9 @@ function applyPreset(
                                 weightComplete(
                                     generalWeight,
                                 )
-                                    ? 'bg-green-500'
+                                    ? 'bg-success/100'
                                     : generalWeight > 100
-                                      ? 'bg-red-500'
+                                      ? 'bg-destructive/100'
                                       : 'bg-primary'
                             "
                             :style="{
@@ -908,8 +899,8 @@ function applyPreset(
                         class="flex items-center gap-1 text-xs"
                         :class="
                             generalWeight > 100
-                                ? 'text-red-500'
-                                : 'text-orange-500'
+                                ? 'text-destructive'
+                                : 'text-warning'
                         "
                     >
                         <AlertTriangle class="h-3 w-3" />
@@ -932,7 +923,7 @@ function applyPreset(
 
                     <p
                         v-else
-                        class="flex items-center gap-1 text-xs text-green-600"
+                        class="flex items-center gap-1 text-xs text-success"
                     >
                         <Check class="h-3 w-3" />
                         Complete
@@ -1021,7 +1012,7 @@ function applyPreset(
 
                         <div class="grid w-28 gap-1.5">
                             <Label :for="`edit-max-${comp.id}`" class="text-xs">
-                                Max Score
+                                Max score
                             </Label>
 
                             <Input
@@ -1226,7 +1217,7 @@ function applyPreset(
             <!-- Add Component -->
             <div class="space-y-3 rounded-xl border p-4">
                 <p class="text-sm font-medium">
-                    Add Component
+                    Add component
                 </p>
 
                 <div
@@ -1239,7 +1230,7 @@ function applyPreset(
                             for="name"
                             class="text-xs"
                         >
-                            Component Name
+                            Component name
                         </Label>
 
                         <Input

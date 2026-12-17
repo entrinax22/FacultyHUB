@@ -18,7 +18,7 @@ const auth = computed(() => page.props.auth as Auth);
 const { workspace: activeWorkspace } = useWorkspace();
 
 const workspaceLabel = computed(() =>
-    activeWorkspace.value === 'administration' ? 'Administration' : 'My Teaching',
+    activeWorkspace.value === 'administration' ? 'Administration' : 'My teaching',
 );
 </script>
 
@@ -50,7 +50,7 @@ const workspaceLabel = computed(() =>
             <DropdownMenuItem as-child>
                 <Link href="/sections" class="flex w-full items-center gap-2">
                     <GraduationCap class="size-4" />
-                    <span>My Teaching</span>
+                    <span>My teaching</span>
                     <Check v-if="activeWorkspace === 'teaching'" class="ml-auto size-4" />
                 </Link>
             </DropdownMenuItem>

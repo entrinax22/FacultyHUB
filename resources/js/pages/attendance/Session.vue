@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import axios from 'axios';
 
 import {
     Save,
     Lock,
 } from 'lucide-vue-next';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
@@ -86,6 +86,8 @@ defineOptions({
 |--------------------------------------------------------------------------
 */
 
+const savedMarks = ref('');
+
 const students = ref<StudentRow[]>([]);
 
 const loading = ref(true);
@@ -117,25 +119,25 @@ const statusOptions = [
         value: 'present',
         label: 'P',
         title: 'Present',
-        color: 'bg-green-500 text-white',
+        color: 'bg-success text-success-foreground',
     },
     {
         value: 'late',
         label: 'L',
         title: 'Late',
-        color: 'bg-orange-400 text-white',
+        color: 'bg-warning text-warning-foreground',
     },
     {
         value: 'absent',
         label: 'A',
         title: 'Absent',
-        color: 'bg-red-500 text-white',
+        color: 'bg-destructive text-destructive-foreground',
     },
     {
         value: 'excused',
         label: 'E',
         title: 'Excused',
-        color: 'bg-blue-400 text-white',
+        color: 'bg-info text-info-foreground',
     },
 ];
 
@@ -196,7 +198,61 @@ function initializeAttendance() {
 
     statuses.value = newStatuses;
     remarks.value = newRemarks;
+    savedMarks.value = marks();
 }
+
+/** The marks as one string, to tell whether anything is unsaved. */
+function marks(): string {
+    return JSON.stringify([statuses.value, remarks.value]);
+}
+
+const isDirty = computed(
+    () => !loading.value && !session.value.is_closed && marks() !== savedMarks.value,
+);
+
+/*
+|--------------------------------------------------------------------------
+| Leaving with unsaved marks
+|--------------------------------------------------------------------------
+*/
+
+let leaving = false;
+
+const stopGuard = router.on('before', (event) => {
+    const visit = event.detail.visit;
+
+    if (leaving || !isDirty.value || visit.prefetch) {
+        return;
+    }
+
+    event.preventDefault();
+
+    void confirmAction({
+        title: 'Leave without saving?',
+        message: 'Your attendance changes are not saved yet.',
+        confirmText: 'Leave without saving',
+        cancelText: 'Stay',
+        destructive: true,
+    }).then((confirmed) => {
+        if (confirmed) {
+            leaving = true;
+            router.visit(visit.url);
+        }
+    });
+});
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+    if (isDirty.value) {
+        event.preventDefault();
+    }
+}
+
+onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload));
+
+onBeforeUnmount(() => {
+    stopGuard();
+    window.removeEventListener('beforeunload', warnBeforeUnload);
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -229,6 +285,21 @@ async function markAll(status: string) {
         return;
     }
 
+    const title =
+        statusOptions.find((option) => option.value === status)?.title ??
+        status;
+
+    if (
+        !(await confirmAction({
+            title: `Mark everyone ${title.toLowerCase()}?`,
+            message:
+                'This replaces the mark of every student in this session and saves right away. Remarks stay.',
+            confirmText: `Mark all ${title.toLowerCase()}`,
+        }))
+    ) {
+        return;
+    }
+
     bulkUpdating.value = true;
 
     try {
@@ -242,6 +313,10 @@ async function markAll(status: string) {
         students.value.forEach((row) => {
             statuses.value[row.student.id] = status;
         });
+
+        // Only the marks were saved; remarks typed meanwhile are still unsaved.
+        const [, savedRemarks] = JSON.parse(savedMarks.value);
+        savedMarks.value = JSON.stringify([statuses.value, savedRemarks]);
 
         showApiToast(response);
     } catch (error) {
@@ -257,12 +332,12 @@ async function markAll(status: string) {
 |--------------------------------------------------------------------------
 */
 
-async function save() {
+async function save(): Promise<boolean> {
     if (
         session.value.is_closed ||
         saving.value
     ) {
-        return;
+        return false;
     }
 
     saving.value = true;
@@ -287,8 +362,12 @@ async function save() {
         showApiToast(response);
 
         await loadSession();
+
+        return true;
     } catch (error) {
         showApiError(error);
+
+        return false;
     } finally {
         saving.value = false;
     }
@@ -308,11 +387,17 @@ async function closeSession() {
     if (
         !(await confirmAction({
             title: 'Close session',
-            message: 'Close this session? It will become read-only.',
+            message: isDirty.value
+                ? 'Your changes will be saved, then the session becomes read-only.'
+                : 'The session will become read-only.',
             confirmText: 'Close session',
             destructive: true,
         }))
     ) {
+        return;
+    }
+
+    if (isDirty.value && !(await save())) {
         return;
     }
 
@@ -431,7 +516,7 @@ onMounted(() => {
         <SectionBackLink
             class="-mb-3"
             :href="`/sections/${section.id}/attendance`"
-            label="Back to Attendance"
+            label="Back to attendance"
         />
         <div
             class="flex flex-wrap items-start justify-between gap-3"
@@ -443,7 +528,7 @@ onMounted(() => {
                 <!-- Session information -->
                 <div>
                     <h1
-                        class="text-xl font-semibold"
+                        class="text-xl font-semibold sm:text-2xl"
                     >
                         {{
                             formatDate(
@@ -454,17 +539,10 @@ onMounted(() => {
                     </h1>
 
                     <p
+                        v-if="session.topic"
                         class="text-sm text-muted-foreground"
                     >
-                        {{ section.subject.code }}
-                        ·
-                        {{ section.name }}
-
-                        <span
-                            v-if="session.topic"
-                        >
-                            · {{ session.topic }}
-                        </span>
+                        {{ session.topic }}
                     </p>
                 </div>
             </div>
@@ -492,11 +570,12 @@ onMounted(() => {
                         <Lock
                             class="mr-1.5 h-4 w-4"
                         />
-                        Close Session
+                        Close session
                     </Button>
 
                     <Button
                         size="sm"
+                        class="hidden md:inline-flex"
                         :disabled="
                             saving ||
                             bulkUpdating
@@ -510,7 +589,7 @@ onMounted(() => {
                         {{
                             saving
                                 ? 'Saving…'
-                                : 'Save Attendance'
+                                : 'Save attendance'
                         }}
                     </Button>
                 </template>
@@ -536,7 +615,7 @@ onMounted(() => {
                     class="flex flex-wrap gap-3 text-sm"
                 >
                     <span
-                        class="flex items-center gap-1 text-green-600"
+                        class="flex items-center gap-1 text-success"
                     >
                         <span class="font-bold">
                             {{ summary.present }}
@@ -545,7 +624,7 @@ onMounted(() => {
                     </span>
 
                     <span
-                        class="flex items-center gap-1 text-orange-500"
+                        class="flex items-center gap-1 text-warning"
                     >
                         <span class="font-bold">
                             {{ summary.late }}
@@ -554,7 +633,7 @@ onMounted(() => {
                     </span>
 
                     <span
-                        class="flex items-center gap-1 text-red-600"
+                        class="flex items-center gap-1 text-destructive"
                     >
                         <span class="font-bold">
                             {{ summary.absent }}
@@ -563,7 +642,7 @@ onMounted(() => {
                     </span>
 
                     <span
-                        class="flex items-center gap-1 text-blue-500"
+                        class="flex items-center gap-1 text-info"
                     >
                         <span class="font-bold">
                             {{ summary.excused }}
@@ -588,7 +667,7 @@ onMounted(() => {
                         :key="option.value"
                         variant="outline"
                         size="sm"
-                        class="h-7 text-xs"
+                        class="min-h-9"
                         :disabled="
                             bulkUpdating ||
                             saving
@@ -616,9 +695,9 @@ onMounted(() => {
                 v-else
                 class="overflow-x-auto rounded-xl border"
             >
-                <table class="w-full text-sm">
+                <table class="w-full text-sm max-sm:block">
                     <thead
-                        class="border-b bg-muted/50"
+                        class="border-b bg-muted/50 max-sm:sr-only"
                     >
                         <tr>
                             <th
@@ -647,23 +726,23 @@ onMounted(() => {
                         </tr>
                     </thead>
 
-                    <tbody class="divide-y">
+                    <tbody class="divide-y max-sm:block">
                         <tr
                             v-for="(row, index) in students"
                             :key="row.student.id"
-                            class="transition-colors hover:bg-muted/20"
+                            class="transition-colors hover:bg-muted/20 max-sm:block max-sm:space-y-3 max-sm:p-4"
                             :class="{
-                                'bg-red-50/30':
+                                'bg-destructive/5':
                                     statuses[
                                         row.student.id
                                     ] === 'absent',
 
-                                'bg-orange-50/30':
+                                'bg-warning/5':
                                     statuses[
                                         row.student.id
                                     ] === 'late',
 
-                                'bg-blue-50/20':
+                                'bg-info/5':
                                     statuses[
                                         row.student.id
                                     ] === 'excused',
@@ -671,13 +750,13 @@ onMounted(() => {
                         >
                             <!-- Number -->
                             <td
-                                class="px-4 py-2 text-center text-xs text-muted-foreground"
+                                class="px-4 py-2 text-center text-xs text-muted-foreground max-sm:hidden"
                             >
                                 {{ index + 1 }}
                             </td>
 
                             <!-- Student -->
-                            <td class="px-4 py-2">
+                            <td class="px-4 py-2 max-sm:block max-sm:p-0">
                                 <p class="font-medium">
                                     {{
                                         row.student.last_name
@@ -697,21 +776,26 @@ onMounted(() => {
                             </td>
 
                             <!-- Status -->
-                            <td class="px-4 py-2">
+                            <td class="px-4 py-2 max-sm:block max-sm:p-0">
                                 <div
-                                    class="flex justify-center gap-1"
+                                    class="flex gap-2 sm:justify-center sm:gap-1"
                                 >
                                     <button
                                         v-for="option in statusOptions"
                                         :key="option.value"
                                         type="button"
                                         :title="option.title"
+                                        :aria-label="`${option.title}: ${row.student.first_name} ${row.student.last_name}`"
+                                        :aria-pressed="
+                                            statuses[row.student.id] ===
+                                            option.value
+                                        "
                                         :disabled="
                                             session.is_closed ||
                                             saving ||
                                             bulkUpdating
                                         "
-                                        class="h-8 w-8 rounded-md border text-xs font-bold transition-colors disabled:opacity-60"
+                                        class="size-11 rounded-md border text-sm font-bold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 sm:size-9"
                                         :class="
                                             statusButtonClass(
                                                 row.student.id,
@@ -731,20 +815,21 @@ onMounted(() => {
                             </td>
 
                             <!-- Remarks -->
-                            <td class="px-4 py-2">
+                            <td class="px-4 py-2 max-sm:block max-sm:p-0">
                                 <Input
                                     v-model="
                                         remarks[
                                             row.student.id
                                         ]
                                     "
+                                    :aria-label="`Remark for ${row.student.first_name} ${row.student.last_name}`"
                                     placeholder="Optional remark"
                                     :disabled="
                                         session.is_closed ||
                                         saving ||
                                         bulkUpdating
                                     "
-                                    class="h-7 text-xs"
+                                    class="h-10 sm:h-9"
                                 />
                             </td>
                         </tr>
@@ -755,7 +840,7 @@ onMounted(() => {
             <!-- Bottom save -->
             <div
                 v-if="!session.is_closed"
-                class="flex gap-3"
+                class="sticky bottom-16 flex flex-wrap items-center gap-3 border-t bg-background py-3 md:bottom-0"
             >
                 <Button
                     :disabled="
@@ -772,15 +857,13 @@ onMounted(() => {
                     {{
                         saving
                             ? 'Saving…'
-                            : 'Save Attendance'
+                            : 'Save attendance'
                     }}
                 </Button>
 
-                <p
-                    class="self-center text-xs text-muted-foreground"
-                >
-                    P = Present · L = Late · A =
-                    Absent · E = Excused
+                <p class="self-center text-sm text-muted-foreground">
+                    <template v-if="isDirty">You have unsaved changes. </template>
+                    P is present, L is late, A is absent, E is excused.
                 </p>
             </div>
         </template>

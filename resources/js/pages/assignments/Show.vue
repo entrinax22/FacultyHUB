@@ -173,12 +173,12 @@ const columns = [
     },
     {
         key: 'final_score',
-        label: 'Final Score',
+        label: 'Final score',
         class: 'text-center',
     },
     {
         key: 'proctoring_alerts',
-        label: 'Exam Alerts',
+        label: 'Exam alerts',
         class: 'text-center',
     },
     {
@@ -486,7 +486,7 @@ onMounted(async () => {
         >
             <div>
                 <h1
-                    class="text-2xl font-semibold"
+                    class="text-xl font-semibold sm:text-2xl"
                 >
                     {{ assignment.title }}
                 </h1>
@@ -590,7 +590,7 @@ onMounted(async () => {
                 <p
                     class="text-xs text-muted-foreground"
                 >
-                    Max Score
+                    Max score
                 </p>
             </div>
         </div>
@@ -618,7 +618,7 @@ onMounted(async () => {
                     class="mr-1.5 h-4 w-4"
                 />
 
-                Release All Grades
+                Release all grades
             </Button>
 
             <Button
@@ -628,7 +628,7 @@ onMounted(async () => {
                 as-child
             >
                 <Link :href="`/assignments/${assignment.id}/plagiarism`">
-                    {{ plagiarismRan ? 'View Plagiarism Analysis' : 'Start Plagiarism Analysis' }}
+                    {{ plagiarismRan ? 'View plagiarism analysis' : 'Start plagiarism analysis' }}
                 </Link>
             </Button>
         </div>
@@ -806,7 +806,7 @@ onMounted(async () => {
                         "
                         variant="outline"
                         size="sm"
-                        class="text-amber-700 dark:text-amber-300"
+                        class="text-warning"
                         @click="
                             toggleAlerts(
                                 row.id,
@@ -871,7 +871,7 @@ onMounted(async () => {
         <!-- Expanded Proctoring Events -->
         <div
             v-if="expandedSubmissionId"
-            class="rounded-xl border bg-amber-50/60 p-4 dark:bg-amber-950/20"
+            class="rounded-xl border bg-warning/5 p-4"
         >
             <template
                 v-for="sub in submissions"

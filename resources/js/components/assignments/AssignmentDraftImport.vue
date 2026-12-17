@@ -202,12 +202,12 @@ function answerSummary(question: AssignmentQuestion): string {
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="essay">Essay</SelectItem>
-                            <SelectItem value="mcq">Multiple Choice</SelectItem>
+                            <SelectItem value="mcq">Multiple choice</SelectItem>
                             <SelectItem value="mixed"
-                                >Mixed Assessment</SelectItem
+                                >Mixed assessment</SelectItem
                             >
                             <SelectItem value="code"
-                                >Code Assignment</SelectItem
+                                >Code assignment</SelectItem
                             >
                         </SelectContent>
                     </Select>

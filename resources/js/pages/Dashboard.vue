@@ -1,25 +1,12 @@
-```vue
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
-import {
-    BookMarked,
-    CalendarDays,
-    ClipboardList,
-    GraduationCap,
-    Layers,
-    Plus,
-    Users,
-} from 'lucide-vue-next';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { CheckCircle2, Layers, Plus } from 'lucide-vue-next';
+import { computed } from 'vue';
 
+import ClassNotebook from '@/components/ClassNotebook.vue';
 import EmptyState from '@/components/EmptyState.vue';
+import HomeBanner from '@/components/HomeBanner.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-
 import { dashboard } from '@/routes';
 
 defineOptions({
@@ -29,31 +16,62 @@ defineOptions({
 });
 
 type Section = {
-    id: number;
+    id: string;
     name: string;
     schedule: string | null;
     enrollments_count: number;
-    subject: {
-        code: string;
-        name: string;
-    };
-    semester: {
-        name: string;
-        school_year: string;
-        is_active: boolean;
-    };
+    subject_code: string | null;
+    subject_name: string | null;
+    cover: number;
+    attendance: {
+        id: string;
+        date: string;
+        attended: number;
+        total: number;
+    } | null;
 };
 
-type Semester = {
-    id: number;
-    name: string;
-    school_year: string;
-    is_active: boolean;
+type Deadline = {
+    id: string;
+    title: string;
+    due_date: string;
+    submitted_count: number;
+    students_count: number;
+    section_name: string;
+    cover: number;
 };
 
-withDefaults(
+type RecentSubmission = {
+    id: string;
+    student: string;
+    title: string;
+    section_name: string | null;
+    submitted_at: string | null;
+};
+
+type ToGrade = {
+    id: string;
+    title: string;
+    waiting_count: number;
+    section_name: string | null;
+    subject_code: string | null;
+    cover: number;
+};
+
+type LiveLobby = {
+    id: string;
+    number: number;
+    assignment_id: string;
+    title: string;
+    section_name: string | null;
+    participants_count: number;
+    ends_at: string | null;
+    cover: number;
+};
+
+const props = withDefaults(
     defineProps<{
-        activeSemester?: Semester | null;
+        activeSemester?: { name: string; school_year: string } | null;
         mySections?: Section[];
         stats?: {
             sections: number;
@@ -61,6 +79,10 @@ withDefaults(
             modules: number;
             assignments: number;
         };
+        toGrade?: ToGrade[];
+        liveLobbies?: LiveLobby[];
+        deadlines?: Deadline[];
+        recentSubmissions?: RecentSubmission[];
     }>(),
     {
         activeSemester: null,
@@ -71,332 +93,317 @@ withDefaults(
             modules: 0,
             assignments: 0,
         }),
+        toGrade: () => [],
+        liveLobbies: () => [],
+        deadlines: () => [],
+        recentSubmissions: () => [],
     },
 );
+
+const page = usePage();
+const firstName = computed(() => page.props.auth.user.name.split(' ')[0]);
+const bannerStats = computed(() => [
+    { label: 'sections', value: props.stats.sections },
+    { label: 'students', value: props.stats.students },
+    { label: 'assignments', value: props.stats.assignments },
+    { label: 'modules', value: props.stats.modules },
+]);
+
+function dateTime(value: string): string {
+    return new Date(value).toLocaleString([], {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+    });
+}
+
+/** A plain calendar date, so it must not shift with the time zone. */
+function day(value: string): string {
+    return new Date(`${value}T00:00:00`).toLocaleDateString([], {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+    });
+}
+
+function plural(count: number, word: string): string {
+    return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+function endTime(value: string): string {
+    return new Date(value).toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit',
+    });
+}
 </script>
 
 <template>
     <Head title="Dashboard" />
 
-    <div class="flex flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-4 lg:p-6">
-
-        <!-- Header -->
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="min-w-0">
-                <h1 class="text-xl font-semibold sm:text-2xl">
-                    Dashboard
-                </h1>
-
-                <p
-                    v-if="activeSemester"
-                    class="mt-1 text-sm text-muted-foreground"
-                >
-                    Active semester:
-                    <span class="font-medium text-foreground">
-                        {{ activeSemester.name }}
-                        {{ activeSemester.school_year }}
-                    </span>
-                </p>
-
-                <p
-                    v-else
-                    class="mt-1 text-sm text-orange-500"
-                >
-                    No active semester —
-                    <Link
-                        href="/semesters"
-                        class="font-medium underline underline-offset-2"
-                    >
-                        set one now
-                    </Link>
-                </p>
-            </div>
-
-            <Button
-                as-child
-                size="sm"
-                class="w-full sm:w-auto"
-            >
+    <div class="flex flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
+        <HomeBanner
+            :title="`Welcome back, ${firstName}`"
+            :description="
+                activeSemester
+                    ? `${activeSemester.name} ${activeSemester.school_year}`
+                    : 'No active semester. Ask an administrator to set one.'
+            "
+            :stats="bannerStats"
+        >
+            <Button as-child>
                 <Link href="/sections/create">
-                    <Plus class="mr-2 h-4 w-4" />
-                    New Section
+                    <Plus class="size-4" aria-hidden="true" />
+                    New section
                 </Link>
             </Button>
-        </div>
+        </HomeBanner>
 
-        <!-- Stats -->
-        <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-
-            <!-- Sections -->
-            <Card class="min-w-0">
-                <CardHeader
-                    class="flex flex-row items-center justify-between space-y-0 p-3 pb-2 sm:p-4 sm:pb-2"
+        <section
+            v-if="liveLobbies.length"
+            aria-labelledby="live-title"
+            class="space-y-3"
+        >
+            <h2 id="live-title" class="font-semibold">Exams running now</h2>
+            <ul class="divide-y rounded-xl border bg-card">
+                <li
+                    v-for="lobby in liveLobbies"
+                    :key="lobby.id"
+                    class="flex flex-wrap items-center gap-3 p-4"
                 >
-                    <CardTitle class="truncate text-xs font-medium sm:text-sm">
-                        My Sections
-                    </CardTitle>
-
-                    <Layers
-                        class="h-4 w-4 shrink-0 text-muted-foreground"
+                    <span
+                        class="notebook-swatch h-8 w-6 shrink-0"
+                        :class="`cover-${lobby.cover}`"
+                        aria-hidden="true"
                     />
-                </CardHeader>
+                    <div class="min-w-0 flex-1 basis-48">
+                        <p class="font-medium break-words">{{ lobby.title }}</p>
+                        <p class="text-sm text-muted-foreground">
+                            {{ lobby.section_name }}, lobby {{ lobby.number }}.
+                            {{ plural(lobby.participants_count, 'student') }}
+                            <template v-if="lobby.ends_at"
+                                >until {{ endTime(lobby.ends_at) }}</template
+                            >
+                        </p>
+                    </div>
+                    <Button as-child>
+                        <Link
+                            :href="`/assignments/${lobby.assignment_id}/lobbies/${lobby.id}`"
+                        >
+                            Open lobby
+                        </Link>
+                    </Button>
+                </li>
+            </ul>
+        </section>
 
-                <CardContent class="p-3 pt-1 sm:p-4 sm:pt-1">
-                    <p class="text-2xl font-bold sm:text-3xl">
-                        {{ stats.sections }}
+        <div
+            class="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start"
+        >
+            <div class="flex min-w-0 flex-col gap-6">
+                <section aria-labelledby="grade-title" class="space-y-3">
+                    <h2 id="grade-title" class="font-semibold">
+                        Waiting for you to grade
+                    </h2>
+                    <ul
+                        v-if="toGrade.length"
+                        class="divide-y rounded-xl border bg-card"
+                    >
+                        <li
+                            v-for="item in toGrade"
+                            :key="item.id"
+                            class="relative flex items-center gap-3 p-4 hover:bg-muted/50"
+                        >
+                            <span
+                                class="notebook-swatch h-8 w-6 shrink-0"
+                                :class="`cover-${item.cover}`"
+                                aria-hidden="true"
+                            />
+                            <div class="min-w-0 flex-1">
+                                <Link
+                                    :href="`/assignments/${item.id}`"
+                                    class="rounded-sm font-medium break-words outline-none after:absolute after:inset-0 focus-visible:underline focus-visible:underline-offset-4"
+                                >
+                                    {{ item.title }}
+                                </Link>
+                                <p class="text-sm text-muted-foreground">
+                                    {{ item.section_name }}, {{ item.subject_code }}
+                                </p>
+                            </div>
+                            <p class="shrink-0 text-right text-sm">
+                                <span class="text-lg font-semibold tabular-nums">{{
+                                    item.waiting_count
+                                }}</span>
+                                to check
+                            </p>
+                        </li>
+                    </ul>
+                    <p
+                        v-else
+                        class="flex items-center gap-2 rounded-xl border bg-card p-4 text-sm text-muted-foreground"
+                    >
+                        <CheckCircle2
+                            class="size-4 shrink-0 text-success"
+                            aria-hidden="true"
+                        />
+                        No submitted work is waiting.
                     </p>
+                </section>
 
-                    <p class="text-[11px] text-muted-foreground sm:text-xs">
-                        this semester
-                    </p>
-                </CardContent>
-            </Card>
+                <section aria-labelledby="sections-title" class="space-y-3">
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
+                        <h2 id="sections-title" class="font-semibold">My sections</h2>
+                    </div>
 
-            <!-- Students -->
-            <Card class="min-w-0">
-                <CardHeader
-                    class="flex flex-row items-center justify-between space-y-0 p-3 pb-2 sm:p-4 sm:pb-2"
-                >
-                    <CardTitle class="truncate text-xs font-medium sm:text-sm">
-                        Students
-                    </CardTitle>
+                    <EmptyState
+                        v-if="mySections.length === 0"
+                        :icon="Layers"
+                        title="No sections this semester"
+                        description="Create a section to add students, modules and assignments."
+                    >
+                        <Button variant="outline" as-child>
+                            <Link href="/sections/create">New section</Link>
+                        </Button>
+                    </EmptyState>
 
-                    <Users
-                        class="h-4 w-4 shrink-0 text-muted-foreground"
-                    />
-                </CardHeader>
-
-                <CardContent class="p-3 pt-1 sm:p-4 sm:pt-1">
-                    <p class="text-2xl font-bold sm:text-3xl">
-                        {{ stats.students }}
-                    </p>
-
-                    <p class="text-[11px] text-muted-foreground sm:text-xs">
-                        enrolled
-                    </p>
-                </CardContent>
-            </Card>
-
-            <!-- Modules -->
-            <Card class="min-w-0">
-                <CardHeader
-                    class="flex flex-row items-center justify-between space-y-0 p-3 pb-2 sm:p-4 sm:pb-2"
-                >
-                    <CardTitle class="truncate text-xs font-medium sm:text-sm">
-                        Modules
-                    </CardTitle>
-
-                    <BookMarked
-                        class="h-4 w-4 shrink-0 text-muted-foreground"
-                    />
-                </CardHeader>
-
-                <CardContent class="p-3 pt-1 sm:p-4 sm:pt-1">
-                    <p class="text-2xl font-bold sm:text-3xl">
-                        {{ stats.modules }}
-                    </p>
-
-                    <p class="text-[11px] text-muted-foreground sm:text-xs">
-                        uploaded
-                    </p>
-                </CardContent>
-            </Card>
-
-            <!-- Assignments -->
-            <Card class="min-w-0">
-                <CardHeader
-                    class="flex flex-row items-center justify-between space-y-0 p-3 pb-2 sm:p-4 sm:pb-2"
-                >
-                    <CardTitle class="truncate text-xs font-medium sm:text-sm">
-                        Assignments
-                    </CardTitle>
-
-                    <ClipboardList
-                        class="h-4 w-4 shrink-0 text-muted-foreground"
-                    />
-                </CardHeader>
-
-                <CardContent class="p-3 pt-1 sm:p-4 sm:pt-1">
-                    <p class="text-2xl font-bold sm:text-3xl">
-                        {{ stats.assignments }}
-                    </p>
-
-                    <p class="text-[11px] text-muted-foreground sm:text-xs">
-                        created
-                    </p>
-                </CardContent>
-            </Card>
-        </div>
-
-        <!-- Quick Links -->
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-            <Link
-                href="/semesters"
-                class="flex min-w-0 flex-col items-center gap-2 rounded-xl border p-3 text-center transition-colors hover:bg-muted/40 sm:p-4"
-            >
-                <CalendarDays class="h-6 w-6 text-primary sm:h-7 sm:w-7" />
-
-                <span class="truncate text-xs font-medium sm:text-sm">
-                    Semesters
-                </span>
-            </Link>
-
-            <Link
-                href="/subjects"
-                class="flex min-w-0 flex-col items-center gap-2 rounded-xl border p-3 text-center transition-colors hover:bg-muted/40 sm:p-4"
-            >
-                <BookMarked class="h-6 w-6 text-primary sm:h-7 sm:w-7" />
-
-                <span class="truncate text-xs font-medium sm:text-sm">
-                    Subjects
-                </span>
-            </Link>
-
-            <Link
-                href="/sections"
-                class="flex min-w-0 flex-col items-center gap-2 rounded-xl border p-3 text-center transition-colors hover:bg-muted/40 sm:p-4"
-            >
-                <Layers class="h-6 w-6 text-primary sm:h-7 sm:w-7" />
-
-                <span class="truncate text-xs font-medium sm:text-sm">
-                    Sections
-                </span>
-            </Link>
-
-            <Link
-                href="/students"
-                class="flex min-w-0 flex-col items-center gap-2 rounded-xl border p-3 text-center transition-colors hover:bg-muted/40 sm:p-4"
-            >
-                <GraduationCap class="h-6 w-6 text-primary sm:h-7 sm:w-7" />
-
-                <span class="truncate text-xs font-medium sm:text-sm">
-                    Students
-                </span>
-            </Link>
-        </div>
-
-        <!-- My Sections -->
-        <div class="min-w-0">
-
-            <!-- Section Header -->
-            <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <h2 class="truncate font-semibold">
-                    {{
-                        activeSemester
-                            ? `My Sections — ${activeSemester.name}`
-                            : 'My Sections'
-                    }}
-                </h2>
-
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    as-child
-                    class="w-fit"
-                >
-                    <Link href="/sections">
-                        View all
-                    </Link>
-                </Button>
+                    <div
+                        v-else
+                        class="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3"
+                    >
+                        <ClassNotebook
+                            v-for="section in mySections"
+                            :key="section.id"
+                            :name="section.name"
+                            :subject-code="section.subject_code"
+                            :subject-name="section.subject_name"
+                            :cover="section.cover"
+                            :href="`/sections/show/${section.id}`"
+                        >
+                            <div class="text-sm text-muted-foreground">
+                                <p>
+                                    {{ plural(section.enrollments_count, 'student') }}
+                                </p>
+                                <p v-if="section.schedule">{{ section.schedule }}</p>
+                                <p v-if="section.attendance">
+                                    Attendance {{ day(section.attendance.date) }}:
+                                    <Link
+                                        :href="`/sections/${section.id}/attendance/${section.attendance.id}`"
+                                        class="font-medium text-foreground underline underline-offset-4"
+                                        >{{ section.attendance.attended }} of
+                                        {{ section.attendance.total }} came</Link
+                                    >
+                                </p>
+                                <p v-else>No attendance taken yet</p>
+                            </div>
+                            <div class="mt-auto flex flex-wrap gap-2">
+                                <Button variant="outline" size="sm" as-child>
+                                    <Link :href="`/sections/${section.id}/assignments`"
+                                        >Assignments</Link
+                                    >
+                                </Button>
+                                <Button variant="outline" size="sm" as-child>
+                                    <Link :href="`/sections/${section.id}/attendance`"
+                                        >Attendance</Link
+                                    >
+                                </Button>
+                                <Button variant="outline" size="sm" as-child>
+                                    <Link :href="`/sections/${section.id}/class-record`"
+                                        >Class record</Link
+                                    >
+                                </Button>
+                            </div>
+                        </ClassNotebook>
+                    </div>
+                </section>
             </div>
 
-            <!-- Empty State -->
-            <EmptyState
-                v-if="mySections.length === 0"
-                :icon="Layers"
-                title="No sections yet for this semester."
-            >
-                <Button variant="outline" size="sm" as-child>
-                    <Link href="/sections/create">Create a Section</Link>
-                </Button>
-            </EmptyState>
-
-            <!-- Section Cards -->
-            <div
-                v-else
-                class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-            >
-                <div
-                    v-for="section in mySections"
-                    :key="section.id"
-                    class="flex min-w-0 flex-col space-y-3 rounded-xl border p-4 transition-colors hover:bg-muted/20"
-                >
-                    <!-- Section Info -->
-                    <div class="min-w-0">
-                        <p class="truncate font-semibold">
-                            {{ section.name }}
-                        </p>
-
-                        <p
-                            class="mt-0.5 line-clamp-2 text-sm text-muted-foreground"
-                            :title="`${section.subject.code} — ${section.subject.name}`"
-                        >
-                            {{ section.subject.code }} —
-                            {{ section.subject.name }}
-                        </p>
-
-                        <p
-                            v-if="section.schedule"
-                            class="mt-1 truncate text-xs text-muted-foreground"
-                        >
-                            {{ section.schedule }}
-                        </p>
-                    </div>
-
-                    <!-- Students -->
-                    <div
-                        class="flex items-center gap-2 text-xs text-muted-foreground"
+            <div class="grid min-w-0 gap-6 sm:grid-cols-2 xl:grid-cols-1">
+                <section aria-labelledby="due-title" class="min-w-0 space-y-3">
+                    <h2 id="due-title" class="font-semibold">
+                        Upcoming deadlines
+                    </h2>
+                    <ul
+                        v-if="deadlines.length"
+                        class="divide-y rounded-xl border bg-card"
                     >
-                        <Users class="h-3.5 w-3.5 shrink-0" />
-
-                        <span>
-                            {{ section.enrollments_count }}
-                            student{{
-                                section.enrollments_count !== 1 ? 's' : ''
-                            }}
-                        </span>
-                    </div>
-
-                    <!-- Actions -->
-                    <div class="mt-auto grid grid-cols-1 gap-2 sm:grid-cols-3">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            class="w-full"
-                            as-child
+                        <li
+                            v-for="item in deadlines"
+                            :key="item.id"
+                            class="relative flex gap-3 p-4 hover:bg-muted/50"
                         >
-                            <Link :href="`/sections/${section.id}`">
-                                Roster
-                            </Link>
-                        </Button>
+                            <span
+                                class="notebook-swatch mt-0.5 h-7 w-5 shrink-0"
+                                :class="`cover-${item.cover}`"
+                                aria-hidden="true"
+                            />
+                            <div class="min-w-0 text-sm">
+                                <Link
+                                    :href="`/assignments/${item.id}`"
+                                    class="rounded-sm font-medium break-words outline-none after:absolute after:inset-0 focus-visible:underline focus-visible:underline-offset-4"
+                                    >{{ item.title }}</Link
+                                >
+                                <p class="text-muted-foreground">
+                                    {{ dateTime(item.due_date) }}
+                                </p>
+                                <p class="text-muted-foreground">
+                                    {{ item.section_name }},
+                                    {{ item.submitted_count }} of
+                                    {{ item.students_count }} submitted
+                                </p>
+                            </div>
+                        </li>
+                    </ul>
+                    <p
+                        v-else
+                        class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
+                    >
+                        Nothing is due soon. Assignments with a deadline show
+                        here.
+                    </p>
+                </section>
 
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            class="w-full"
-                            as-child
-                        >
-                            <Link :href="`/sections/${section.id}/modules`">
-                                Modules
-                            </Link>
-                        </Button>
-
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            class="w-full"
-                            as-child
+                <section
+                    aria-labelledby="recent-title"
+                    class="min-w-0 space-y-3"
+                >
+                    <h2 id="recent-title" class="font-semibold">
+                        Latest submissions
+                    </h2>
+                    <ul
+                        v-if="recentSubmissions.length"
+                        class="divide-y rounded-xl border bg-card"
+                    >
+                        <li
+                            v-for="item in recentSubmissions"
+                            :key="item.id"
+                            class="relative p-4 text-sm hover:bg-muted/50"
                         >
                             <Link
-                                :href="`/sections/${section.id}/assignments`"
+                                :href="`/submissions/${item.id}/grade`"
+                                class="rounded-sm font-medium break-words outline-none after:absolute after:inset-0 focus-visible:underline focus-visible:underline-offset-4"
+                                >{{ item.student }}</Link
                             >
-                                Tasks
-                            </Link>
-                        </Button>
-                    </div>
-                </div>
+                            <p class="break-words text-muted-foreground">
+                                {{ item.title }}, {{ item.section_name }}
+                            </p>
+                            <p
+                                v-if="item.submitted_at"
+                                class="text-muted-foreground"
+                            >
+                                {{ dateTime(item.submitted_at) }}
+                            </p>
+                        </li>
+                    </ul>
+                    <p
+                        v-else
+                        class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
+                    >
+                        No submissions yet.
+                    </p>
+                </section>
             </div>
         </div>
     </div>
 </template>
-```
