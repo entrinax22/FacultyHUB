@@ -24,6 +24,11 @@ class ResetUserPassword implements ResetsUserPasswords
 
         $user->forceFill([
             'password' => $input['password'],
+            // The emailed link proves a teacher owns the address, so an invited
+            // teacher is not asked to confirm it a second time.
+            'email_verified_at' => $user->isFaculty()
+                ? ($user->email_verified_at ?? now())
+                : $user->email_verified_at,
         ])->save();
     }
 }
