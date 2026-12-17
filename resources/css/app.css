@@ -420,49 +420,51 @@
 }
 
 /*
- * The landing page's floating bar. Always dark, like a phone's island, and it
- * draws in once the page scrolls.
+ * The floating bars on the landing and student pages. Always dark, like a
+ * phone's island. The components inside use these colours. Must follow .dark.
  */
 .island {
-    max-width: 60rem;
-    border-radius: 1.75rem;
-    background: hsl(142 28% 8%);
-    color: hsl(80 25% 95%);
+    --background: hsl(142 28% 8%);
+    --foreground: hsl(80 25% 95%);
+    --primary: hsl(74 74% 85%);
+    --primary-foreground: hsl(142 30% 12%);
+    --secondary: hsl(142 16% 20%);
+    --secondary-foreground: hsl(80 25% 95%);
+    --muted: hsl(142 16% 20%);
+    --muted-foreground: hsl(80 14% 76%);
+    --accent: hsl(142 18% 22%);
+    --accent-foreground: hsl(74 74% 88%);
+    --ring: hsl(74 74% 80%);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-accent: var(--accent);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    border-radius: 2rem;
+    background: var(--background);
+    color: var(--foreground);
     box-shadow:
         0 0 0 1px hsl(80 30% 90% / 0.1),
         0 12px 32px -8px hsl(142 30% 8% / 0.45);
-    transition: max-width 0.45s var(--ease-settle);
 }
 
 .dark .island {
-    background: hsl(142 18% 16%);
+    --background: hsl(142 18% 16%);
+    --secondary: hsl(142 14% 26%);
+    --muted: hsl(142 14% 26%);
+    --accent: hsl(142 14% 28%);
     box-shadow:
         0 0 0 1px hsl(80 30% 90% / 0.16),
         0 12px 32px -4px hsl(0 0% 0% / 0.6);
 }
 
+/* The top bar draws in once the page scrolls. */
+.island[data-compact] {
+    max-width: 56rem;
+    transition: max-width 0.45s var(--ease-settle);
+}
+
 .island[data-compact='true'] {
-    max-width: 48rem;
-}
-
-.island-link {
-    display: inline-flex;
-    min-height: 2.5rem;
-    align-items: center;
-    border-radius: 999px;
-    padding-inline: 0.875rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    outline: none;
-}
-
-.island-link:hover {
-    background: hsl(80 30% 90% / 0.12);
-}
-
-.island-link:focus-visible,
-.island-button:focus-visible {
-    box-shadow: 0 0 0 2px hsl(74 74% 80%);
+    max-width: 52rem;
 }
 
 .island-panel {
@@ -687,16 +689,29 @@
     animation-duration: 200ms;
 }
 
-/* The phone tab bar stays put while the page fades, so its highlight can slide. */
+/* These bars stay put while the page fades, so their highlight can slide. */
 .tab-bar {
     view-transition-name: tab-bar;
 }
 
-::view-transition-old(tab-bar) {
+.island[data-compact] {
+    view-transition-name: floating-bar;
+}
+
+/* The newest message keeps its place above the bars. */
+[data-sonner-toast][data-front='true']:not([data-removed='true']) {
+    view-transition-name: message;
+}
+
+::view-transition-old(tab-bar),
+::view-transition-old(floating-bar),
+::view-transition-old(message) {
     display: none;
 }
 
-::view-transition-new(tab-bar) {
+::view-transition-new(tab-bar),
+::view-transition-new(floating-bar),
+::view-transition-new(message) {
     animation: none;
 }
 

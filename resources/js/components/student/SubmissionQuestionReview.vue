@@ -183,7 +183,7 @@ async function showQuestion(index: number) {
             :id="`submission-question-${currentIndex + 1}`"
             tabindex="-1"
             :aria-labelledby="`submission-question-title-${currentIndex + 1}`"
-            class="order-2 min-w-0 scroll-mt-6 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:order-1"
+            class="order-2 min-w-0 scroll-mt-22 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:order-1"
         >
             <CardHeader
                 class="flex flex-row items-start justify-between gap-3 px-4 sm:px-6"
@@ -396,7 +396,7 @@ async function showQuestion(index: number) {
         </Card>
 
         <Card
-            class="order-1 min-w-0 lg:sticky lg:top-4 lg:order-2 lg:self-start"
+            class="order-1 min-w-0 lg:sticky lg:top-22 lg:order-2 lg:self-start"
         >
             <CardHeader class="px-4 pb-3 sm:px-5">
                 <CardTitle class="text-sm">Questions</CardTitle>
