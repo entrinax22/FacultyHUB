@@ -63,7 +63,7 @@ function dismiss(id: number) {
     <div v-if="locked || warnings.length" class="space-y-2">
         <div
             v-if="locked"
-            class="rounded-xl border border-red-500 bg-red-50 p-4 text-sm text-red-900 dark:bg-red-950/30 dark:text-red-200"
+            class="animate-drop rounded-xl border border-red-500 bg-red-50 p-4 text-sm text-red-900 dark:bg-red-950/30 dark:text-red-200"
             role="alert"
         >
             <p class="font-semibold">Your attempt is locked.</p>
@@ -75,7 +75,7 @@ function dismiss(id: number) {
         <div
             v-for="warning in warnings"
             :key="warning.id"
-            class="fixed inset-x-4 top-4 z-50 mx-auto max-w-md rounded-xl border border-amber-500 bg-amber-50 p-4 text-sm text-amber-950 shadow-lg dark:bg-amber-950 dark:text-amber-100"
+            class="animate-drop fixed inset-x-4 top-4 z-50 mx-auto max-w-md rounded-xl border border-amber-500 bg-amber-50 p-4 text-sm text-amber-950 shadow-lg dark:bg-amber-950 dark:text-amber-100"
             role="alert"
         >
             <p class="font-semibold">Message from your teacher</p>

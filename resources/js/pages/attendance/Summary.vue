@@ -4,13 +4,13 @@ import axios from 'axios';
 import {
     AlertTriangle,
     FileDown,
-    Loader2,
     Users,
 } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 
 
 import BaseTable from '@/components/BaseTable.vue';
+import ContentSkeleton from '@/components/ContentSkeleton.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
@@ -333,20 +333,10 @@ onMounted(() => {
         <!-- Loading -->
         <!-- ============================================================ -->
 
-        <div
+        <ContentSkeleton
             v-if="loading"
-            class="flex min-h-[300px] items-center justify-center rounded-xl border"
-        >
-            <div
-                class="flex items-center gap-2 text-sm text-muted-foreground"
-            >
-                <Loader2
-                    class="h-4 w-4 animate-spin"
-                />
-
-                Loading attendance summary...
-            </div>
-        </div>
+            label="Loading attendance summary"
+        />
 
         <template v-else>
             <!-- ======================================================== -->

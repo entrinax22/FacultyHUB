@@ -8,6 +8,7 @@ import SettingsLayout from '@/layouts/settings/Layout.vue';
 import StudentLayout from '@/layouts/StudentLayout.vue';
 import { initializeExamBackupSync } from '@/lib/examBackupSync';
 import { initializeFlashToast } from '@/lib/flashToast';
+import { pageTransition } from '@/lib/pageTransition';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -48,6 +49,9 @@ createInertiaApp({
     },
     progress: {
         color: '#4B5563',
+    },
+    defaults: {
+        visitOptions: pageTransition,
     },
 });
 

@@ -13,6 +13,7 @@ import {
 import type { AssignmentQuestion, QuestionType } from '@/lib/assignmentTypes';
 import { fieldError } from '@/lib/formErrors';
 import type { FormErrors } from '@/lib/formErrors';
+import { holdPlace } from '@/lib/listMotion';
 
 import MixedQuestionCard from './MixedQuestionCard.vue';
 
@@ -162,19 +163,26 @@ async function remove(index: number) {
                 Add your first question with one of the buttons below.
             </p>
 
-            <MixedQuestionCard
-                v-for="(question, index) in questions"
-                :key="question.id ?? question.key ?? index"
-                v-model="questions[index]"
-                :index="index"
-                :total="questions.length"
-                :previous="questions[index - 1]?.question"
-                :errors="props.errors"
-                @move-up="move(index, -1)"
-                @move-down="move(index, 1)"
-                @duplicate="duplicate(index)"
-                @remove="remove(index)"
-            />
+            <TransitionGroup
+                tag="div"
+                name="card"
+                class="relative space-y-4 empty:hidden"
+                @before-leave="holdPlace"
+            >
+                <MixedQuestionCard
+                    v-for="(question, index) in questions"
+                    :key="question.id ?? question.key ?? index"
+                    v-model="questions[index]"
+                    :index="index"
+                    :total="questions.length"
+                    :previous="questions[index - 1]?.question"
+                    :errors="props.errors"
+                    @move-up="move(index, -1)"
+                    @move-down="move(index, 1)"
+                    @duplicate="duplicate(index)"
+                    @remove="remove(index)"
+                />
+            </TransitionGroup>
 
             <div
                 v-if="!props.locked"

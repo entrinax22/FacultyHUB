@@ -333,7 +333,7 @@ const codeMetrics = [
 
                     <p
                         v-if="hasDisplayedGrade()"
-                        class="mt-1 flex flex-wrap items-baseline justify-center gap-x-2"
+                        class="mt-1 flex animate-score flex-wrap items-baseline justify-center gap-x-2"
                     >
                         <span
                             class="text-6xl font-bold text-primary tabular-nums sm:text-7xl"
@@ -440,7 +440,7 @@ const codeMetrics = [
             <LobbyLeaderboard
                 v-if="leaderboard?.length"
                 :rows="leaderboard"
-                class="mx-auto w-full max-w-3xl"
+                class="mx-auto w-full max-w-3xl [--stagger-from:300ms]"
             />
 
             <!-- AI feedback (essay / code) -->

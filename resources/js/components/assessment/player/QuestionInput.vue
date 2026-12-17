@@ -200,7 +200,7 @@ function setItem(index: number, value: string | number) {
                     v-for="(choice, choiceIndex) in props.question.choices"
                     :key="choice.id"
                     :for="`${domId}-c${choiceIndex}`"
-                    class="choice-card relative flex min-h-20 cursor-pointer items-center justify-center rounded-xl px-5 py-6 text-center text-white transition-transform select-none active:translate-y-0.5 sm:min-h-52 sm:py-10 lg:min-h-64"
+                    class="choice-card relative flex min-h-20 cursor-pointer items-center justify-center rounded-xl px-5 py-6 text-center text-white transition-[translate,box-shadow] duration-[120ms] select-none active:translate-y-0.5 sm:min-h-52 sm:py-10 lg:min-h-64"
                 >
                     <input
                         :id="`${domId}-c${choiceIndex}`"

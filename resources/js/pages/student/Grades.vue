@@ -163,7 +163,7 @@ return '';
                 class="mt-4 h-2 w-full overflow-hidden rounded-full bg-muted"
             >
                 <div
-                    class="h-full rounded-full transition-all"
+                    class="h-full animate-fill rounded-full"
                     :class="
                         weightedTotal >= 75
                             ? 'bg-primary'
@@ -315,7 +315,7 @@ return '';
                                 class="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-muted sm:w-24"
                             >
                                 <div
-                                    class="h-full rounded-full bg-primary"
+                                    class="h-full animate-fill rounded-full bg-primary"
                                     :style="{
                                         width: `${Math.min(
                                             ((item.score ?? 0) /

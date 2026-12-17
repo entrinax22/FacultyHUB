@@ -11,9 +11,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useFocusMode } from '@/composables/useFocusMode';
 import { showApiError, showApiToast } from '@/lib/flashToast';
+import { holdPlace } from '@/lib/listMotion';
 import { usePolling } from '@/lib/lobby';
 
-type Player = { nickname: string; avatar: string; you?: boolean };
+type Player = { key: string; nickname: string; avatar: string; you?: boolean };
 
 const props = defineProps<{
     assignment: { id: string; title: string; section: string };
@@ -136,7 +137,7 @@ async function save() {
         );
         showApiToast(response);
         players.value = players.value.map((player) =>
-            player.you ? { ...response.data.data, you: true } : player,
+            player.you ? { ...player, ...response.data.data } : player,
         );
     } catch (error) {
         showApiError(error);
@@ -229,20 +230,22 @@ async function save() {
                 </div>
             </header>
 
-            <ul class="flex flex-wrap justify-center gap-4">
+            <TransitionGroup
+                tag="ul"
+                name="tile"
+                class="relative flex flex-wrap justify-center gap-4"
+                @before-leave="holdPlace"
+            >
                 <li
-                    v-for="(player, index) in players"
-                    :key="index"
+                    v-for="player in players"
+                    :key="player.key"
                     class="flex w-28 flex-col items-center gap-1 rounded-xl p-3 text-white sm:w-32"
                     :class="player.you ? 'stage-tile-you' : 'stage-tile'"
                 >
                     <LobbyAvatar
+                        :key="player.avatar"
                         :name="player.avatar"
-                        class="size-16 motion-safe:animate-bounce sm:size-20"
-                        :style="{
-                            animationDelay: `${(index % 6) * 150}ms`,
-                            animationDuration: '2s',
-                        }"
+                        class="size-16 animate-hop sm:size-20"
                     />
                     <span
                         class="w-full truncate text-center text-sm font-semibold"
@@ -251,7 +254,7 @@ async function save() {
                     </span>
                     <span v-if="player.you" class="text-xs">You</span>
                 </li>
-            </ul>
+            </TransitionGroup>
 
             <form
                 v-if="joined"
@@ -267,10 +270,10 @@ async function save() {
                             v-for="option in avatars"
                             :key="option"
                             type="button"
-                            class="rounded-xl border-2 p-1"
+                            class="rounded-xl border-2 p-1 transition-[scale] duration-200 ease-settle"
                             :class="
                                 avatar === option
-                                    ? 'border-primary bg-primary/20'
+                                    ? 'scale-110 border-primary bg-primary/20'
                                     : 'border-transparent'
                             "
                             :aria-pressed="avatar === option"

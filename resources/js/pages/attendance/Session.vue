@@ -8,6 +8,7 @@ import {
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
+import ContentSkeleton from '@/components/ContentSkeleton.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -597,12 +598,10 @@ onMounted(() => {
         </div>
 
         <!-- Loading -->
-        <div
+        <ContentSkeleton
             v-if="loading"
-            class="rounded-xl border p-12 text-center text-sm text-muted-foreground"
-        >
-            Loading attendance...
-        </div>
+            label="Loading attendance"
+        />
 
         <template v-else>
 
@@ -795,7 +794,7 @@ onMounted(() => {
                                             saving ||
                                             bulkUpdating
                                         "
-                                        class="size-11 rounded-md border text-sm font-bold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 sm:size-9"
+                                        class="size-11 rounded-md border text-sm font-bold outline-none transition-[color,background-color,border-color,scale] duration-[120ms] active:scale-90 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 sm:size-9"
                                         :class="
                                             statusButtonClass(
                                                 row.student.id,
@@ -862,7 +861,11 @@ onMounted(() => {
                 </Button>
 
                 <p class="self-center text-sm text-muted-foreground">
-                    <template v-if="isDirty">You have unsaved changes. </template>
+                    <span
+                        v-if="isDirty"
+                        class="inline-block animate-drop font-medium text-foreground"
+                        >You have unsaved changes.&nbsp;</span
+                    >
                     P is present, L is late, A is absent, E is excused.
                 </p>
             </div>

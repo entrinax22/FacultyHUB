@@ -4,6 +4,7 @@ import axios from 'axios';
 import { Plus, Trash2, RefreshCw } from 'lucide-vue-next';
 import { onMounted, ref } from 'vue';
 
+import ContentSkeleton from '@/components/ContentSkeleton.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -322,12 +323,10 @@ async function resetScale() {
         </div>
 
         <!-- Loading -->
-        <div
+        <ContentSkeleton
             v-if="loading"
-            class="rounded-xl border p-10 text-center text-sm text-muted-foreground"
-        >
-            Loading transmutation scale...
-        </div>
+            label="Loading transmutation scale"
+        />
 
         <template v-else>
             <!-- Actions -->

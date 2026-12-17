@@ -143,7 +143,7 @@ function endTime(value: string): string {
 <template>
     <Head title="Dashboard" />
 
-    <div class="flex flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
+    <div class="stagger flex flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">
         <HomeBanner
             :title="`Welcome back, ${firstName}`"
             :description="
@@ -166,7 +166,16 @@ function endTime(value: string): string {
             aria-labelledby="live-title"
             class="space-y-3"
         >
-            <h2 id="live-title" class="font-semibold">Exams running now</h2>
+            <h2
+                id="live-title"
+                class="flex items-center gap-2 font-semibold"
+            >
+                <span
+                    class="size-2 animate-pulse rounded-full bg-success"
+                    aria-hidden="true"
+                />
+                Exams running now
+            </h2>
             <ul class="divide-y rounded-xl border bg-card">
                 <li
                     v-for="lobby in liveLobbies"

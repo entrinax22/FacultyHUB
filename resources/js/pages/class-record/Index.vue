@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
 import { ChevronDown, FileDown, Settings } from 'lucide-vue-next';
 import { ref, computed, onMounted } from 'vue';
+import ContentSkeleton from '@/components/ContentSkeleton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -154,6 +155,9 @@ const releasing = ref(false);
 const pendingScores = ref<Record<string, Record<string, string>>>({});
 
 const savingScores = ref<Record<string, Record<string, boolean>>>({});
+
+/** Cells that flash because their score was just saved. */
+const savedCells = ref(new Set<string>());
 
 /*
 |--------------------------------------------------------------------------
@@ -321,6 +325,7 @@ async function saveScore(row: Row, item: GradingItem) {
     // ---------------------------------------------------------
 
     delete pendingScores.value[row.student.id]?.[item.id];
+    savedCells.value.delete(`${row.student.id}:${item.id}`);
 
     setSaving(
         row.student.id,
@@ -344,6 +349,7 @@ async function saveScore(row: Row, item: GradingItem) {
         const saved = response.data.data.row as Row | null;
 
         row.scores[item.id] = score;
+        savedCells.value.add(`${row.student.id}:${item.id}`);
 
         if (saved) {
             row.midterm_grade = saved.midterm_grade;
@@ -698,12 +704,10 @@ const passingCount = computed(
         </div>
 
         <!-- Loading -->
-        <div
+        <ContentSkeleton
             v-if="loading"
-            class="rounded-xl border p-10 text-center text-sm text-muted-foreground"
-        >
-            Loading class record...
-        </div>
+            label="Loading class record"
+        />
 
         <template v-else>
             <!-- Weight Warning -->
@@ -998,6 +1002,11 @@ const passingCount = computed(
                                     v-for="item in itemsByComponent[comp.id]"
                                     :key="item.id"
                                     class="px-2 py-1.5 text-center"
+                                    :class="
+                                        savedCells.has(
+                                            `${row.student.id}:${item.id}`,
+                                        ) && 'animate-saved'
+                                    "
                                 >
                                     <input
                                         type="number"

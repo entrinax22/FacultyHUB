@@ -4,7 +4,7 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 
 import axios from 'axios';
 import { Search, CheckCircle, Compass } from 'lucide-vue-next';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 
 import ClassNotebook from '@/components/ClassNotebook.vue';
 import EmptyState from '@/components/EmptyState.vue';
@@ -82,6 +82,9 @@ const sections = ref<SectionItem[]>(
 );
 
 const search = ref('');
+/** The classes rise in on arrival only, not again for every search. */
+const searched = ref(false);
+watch(search, () => (searched.value = true), { once: true });
 const page = usePage();
 const enrolling = ref<string | null>(null);
 
@@ -220,6 +223,7 @@ async function enroll(sectionId: string) {
         ====================================================== -->
         <div
             v-else
+            :class="{ stagger: !searched }"
             class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3"
         >
             <ClassNotebook

@@ -99,6 +99,14 @@ function keyFor(row: any, index: number): string | number {
     return (props.rowKey ? row[props.rowKey] : row.id) ?? index;
 }
 
+/** The short wait keeps the overlay from flashing when a page loads fast. */
+const overlayFade = {
+    enterActiveClass: 'transition-opacity delay-150 duration-200',
+    enterFromClass: 'opacity-0',
+    leaveActiveClass: 'transition-opacity duration-[120ms]',
+    leaveToClass: 'opacity-0',
+};
+
 const emit = defineEmits<{
     'update:page': [page: number];
     'update:perPage': [value: number];
@@ -330,27 +338,29 @@ function changePerPage(value: string) {
             class="relative sm:hidden print:hidden"
             :aria-busy="loading"
         >
-            <div
-                v-if="loading"
-                class="absolute inset-0 z-10 flex items-center justify-center bg-background/60"
-                role="status"
-                aria-live="polite"
-            >
+            <Transition v-bind="overlayFade">
                 <div
-                    class="flex items-center gap-2 text-sm text-muted-foreground"
+                    v-if="loading"
+                    class="absolute inset-0 z-10 flex items-center justify-center bg-background/60"
+                    role="status"
+                    aria-live="polite"
                 >
                     <div
-                        class="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary"
-                    />
-                    Loading...
+                        class="flex items-center gap-2 text-sm text-muted-foreground"
+                    >
+                        <div
+                            class="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary"
+                        />
+                        Loading...
+                    </div>
                 </div>
-            </div>
+            </Transition>
 
             <ul v-if="data.length" class="divide-y">
                 <li
                     v-for="(row, rowIndex) in data"
                     :key="keyFor(row, rowIndex)"
-                    class="px-4 py-3"
+                    class="animate-appear px-4 py-3"
                     :class="rowClass?.(row, rowIndex)"
                 >
                     <slot name="mobile-card" :row="row" :index="rowIndex">
@@ -411,22 +421,24 @@ function changePerPage(value: string) {
             class="relative hidden overflow-x-auto sm:block print:block print:overflow-visible"
         >
             <!-- Loading overlay -->
-            <div
-                v-if="loading"
-                class="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px]"
-                role="status"
-                aria-live="polite"
-            >
+            <Transition v-bind="overlayFade">
                 <div
-                    class="flex items-center gap-2 text-sm text-muted-foreground"
+                    v-if="loading"
+                    class="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px]"
+                    role="status"
+                    aria-live="polite"
                 >
                     <div
-                        class="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary"
-                    />
-
-                    Loading...
+                        class="flex items-center gap-2 text-sm text-muted-foreground"
+                    >
+                        <div
+                            class="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary"
+                        />
+    
+                        Loading...
+                    </div>
                 </div>
-            </div>
+            </Transition>
 
             <table
                 class="w-full text-sm"
@@ -487,7 +499,7 @@ function changePerPage(value: string) {
                     <tr
                         v-for="(row, rowIndex) in data"
                         :key="keyFor(row, rowIndex)"
-                        class="hover:bg-muted/20"
+                        class="animate-appear hover:bg-muted/20"
                         :class="rowClass?.(row, rowIndex)"
                     >
                         <td

@@ -32,7 +32,7 @@ function time(seconds: number): string {
         <p class="text-xs text-muted-foreground">
             Highest score first; the faster finish breaks ties.
         </p>
-        <ol class="mt-3 space-y-1">
+        <ol class="stagger mt-3 space-y-1">
             <li
                 v-for="(row, index) in rows"
                 :key="index"
