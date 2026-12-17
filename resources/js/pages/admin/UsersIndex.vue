@@ -9,10 +9,12 @@ import {
     GraduationCap,
     Search,
     Shield,
+    UserPlus,
     Users,
 } from 'lucide-vue-next';
 import { ref, onMounted } from 'vue';
 
+import CreateTeacherDialog from '@/components/admin/CreateTeacherDialog.vue';
 import BaseTable from '@/components/BaseTable.vue';
 
 import PageHeader from '@/components/PageHeader.vue';
@@ -103,6 +105,7 @@ const roleFilter = ref('all');
 const loading = ref(false);
 const error = ref<string | null>(null);
 
+const creatingTeacher = ref(false);
 const editingId = ref<string | null>(null);
 const profileEditingId = ref<string | null>(null);
 
@@ -300,6 +303,18 @@ onMounted(() => {
             title="User management"
             :description="`${pagination?.total ?? 0} total users`"
             :icon="Users"
+        >
+            <template #actions>
+                <Button class="h-11 sm:h-9" @click="creatingTeacher = true">
+                    <UserPlus class="size-4" />
+                    Create teacher
+                </Button>
+            </template>
+        </PageHeader>
+
+        <CreateTeacherDialog
+            v-model:open="creatingTeacher"
+            @created="loadUsers(1)"
         />
 
         <!-- Error -->

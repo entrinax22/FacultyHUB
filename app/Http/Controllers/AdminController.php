@@ -12,6 +12,7 @@ use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Submission;
 use App\Models\User;
+use App\Notifications\TeacherInvitationNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,6 +20,9 @@ use Inertia\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class AdminController extends Controller
@@ -327,6 +331,65 @@ class AdminController extends Controller
                 'pagination' => null,
             ], 500);
         }
+    }
+
+    /**
+     * Create a teacher account and email a link to set its password. The
+     * account is kept only if that email could be sent.
+     */
+    public function storeTeacher(Request $request): JsonResponse
+    {
+        $request->merge(['email' => Str::lower(trim((string) $request->input('email')))]);
+
+        $validated = $request->validate([
+            'first_name' => ['required', 'string', 'max:120'],
+            'last_name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email'), Rule::unique('students', 'email')],
+        ], [
+            'email.unique' => 'This email already belongs to an account or a student record.',
+        ]);
+
+        try {
+            $teacher = DB::transaction(function () use ($validated): User {
+                $teacher = User::create([
+                    ...$validated,
+                    'name' => "{$validated['first_name']} {$validated['last_name']}",
+                    // Never shown: the teacher sets their own through the link.
+                    'password' => Str::password(40),
+                    'role' => 'faculty',
+                ]);
+
+                $teacher->notify(new TeacherInvitationNotification(
+                    Password::broker()->createToken($teacher)
+                ));
+
+                return $teacher;
+            });
+        } catch (\Throwable $e) {
+            // Controlled fields only: mail errors can quote the address, and a
+            // stack trace could hold the password link token.
+            Log::error('Teacher account could not be created.', [
+                'exception' => $e::class,
+                'code' => $e->getCode(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'The invitation email could not be sent, so no account was created. Please try again.',
+                'data' => null,
+            ], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Teacher account created. A link to set a password was sent to {$teacher->email}.",
+            'data' => [
+                'id' => Crypt::encryptString((string) $teacher->id),
+                'name' => $teacher->name,
+                'email' => $teacher->email,
+                'role' => $teacher->role,
+            ],
+        ], 201);
     }
 
     public function updateRole(Request $request, string $id): JsonResponse
