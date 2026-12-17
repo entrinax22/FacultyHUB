@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import axios from 'axios';
-import { MoreHorizontal, Plus, Search } from 'lucide-vue-next';
+import { Plus, Search } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 import BaseTable from '@/components/BaseTable.vue';
+import LobbyActions from '@/components/LobbyActions.vue';
+import LobbyConnection from '@/components/LobbyConnection.vue';
 import LobbyLeaderboard from '@/components/LobbyLeaderboard.vue';
 import type { LeaderboardRow } from '@/components/LobbyLeaderboard.vue';
+import LobbyStatus from '@/components/LobbyStatus.vue';
 import SectionBackLink from '@/components/SectionBackLink.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -18,12 +20,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { confirmAction } from '@/composables/useConfirmDialog';
@@ -71,7 +67,7 @@ const columns = [
         key: 'students',
         label: 'Students',
         align: 'center',
-        class: 'hidden text-center sm:table-cell',
+        class: 'hidden text-center lg:table-cell',
     },
     {
         key: 'duration_minutes',
@@ -100,7 +96,9 @@ const columns = [
 const lobbies = ref<Lobby[]>([]);
 const pagination = ref<Pagination | null>(null);
 const summary = ref<Summary | null>(null);
+/** What is typed; the list uses it only once it is submitted. */
 const search = ref('');
+const appliedSearch = ref('');
 const status = ref('');
 const page = ref(1);
 const perPage = ref(10);
@@ -116,13 +114,22 @@ async function load() {
             params: {
                 page: page.value,
                 per_page: perPage.value,
-                search: search.value.trim() || undefined,
+                search: appliedSearch.value || undefined,
                 status: status.value || undefined,
             },
+            timeout: 20000,
         });
 
         // A slow earlier reply must not undo a newer search.
         if (request !== latest) {
+            return;
+        }
+
+        // The last lobby of this page was deleted: show the last page left.
+        if (page.value > data.pagination.last_page) {
+            page.value = data.pagination.last_page;
+            await load();
+
             return;
         }
 
@@ -136,7 +143,7 @@ async function load() {
     }
 }
 
-usePolling(load, 10000);
+const connection = usePolling(load, 10000);
 
 async function reload(toPage = 1) {
     page.value = toPage;
@@ -147,6 +154,11 @@ async function reload(toPage = 1) {
     } catch (error) {
         showApiError(error);
     }
+}
+
+function applyFilters() {
+    appliedSearch.value = search.value.trim();
+    void reload();
 }
 
 function changePerPage(value: number) {
@@ -220,7 +232,7 @@ async function save() {
 async function start(lobby: Lobby) {
     const confirmed = await confirmAction({
         title: `Start Lobby ${lobby.number}?`,
-        message: `The ${lobby.duration_minutes}-minute timer begins now for ${lobby.students} joined student(s) and cannot be restarted.`,
+        message: `${lobby.students} student(s) joined. Everyone gets ${lobby.duration_minutes} minute(s) from now, or until the due date if that is sooner. This cannot be restarted.`,
         confirmText: 'Start',
     });
 
@@ -268,11 +280,29 @@ async function destroy(lobby: Lobby) {
     }
 }
 
-const emptyText = computed(() =>
-    search.value.trim() || status.value
+/** Shared by the table and the phone cards. */
+function actions(lobby: Lobby) {
+    return {
+        lobby,
+        href: `${url}/${lobby.id}`,
+        busy: busy.value,
+        onStart: () => start(lobby),
+        onEnd: () => end(lobby),
+        onEdit: () => openDialog(lobby),
+        onRenew: () => renewCode(lobby),
+        onDestroy: () => destroy(lobby),
+    };
+}
+
+const emptyText = computed(() => {
+    if (!summary.value) {
+        return 'The lobbies could not be loaded.';
+    }
+
+    return appliedSearch.value || status.value
         ? 'No lobbies match.'
-        : 'No lobbies yet.',
-);
+        : 'No lobbies yet.';
+});
 </script>
 
 <template>
@@ -282,6 +312,13 @@ const emptyText = computed(() =>
         <SectionBackLink
             :href="`/assignments/${assignment.id}`"
             label="Back to Assignment"
+        />
+
+        <LobbyConnection
+            :status="connection"
+            missing-text="This assessment is no longer available."
+            back-href="/sections"
+            back-label="Back to sections"
         />
 
         <header class="flex flex-wrap items-end justify-between gap-3">
@@ -321,10 +358,12 @@ const emptyText = computed(() =>
         >
             <template #toolbar>
                 <form
-                    class="flex w-full flex-wrap gap-3"
-                    @submit.prevent="reload()"
+                    class="flex w-full flex-wrap gap-2 sm:gap-3"
+                    @submit.prevent="applyFilters"
                 >
-                    <div class="relative min-w-48 flex-1">
+                    <div
+                        class="relative w-full sm:w-auto sm:min-w-48 sm:flex-1"
+                    >
                         <Search
                             class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         />
@@ -339,8 +378,8 @@ const emptyText = computed(() =>
                     <select
                         v-model="status"
                         aria-label="Filter by status"
-                        class="h-9 rounded-md border bg-background px-2 text-sm"
-                        @change="reload()"
+                        class="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm sm:flex-none"
+                        @change="applyFilters"
                     >
                         <option value="">All statuses</option>
                         <option
@@ -370,17 +409,7 @@ const emptyText = computed(() =>
                 >
             </template>
             <template #cell-state="{ row }">
-                <Badge
-                    :variant="
-                        row.state === 'running'
-                            ? 'default'
-                            : row.state === 'waiting'
-                              ? 'secondary'
-                              : 'outline'
-                    "
-                >
-                    {{ LOBBY_STATE[row.state as Lobby['state']] }}
-                </Badge>
+                <LobbyStatus :lobby="row" />
             </template>
             <template #cell-students="{ row }">
                 {{ row.students }}/{{ row.capacity }}
@@ -398,57 +427,36 @@ const emptyText = computed(() =>
                 {{ row.opened_by ?? '—' }}
             </template>
             <template #cell-actions="{ row }">
-                <div class="flex justify-end gap-1">
-                    <Button variant="outline" size="sm" as-child>
-                        <Link :href="`${url}/${row.id}`">View</Link>
-                    </Button>
-                    <template v-if="row.state === 'waiting'">
-                        <Button
-                            type="button"
-                            size="sm"
-                            :disabled="busy"
-                            @click="start(row)"
-                        >
-                            Start
-                        </Button>
-                        <DropdownMenu>
-                            <DropdownMenuTrigger as-child>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    :disabled="busy"
-                                    :aria-label="`More actions for Lobby ${row.number}`"
-                                >
-                                    <MoreHorizontal class="size-4" />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem @select="openDialog(row)">
-                                    Edit
-                                </DropdownMenuItem>
-                                <DropdownMenuItem @select="renewCode(row)">
-                                    New code
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    variant="destructive"
-                                    @select="destroy(row)"
-                                >
-                                    Delete
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </template>
-                    <Button
-                        v-else-if="row.state === 'running'"
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        :disabled="busy"
-                        @click="end(row)"
-                    >
-                        End
-                    </Button>
+                <LobbyActions v-bind="actions(row)" class="justify-end" />
+            </template>
+
+            <template #mobile-card="{ row }">
+                <div class="space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="font-medium">Lobby {{ row.number }}</p>
+                            <p
+                                class="font-mono text-lg tracking-widest"
+                                :class="
+                                    row.state === 'ended'
+                                        ? 'text-muted-foreground'
+                                        : ''
+                                "
+                            >
+                                {{ row.code }}
+                            </p>
+                        </div>
+                        <LobbyStatus :lobby="row" class="justify-end" />
+                    </div>
+                    <p class="text-sm text-muted-foreground">
+                        {{ row.students }}/{{ row.capacity }} students ·
+                        {{ row.duration_minutes }} min
+                        <template v-if="row.ends_at">
+                            · {{ row.state === 'ended' ? 'ended' : 'ends' }}
+                            {{ lobbyTime(row.ends_at) }}
+                        </template>
+                    </p>
+                    <LobbyActions v-bind="actions(row)" />
                 </div>
             </template>
         </BaseTable>
@@ -505,7 +513,8 @@ const emptyText = computed(() =>
                                 <select
                                     id="action"
                                     v-model="action"
-                                    class="h-9 rounded-md border bg-background px-2 text-sm"
+                                    :disabled="!limit"
+                                    class="h-9 rounded-md border bg-background px-2 text-sm disabled:opacity-50"
                                 >
                                     <option value="warn">Warn only</option>
                                     <option value="lock">
@@ -517,7 +526,14 @@ const emptyText = computed(() =>
                                 </select>
                             </div>
                             <p
-                                v-if="action === 'submit'"
+                                v-if="!limit"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Without a limit, violations are counted but
+                                nothing happens automatically.
+                            </p>
+                            <p
+                                v-else-if="action === 'submit'"
                                 class="text-xs text-amber-700 dark:text-amber-300"
                             >
                                 On phones, a notification or a page reload can

@@ -593,7 +593,8 @@ class AssessmentLobbyController extends Controller
                     ...$participant->card(),
                     'name' => $participant->student->full_name,
                     'online' => $participant->isOnline(),
-                    'locked' => $participant->locked_at !== null,
+                    // The lock outlives the attempt, but then means nothing.
+                    'locked' => $participant->locked_at !== null && $submission?->finalized_at === null,
                     'status' => match (true) {
                         $submission?->finalized_at !== null => 'submitted',
                         $submission?->started_at !== null => 'in_progress',

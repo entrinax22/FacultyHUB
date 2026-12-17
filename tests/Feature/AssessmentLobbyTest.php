@@ -203,6 +203,20 @@ test('the violation limit locks the attempt until the teacher unlocks it', funct
         ->assertJsonCount(0, 'data.warnings');
 });
 
+test('a locked attempt is no longer shown as locked once it is submitted', function () {
+    $submission = monitoredLobby($this, 'lock');
+    leaveTab($this, $submission);
+    leaveTab($this, $submission);
+
+    $participant = $this->actingAs($this->room['faculty'])
+        ->getJson(lobbyUrl($this, 'show'))
+        ->assertJsonPath('data.participants.0.locked', true)
+        ->json('data.participants.0.id');
+    $this->postJson(lobbyUrl($this, 'submit', $participant))->assertOk()
+        ->assertJsonPath('data.participants.0.status', 'submitted')
+        ->assertJsonPath('data.participants.0.locked', false);
+});
+
 test('the violation limit can submit the attempt automatically', function () {
     $submission = monitoredLobby($this, 'submit');
     leaveTab($this, $submission);

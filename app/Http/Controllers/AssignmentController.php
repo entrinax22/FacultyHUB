@@ -662,6 +662,8 @@ class AssignmentController extends Controller
 
                 $locked->update($validated);
 
+                app(LobbyService::class)->shortenToDueDate($locked);
+
                 if ($hasSubmissions) {
                     // Structure is identical by the check above; leave the
                     // question and choice rows untouched.
@@ -789,7 +791,10 @@ class AssignmentController extends Controller
         ]);
     }
 
-    /** Unpublishing would stop students in a running attempt from saving or submitting. */
+    /**
+     * Unpublishing would stop students in a running attempt from saving or
+     * submitting, and would strand those waiting in a lobby.
+     */
     private function assertNoOpenAttempts(Assignment $assignment): void
     {
         $open = $assignment->submissions()
@@ -802,6 +807,10 @@ class AssignmentController extends Controller
             throw ValidationException::withMessages([
                 'is_published' => "{$open} student(s) are taking this now. End the session or wait until they finish.",
             ]);
+        }
+
+        if ($reason = app(LobbyService::class)->unpublishBlockedReason($assignment)) {
+            throw ValidationException::withMessages(['is_published' => $reason]);
         }
     }
 

@@ -5,6 +5,7 @@ import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { Toaster } from '@/components/ui/sonner';
+import { focusMode } from '@/composables/useFocusMode';
 import type { BreadcrumbItem } from '@/types';
 
 type Props = {
@@ -18,9 +19,9 @@ withDefaults(defineProps<Props>(), {
 
 <template>
     <AppShell variant="sidebar">
-        <AppSidebar />
+        <AppSidebar v-if="!focusMode" />
         <AppContent variant="sidebar" class="min-w-0 overflow-x-clip bg-background">
-            <AppSidebarHeader :breadcrumbs="breadcrumbs" />
+            <AppSidebarHeader v-if="!focusMode" :breadcrumbs="breadcrumbs" />
             <slot />
         </AppContent>
         <Toaster />
