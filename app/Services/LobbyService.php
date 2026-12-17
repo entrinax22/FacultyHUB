@@ -7,6 +7,8 @@ use App\Models\Assignment;
 use App\Models\Section;
 use App\Models\SessionParticipant;
 use App\Models\Submission;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +20,9 @@ class LobbyService
 
     /** Events that show the student is back; 'heartbeat' is a (re)opened exam page. */
     private const RETURNS = ['tab_visible', 'heartbeat'];
+
+    /** A teacher reopening an attempt, and the student coming back to it. */
+    private const REOPENINGS = ['attempt_reopened', 'attempt_resumed'];
 
     /** One action, such as switching apps, fires several events at once. */
     private const INCIDENT_SECONDS = 3;
@@ -130,6 +135,52 @@ class LobbyService
         };
     }
 
+    /** Why an assessment with lobbies cannot be unpublished now, or null. */
+    public function unpublishBlockedReason(Assignment $assignment): ?string
+    {
+        // Nobody can wait or start after the due date.
+        if ($assignment->isPastDue()) {
+            return null;
+        }
+
+        if ($running = $assignment->lobbies()->inState(AssessmentSession::RUNNING)->first()) {
+            return "Lobby {$running->number} is running. End it before unpublishing.";
+        }
+
+        $waiting = $assignment->lobbies()->inState(AssessmentSession::WAITING)->has('participants')->first();
+
+        return $waiting
+            ? "Students are waiting in Lobby {$waiting->number}. Delete that lobby before unpublishing."
+            : null;
+    }
+
+    /**
+     * Ends running lobbies, and their open attempts, no later than the due
+     * date. Moving the due date later again gives no time back. Needs the
+     * assignment's row lock.
+     */
+    public function shortenToDueDate(Assignment $assignment): void
+    {
+        if (! $assignment->due_date) {
+            return;
+        }
+
+        $endsAt = $assignment->isPastDue() ? now() : $assignment->due_date;
+
+        $assignment->lobbies()
+            ->inState(AssessmentSession::RUNNING)
+            ->where('ends_at', '>', $endsAt)
+            ->get()
+            ->each(function (AssessmentSession $lobby) use ($endsAt) {
+                $lobby->update(['ends_at' => $endsAt]);
+                $lobby->submissions()
+                    ->whereNotNull('started_at')
+                    ->whereNull('finalized_at')
+                    ->where('expires_at', '>', $endsAt)
+                    ->update(['expires_at' => $endsAt]);
+            });
+    }
+
     /** Eager load for violations(), leaving the other events in the database. */
     public static function withViolations(): array
     {
@@ -229,8 +280,39 @@ class LobbyService
     }
 
     /**
+     * Seconds spent answering: from the start of the lobby to the first
+     * submission, plus each return to a reopened attempt until it was
+     * submitted again. Needs proctoringEvents loaded with REOPENINGS.
+     */
+    private function secondsTaken(Submission $submission, CarbonInterface $startedAt): int
+    {
+        $seconds = 0;
+        $from = $startedAt;
+        $add = function (?CarbonInterface $until) use (&$seconds, &$from) {
+            $seconds += $from && $until ? (int) max(0, $from->diffInSeconds($until)) : 0;
+            $from = null;
+        };
+
+        foreach ($submission->proctoringEvents->whereIn('event_type', self::REOPENINGS)->sortBy('id') as $event) {
+            if ($event->event_type === 'attempt_resumed') {
+                $from = $event->created_at;
+
+                continue;
+            }
+
+            $submittedAt = $event->metadata['submitted_at'] ?? null;
+            $add($submittedAt ? Carbon::parse($submittedAt) : null);
+        }
+
+        // Nothing to add when the student never came back.
+        $add($submission->submitted_at);
+
+        return $seconds;
+    }
+
+    /**
      * One ranking for all of the assessment's lobbies. Highest score first;
-     * the faster finish (from the start of the student's own lobby) breaks
+     * the faster finish (see secondsTaken()) breaks
      * ties. Speed never changes a grade.
      *
      * @return list<array{student_id: int, name: string, rank: int, nickname: string, avatar: string, score: float, max_score: float, seconds: int, released: bool, lobby: int}>
@@ -250,7 +332,8 @@ class LobbyService
             ->whereIn('assessment_session_id', $lobbies->keys())
             ->whereNotNull('finalized_at')
             ->whereHas('grade', fn ($grade) => $grade->when($releasedOnly, fn ($query) => $query->where('is_released', true)))
-            ->with(['grade', 'student', ...self::withViolations()])
+            ->with(['grade', 'student', 'proctoringEvents' => fn ($query) => $query
+                ->whereIn('event_type', [...self::VIOLATIONS, ...self::RETURNS, ...self::REOPENINGS])])
             ->get()
             ->map(fn (Submission $submission) => [
                 'student_id' => $submission->student_id,
@@ -258,8 +341,7 @@ class LobbyService
                 ...($players[$submission->assessment_session_id]->get($submission->student_id)?->card() ?? ['nickname' => 'Player', 'avatar' => SessionParticipant::AVATARS[0]]),
                 'score' => (float) $submission->grade->raw_score,
                 'max_score' => (float) $submission->grade->max_score,
-                'seconds' => (int) max(0, $lobbies[$submission->assessment_session_id]->started_at
-                    ->diffInSeconds($submission->submitted_at)),
+                'seconds' => $this->secondsTaken($submission, $lobbies[$submission->assessment_session_id]->started_at),
                 'lobby' => $lobbies[$submission->assessment_session_id]->number,
                 'released' => (bool) $submission->grade->is_released,
                 'clean' => $assignment->proctoring_enabled && $this->violations($submission) === 0,

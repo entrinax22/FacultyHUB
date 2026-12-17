@@ -221,6 +221,96 @@ test('lobbies share one leaderboard and count once in the standings', function (
         ->assertInertia(fn ($page) => $page->has('standings', 2)->where('standings.0.played', 1)->where('standings.1.played', 1));
 });
 
+test('an assessment cannot be unpublished while a lobby is in use', function () {
+    $toggle = fn () => $this->actingAs($this->room['faculty'])->postJson(route('assignments.toggle-publish', $this->id));
+    $lobby = codesOpen($this);
+
+    // An empty lobby strands nobody.
+    $toggle()->assertOk();
+    $toggle()->assertOk();
+
+    codesEnter($this, $this->room['studentUser'], $lobby->code)->assertOk();
+    $toggle()->assertStatus(422)->assertJsonValidationErrors('is_published');
+    $this->putJson(route('assignments.update', $this->id), F::payloadFromStored($this->quiz, ['is_published' => false]))
+        ->assertStatus(422)->assertJsonValidationErrors('is_published');
+
+    // Running, though nobody has begun answering.
+    codesTeacher($this, 'start', $lobby)->assertOk();
+    $toggle()->assertStatus(422);
+    expect($this->quiz->fresh()->is_published)->toBeTrue();
+
+    codesTeacher($this, 'end', $lobby)->assertOk();
+    $toggle()->assertOk();
+});
+
+test('an earlier due date shortens running lobbies and gives no time back', function () {
+    $this->freezeSecond();
+    $lobby = codesOpen($this, ['duration_minutes' => 40]);
+    $short = codesOpen($this, ['duration_minutes' => 5]);
+    $waiting = codesOpen($this);
+    codesEnter($this, $this->room['studentUser'], $lobby->code)->assertOk();
+    codesTeacher($this, 'start', $lobby)->assertOk();
+    codesTeacher($this, 'start', $short)->assertOk();
+    codesStart($this, $this->room['studentUser'])->assertOk();
+    $shortEnd = $short->fresh()->ends_at;
+
+    $due = now()->addMinutes(10);
+    $save = fn ($date) => $this->actingAs($this->room['faculty'])->putJson(
+        route('assignments.update', $this->id),
+        F::payloadFromStored($this->quiz->fresh(), ['due_date' => $date?->toIso8601String()])
+    )->assertOk();
+
+    foreach ([$due, now()->addDay(), null] as $date) {
+        $save($date);
+        expect($lobby->fresh()->ends_at->equalTo($due))->toBeTrue()
+            ->and(Submission::sole()->expires_at->equalTo($due))->toBeTrue()
+            ->and($short->fresh()->ends_at->equalTo($shortEnd))->toBeTrue()
+            ->and($waiting->fresh()->ends_at)->toBeNull();
+    }
+
+    $save(now()->subMinute());
+    expect($lobby->fresh()->state())->toBe('ended');
+});
+
+test('the due date of an assessment without lobbies leaves its attempts alone', function () {
+    $quiz = F::legacyMcq($this->room['section'], ['category' => 'exam', 'duration_minutes' => 30]);
+    $this->actingAs($this->room['studentUser'])
+        ->postJson(route('assignments.start', F::enc($quiz->id)), ['terms_accepted' => true])->assertOk();
+    $expires = Submission::sole()->expires_at;
+
+    $this->actingAs($this->room['faculty'])->putJson(
+        route('assignments.update', F::enc($quiz->id)),
+        F::payloadFromStored($quiz, ['due_date' => now()->addMinutes(10)->toIso8601String()])
+    )->assertOk();
+    expect(Submission::sole()->expires_at->equalTo($expires))->toBeTrue();
+});
+
+test('the leaderboard leaves out the wait before a reopened attempt', function () {
+    $lobby = codesOpen($this);
+    codesEnter($this, $this->room['studentUser'], $lobby->code)->assertOk();
+    codesTeacher($this, 'start', $lobby)->assertOk();
+    codesStart($this, $this->room['studentUser'])->assertOk();
+    $submit = function (int $minutes) {
+        $this->travel($minutes)->minutes();
+        $this->actingAs($this->room['studentUser'])
+            ->postJson(route('assignments.submit.store', $this->id), codesAnswers($this))->assertOk();
+    };
+    $seconds = fn () => $this->actingAs($this->room['faculty'])
+        ->getJson(route('assignments.lobby.data', $this->id))->json('summary.leaderboard.0.seconds');
+
+    $submit(4);
+    expect($seconds())->toBe(240);
+
+    foreach ([[3, 420], [2, 540]] as [$minutes, $total]) {
+        $this->travel(1)->hours();
+        codesTeacher($this, 'reopen', $lobby, participant: $lobby->participants()->sole())->assertOk();
+        $this->travel(1)->hours();
+        $this->actingAs($this->room['studentUser'])->get(route('assignments.submit', $this->id))->assertOk();
+        $submit($minutes);
+        expect($seconds())->toBe($total);
+    }
+});
+
 test('old make-up sessions become lobbies of their own', function () {
     $migration = require database_path('migrations/2026_12_17_000001_allow_many_lobbies_per_assessment.php');
     $migration->down();

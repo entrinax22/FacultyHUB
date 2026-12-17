@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-vue-next';
 import { ref } from 'vue';
 
 import LobbyAvatar from '@/components/LobbyAvatar.vue';
+import LobbyConnection from '@/components/LobbyConnection.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,15 +28,18 @@ let leaving = false;
 // False while there is no lobby this student can wait in.
 const joined = ref(false);
 
-type WaitReason = 'closed' | 'code' | 'waiting' | 'ended';
+type WaitReason = 'closed' | 'code' | 'waiting' | 'ended' | 'unavailable';
 
 const MESSAGES: Record<WaitReason, string> = {
     closed: 'Waiting for your teacher to open a lobby',
     code: 'Enter the code your teacher gives you',
     waiting: 'Waiting for your teacher to start',
     ended: 'Your lobby has ended. Ask your teacher for the code of another one.',
+    unavailable:
+        'This assessment is not available right now. Ask your teacher.',
 };
-const reason = ref<WaitReason>('closed');
+/** Null until the first check is answered. */
+const reason = ref<WaitReason | null>(null);
 const code = ref('');
 const entering = ref(false);
 let latest = 0;
@@ -49,12 +53,29 @@ async function refresh() {
 
     const request = ++latest;
 
-    const response = await axios.post(
-        `/assignments/${props.assignment.id}/lobby/ping`,
-        {},
-        { timeout: 10000 },
-    );
-    const data = response.data?.data;
+    let data;
+
+    try {
+        const response = await axios.post(
+            `/assignments/${props.assignment.id}/lobby/ping`,
+            {},
+            { timeout: 10000 },
+        );
+        data = response.data?.data;
+    } catch (error) {
+        if (!axios.isAxiosError(error) || error.response?.status !== 404) {
+            throw error;
+        }
+
+        // Unpublished. The next check brings the page back if it returns.
+        if (request === latest) {
+            reason.value = 'unavailable';
+            joined.value = false;
+            players.value = [];
+        }
+
+        return;
+    }
 
     // A check sent before the code was entered must not undo it.
     if (!data || request !== latest || leaving) {
@@ -76,13 +97,13 @@ async function refresh() {
     // Filled once, so polling never overwrites what is being typed.
     if (joined.value && !avatar.value) {
         avatar.value = data.me.avatar;
-        nickname.value = data.me.nickname.startsWith('Player ')
+        nickname.value = /^Player \d+$/.test(data.me.nickname)
             ? ''
             : data.me.nickname;
     }
 }
 
-usePolling(refresh, 8000);
+const connection = usePolling(refresh, 8000);
 
 async function enter() {
     entering.value = true;
@@ -141,6 +162,13 @@ async function save() {
                 </Button>
             </div>
 
+            <LobbyConnection
+                :status="connection"
+                missing-text="You can no longer open this assessment. Ask your teacher."
+                back-href="/my-sections"
+                back-label="Back to my classes"
+            />
+
             <header class="flex flex-col items-center text-center">
                 <p
                     v-if="joined"
@@ -159,9 +187,10 @@ async function save() {
                         {{ assignment.section }}
                     </p>
                     <p class="mt-3 font-semibold" role="status">
-                        {{ MESSAGES[reason] }}
+                        {{ reason ? MESSAGES[reason] : 'Loading…' }}
                     </p>
                     <component
+                        v-if="reason && reason !== 'unavailable'"
                         :is="joined ? 'details' : 'div'"
                         class="mx-auto mt-4 w-full max-w-sm text-sm"
                     >
