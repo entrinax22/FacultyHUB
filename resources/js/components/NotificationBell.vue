@@ -148,10 +148,10 @@ onBeforeUnmount(() => {
         <DropdownMenuTrigger as-child>
             <button
                 type="button"
-                class="relative flex size-10 items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-2"
+                class="relative flex size-10 items-center justify-center outline-none transition-colors focus-visible:ring-2"
                 :class="variant === 'student'
-                    ? 'text-sidebar-foreground hover:bg-sidebar-accent focus-visible:ring-sidebar-primary'
-                    : 'text-foreground hover:bg-accent focus-visible:ring-ring'"
+                    ? 'rounded-full text-sidebar-foreground hover:bg-sidebar-accent focus-visible:ring-sidebar-primary'
+                    : 'rounded-lg text-foreground hover:bg-accent focus-visible:ring-ring'"
                 :aria-label="`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`"
             >
                 <Bell class="size-5" />
