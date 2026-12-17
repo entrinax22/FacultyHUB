@@ -309,6 +309,16 @@ defineProps<{ passwordHint: string }>();
             </Button>
 
             <p class="mt-4 text-center text-sm text-muted-foreground">
+                See
+                <TextLink
+                    href="/privacy"
+                    class="inline-block py-2 font-medium underline underline-offset-4"
+                >
+                    how we use your information</TextLink
+                >.
+            </p>
+
+            <p class="mt-4 text-center text-sm text-muted-foreground">
                 Already have an account?
 
                 <TextLink

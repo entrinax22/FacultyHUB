@@ -19,18 +19,20 @@ defineProps<{ user: boolean; canRegister: boolean }>();
                     © {{ new Date().getFullYear() }} FacultyHUB LMS
                 </p>
             </div>
-            <nav
-                v-if="!user"
-                aria-label="Footer"
-                class="flex flex-wrap gap-x-6"
-            >
+            <nav aria-label="Footer" class="flex flex-wrap gap-x-6">
                 <Link
+                    href="/privacy"
+                    class="py-2.5 font-medium text-foreground underline-offset-4 hover:underline"
+                    >Privacy</Link
+                >
+                <Link
+                    v-if="!user"
                     :href="login()"
                     class="py-2.5 font-medium text-foreground underline-offset-4 hover:underline"
                     >Log in</Link
                 >
                 <Link
-                    v-if="canRegister"
+                    v-if="!user && canRegister"
                     :href="register()"
                     class="py-2.5 font-medium text-foreground underline-offset-4 hover:underline"
                     >Create a student account</Link

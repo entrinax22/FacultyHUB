@@ -39,6 +39,8 @@ Route::inertia('/', 'Welcome', [
 |--------------------------------------------------------------------------
 */
 
+Route::inertia('/privacy', 'Privacy')->name('privacy');
+
 Route::get('/robots.txt', function () {
     return response(
         "User-agent: *\n"
@@ -66,6 +68,10 @@ Route::get('/sitemap.xml', function () {
         .'<loc>'.url('/').'</loc>'
         .'<changefreq>weekly</changefreq>'
         .'<priority>1.0</priority>'
+        .'</url>'
+        .'<url>'
+        .'<loc>'.route('privacy').'</loc>'
+        .'<changefreq>yearly</changefreq>'
         .'</url>'
         .'</urlset>';
 
