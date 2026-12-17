@@ -10,7 +10,8 @@ export type LeaderboardRow = {
     max_score: number;
     seconds: number;
     badges: string[];
-    makeup: boolean;
+    /** Number of the lobby the student took it in. */
+    lobby: number;
     /** The viewer's own row (student view). */
     you?: boolean;
     /** Teacher view only. */
@@ -47,8 +48,8 @@ function time(seconds: number): string {
                     <span v-if="row.you" class="text-muted-foreground">
                         (you)
                     </span>
-                    <span v-if="row.makeup" class="text-muted-foreground">
-                        · make-up
+                    <span v-if="row.lobby > 1" class="text-muted-foreground">
+                        · Lobby {{ row.lobby }}
                     </span>
                     <span v-if="row.name" class="text-muted-foreground">
                         · {{ row.name }}

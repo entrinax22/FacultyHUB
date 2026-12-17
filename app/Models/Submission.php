@@ -9,7 +9,7 @@ class Submission extends Model
     /** Version marker of the answer format used by mixed assessments. */
     public const ANSWER_FORMAT_VERSION = 2;
 
-    protected $fillable = ['assignment_id', 'student_id', 'content', 'answers', 'draft', 'submitted_at', 'started_at', 'expires_at', 'terms_accepted_at', 'draft_saved_at', 'finalized_at', 'status'];
+    protected $fillable = ['assignment_id', 'student_id', 'assessment_session_id', 'content', 'answers', 'draft', 'submitted_at', 'started_at', 'expires_at', 'terms_accepted_at', 'draft_saved_at', 'finalized_at', 'status'];
 
     protected $casts = [
         'answers' => 'array',
@@ -30,6 +30,12 @@ class Submission extends Model
     public function student()
     {
         return $this->belongsTo(Student::class);
+    }
+
+    /** The lobby this attempt was started in, if any. */
+    public function lobby()
+    {
+        return $this->belongsTo(AssessmentSession::class, 'assessment_session_id');
     }
 
     public function grade()

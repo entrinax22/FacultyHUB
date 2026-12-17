@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AiGradingRunSubmission;
+use App\Models\AssessmentSession;
 use App\Models\Assignment;
 use App\Models\AssignmentQuestion;
 use App\Models\Grade;
@@ -184,10 +185,10 @@ class ExamAttemptService
      * than the due date. Untimed attempts keep a null expires_at (their
      * deadline is the due date itself, see deadline()).
      */
-    public function expiryFor(Assignment $assignment, CarbonInterface $startedAt): ?CarbonInterface
+    public function expiryFor(Assignment $assignment, CarbonInterface $startedAt, ?AssessmentSession $lobby = null): ?CarbonInterface
     {
         // A lobby attempt ends with everyone else's, however late it starts.
-        $sharedEnd = $assignment->lobby?->ends_at;
+        $sharedEnd = $lobby?->ends_at;
 
         if (! $sharedEnd && ! $assignment->duration_minutes) {
             return null;
@@ -358,7 +359,7 @@ class ExamAttemptService
             }
 
             // A locked student waits for the teacher, unless time is up.
-            if ($existing && $assignment->lobby?->isLocked($student->id)
+            if ($existing && $existing->lobby?->isLocked($student->id)
                 && $this->deadline($existing, $assignment)?->isFuture()) {
                 return $this->failure('Your attempt is locked. Wait for your teacher.');
             }
@@ -455,7 +456,7 @@ class ExamAttemptService
                 return $this->draftFailure($this->deadlineMessage($submission, $assignment), expired: true);
             }
 
-            if ($assignment->lobby?->isLocked($student->id)) {
+            if ($submission->lobby?->isLocked($student->id)) {
                 return $this->draftFailure('Your attempt is locked. Wait for your teacher.');
             }
 
@@ -465,7 +466,7 @@ class ExamAttemptService
             ])->save();
 
             // Saving answers shows the student is there, even if pings are lost.
-            $assignment->lobby?->participants()
+            $submission->lobby?->participants()
                 ->where('student_id', $student->id)
                 ->update(['last_seen_at' => now()]);
 
@@ -626,7 +627,7 @@ class ExamAttemptService
 
             // A lobby lock is lifted and earlier violations are forgiven, so
             // the limit does not submit the attempt again straight away.
-            $assignment->lobby?->participants()
+            $locked->lobby?->participants()
                 ->where('student_id', $locked->student_id)
                 ->update([
                     'locked_at' => null,

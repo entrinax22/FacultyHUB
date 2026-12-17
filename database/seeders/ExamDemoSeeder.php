@@ -157,6 +157,7 @@ class ExamDemoSeeder extends Seeder
         $startedAt = now()->subMinutes(10);
         $session = AssessmentSession::create([
             'assignment_id' => $exam->id, 'created_by' => $teacher->id, 'duration_minutes' => 120,
+            'number' => 1, 'code' => AssessmentSession::newCode(),
             'started_at' => $startedAt, 'ends_at' => $startedAt->copy()->addMinutes(120),
             'violation_limit' => 3, 'violation_action' => 'warn',
         ]);
@@ -171,6 +172,7 @@ class ExamDemoSeeder extends Seeder
             $submission = new Submission;
             $submission->forceFill([
                 'assignment_id' => $exam->id, 'student_id' => $students[$key]->id, 'status' => 'pending',
+                'assessment_session_id' => $session->id,
                 'started_at' => $startedAt, 'terms_accepted_at' => $startedAt,
                 'expires_at' => $key === 'ana' ? $session->ends_at : now()->subMinute(),
                 'draft' => ['answers' => $answers], 'draft_saved_at' => now()->subMinutes(2),

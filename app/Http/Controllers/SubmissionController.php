@@ -79,6 +79,7 @@ class SubmissionController extends Controller
         app(QuestionShuffler::class)->apply($assignment, $student->id);
 
         $isTimedExam = $assignment->isTimedExam();
+        $lobby = app(LobbyService::class)->lobbyFor($assignment, $existing, $student->id);
 
         // Taken before the questions are withheld, so a backup made during the
         // first visit still matches after a reload.
@@ -130,10 +131,10 @@ class SubmissionController extends Controller
                 'exam' => $isTimedExam
                     ? [
                         'duration_minutes' =>
-                            $assignment->lobby?->duration_minutes
+                            $lobby?->duration_minutes
                                 ?? $assignment->duration_minutes,
 
-                        'lobby' => $assignment->lobby?->snapshot(),
+                        'lobby' => $lobby?->snapshot(),
 
                         'started_at' =>
                             $existing?->started_at
@@ -251,10 +252,12 @@ class SubmissionController extends Controller
                     }
 
                     $startedAt = now();
+                    $lobby = app(LobbyService::class)->lobbyFor($locked, $existing, $student->id);
 
                     $submission->update([
+                        'assessment_session_id' => $lobby?->id,
                         'started_at' => $startedAt,
-                        'expires_at' => $attempts->expiryFor($locked, $startedAt),
+                        'expires_at' => $attempts->expiryFor($locked, $startedAt, $lobby),
                         'terms_accepted_at' => $startedAt,
                     ]);
 
@@ -285,8 +288,8 @@ class SubmissionController extends Controller
                     'message' => match ($error) {
                         'lobby_waiting' => 'Wait in the lobby until your teacher starts the assessment.',
                         'lobby_closed' => 'Your teacher has not opened the lobby yet.',
-                        'lobby_excluded' => 'You are not on the list for this make-up session.',
-                        default => 'This assessment session has ended.',
+                        'lobby_code' => 'Join a lobby with the code from your teacher first.',
+                        default => 'Your lobby has ended. Ask your teacher for a new code.',
                     },
                     // Tells the page to go back to the lobby.
                     'data' => ['lobby' => true],
@@ -302,12 +305,6 @@ class SubmissionController extends Controller
             }
 
             if ($startedNow) {
-                // Anyone who starts shows on the teacher's board.
-                if ($lobby = $assignment->lobby) {
-                    app(LobbyService::class)->join($lobby, $student->id)
-                        ->update(['makeup_started_at' => $lobby->makeup_started_at]);
-                }
-
                 $submission
                     ->proctoringEvents()
                     ->create([
@@ -380,7 +377,7 @@ class SubmissionController extends Controller
                         now()->toIso8601String(),
 
                     // The page may have been opened before the lobby was.
-                    'lobby' => $assignment->lobby?->snapshot(),
+                    'lobby' => $submission->lobby?->snapshot(),
                 ],
             ]);
 

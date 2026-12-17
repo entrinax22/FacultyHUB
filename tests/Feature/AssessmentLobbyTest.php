@@ -1,8 +1,10 @@
 <?php
 
+use App\Models\AssessmentSession;
 use App\Models\Grade;
 use App\Models\SessionParticipant;
 use App\Models\Submission;
+use App\Services\LobbyService;
 use Tests\Support\AssessmentFixtures as F;
 
 beforeEach(function () {
@@ -17,8 +19,26 @@ function lobbyOpen($test, int $minutes = 20)
         ->postJson(route('assignments.lobby.store', $test->id), ['duration_minutes' => $minutes]);
 }
 
+/** A teacher route of the newest lobby, or of the one given. */
+function lobbyUrl($test, string $action, ?string $participant = null, ?AssessmentSession $lobby = null): string
+{
+    $lobby ??= AssessmentSession::where('assignment_id', $test->quiz->id)->latest('id')->firstOrFail();
+
+    return route("assignments.lobby.{$action}", array_filter([$test->id, F::enc($lobby->id), $participant]));
+}
+
+function lobbyJoin($test, $user, ?AssessmentSession $lobby = null)
+{
+    $lobby ??= AssessmentSession::where('assignment_id', $test->quiz->id)->latest('id')->firstOrFail();
+
+    return $test->actingAs($user)->postJson(route('assignments.lobby.enter', $test->id), ['code' => $lobby->code]);
+}
+
+/** Joins with the code and starts. */
 function lobbyAttempt($test, $user)
 {
+    lobbyJoin($test, $user);
+
     return $test->actingAs($user)
         ->postJson(route('assignments.start', $test->id), ['terms_accepted' => true]);
 }
@@ -30,12 +50,13 @@ test('students wait until the teacher starts and everyone shares one end time', 
     expect(Submission::count())->toBe(0);
 
     $this->postJson(route('assignments.lobby.ping', $this->id))
-        ->assertOk()->assertJsonPath('data.state', 'waiting')->assertJsonCount(1, 'data.players');
+        ->assertOk()->assertJsonPath('data.state', 'waiting')->assertJsonCount(1, 'data.players')
+        ->assertJsonMissingPath('data.code');
     $this->postJson(route('assignments.lobby.ping', $this->id))->assertOk();
     expect(SessionParticipant::count())->toBe(1);
 
     $endsAt = $this->actingAs($this->room['faculty'])
-        ->postJson(route('assignments.lobby.start', $this->id))
+        ->postJson(lobbyUrl($this, 'start'))
         ->assertOk()->assertJsonPath('data.participants.0.status', 'waiting')
         ->json('data.session.ends_at');
 
@@ -47,7 +68,7 @@ test('students wait until the teacher starts and everyone shares one end time', 
 
     // A second click on Start does not extend the session.
     $this->actingAs($this->room['faculty'])
-        ->postJson(route('assignments.lobby.start', $this->id))
+        ->postJson(lobbyUrl($this, 'start'))
         ->assertOk()->assertJsonPath('data.session.ends_at', $endsAt);
 
     expect(Submission::pluck('expires_at')->map->toIso8601String()->unique()->values()->all())->toBe([$endsAt]);
@@ -55,7 +76,7 @@ test('students wait until the teacher starts and everyone shares one end time', 
 
 test('no new attempt starts after the session ends', function () {
     lobbyOpen($this, 5)->assertOk();
-    $this->postJson(route('assignments.lobby.start', $this->id))->assertOk();
+    $this->postJson(lobbyUrl($this, 'start'))->assertOk();
     $this->travel(6)->minutes();
 
     lobbyAttempt($this, $this->room['studentUser'])->assertStatus(422);
@@ -70,16 +91,15 @@ test('only the owning teacher and enrolled students can use a lobby', function (
 
     lobbyOpen($this)->assertOk();
 
-    $this->actingAs($other['faculty'])->getJson(route('assignments.lobby.show', $this->id))->assertForbidden();
-    $this->postJson(route('assignments.lobby.start', $this->id))->assertForbidden();
+    $this->actingAs($other['faculty'])->getJson(lobbyUrl($this, 'show'))->assertForbidden();
+    $this->postJson(lobbyUrl($this, 'start'))->assertForbidden();
     $this->actingAs($other['studentUser'])->postJson(route('assignments.lobby.ping', $this->id))->assertForbidden();
-    $this->actingAs($this->room['studentUser'])->postJson(route('assignments.lobby.start', $this->id))->assertForbidden();
+    $this->actingAs($this->room['studentUser'])->postJson(lobbyUrl($this, 'start'))->assertForbidden();
 });
 
-test('a lobby cannot be opened twice or after students have started', function () {
+test('a first lobby cannot open after students started without one', function () {
     lobbyOpen($this)->assertOk();
-    lobbyOpen($this)->assertStatus(422);
-    $this->deleteJson(route('assignments.lobby.destroy', $this->id))->assertOk();
+    $this->deleteJson(lobbyUrl($this, 'destroy'))->assertOk();
 
     Submission::create([
         'assignment_id' => $this->quiz->id, 'student_id' => $this->room['student']->id, 'status' => 'pending',
@@ -91,11 +111,13 @@ test('a lobby cannot be opened twice or after students have started', function (
 test('students are sent to the lobby and pick a unique nickname and character', function () {
     lobbyOpen($this)->assertOk();
     $this->actingAs($this->room['studentUser'])->get(route('assignments.submit', $this->id))->assertRedirect();
+    $this->postJson(route('assignments.lobby.profile', $this->id), ['nickname' => 'Ace', 'avatar' => 'bolt'])->assertStatus(422);
+    lobbyJoin($this, $this->room['studentUser'])->assertOk();
     $this->postJson(route('assignments.lobby.profile', $this->id), ['nickname' => 'Ace', 'avatar' => 'bolt'])->assertOk();
 
     $other = F::enrollAnotherStudent($this->room['section'], 'nick');
-    $this->actingAs($other['user'])
-        ->postJson(route('assignments.lobby.profile', $this->id), ['nickname' => 'ace', 'avatar' => 'cat'])
+    lobbyJoin($this, $other['user'])->assertOk();
+    $this->postJson(route('assignments.lobby.profile', $this->id), ['nickname' => 'ace', 'avatar' => 'cat'])
         ->assertStatus(422);
     $this->postJson(route('assignments.lobby.profile', $this->id), ['nickname' => '<b>', 'avatar' => 'cat'])
         ->assertStatus(422);
@@ -111,7 +133,7 @@ function monitoredLobby($test, string $action): string
     $test->actingAs($test->room['faculty'])->postJson(route('assignments.lobby.store', $test->id), [
         'duration_minutes' => 20, 'violation_limit' => 2, 'violation_action' => $action,
     ])->assertOk();
-    $test->postJson(route('assignments.lobby.start', $test->id))->assertOk();
+    $test->postJson(lobbyUrl($test, 'start'))->assertOk();
     lobbyAttempt($test, $test->room['studentUser'])->assertOk();
 
     return F::enc(Submission::firstOrFail()->id);
@@ -134,7 +156,7 @@ test('only real incidents count toward the violation limit', function () {
     $send = fn (string $type, array $metadata = []) => $this->actingAs($this->room['studentUser'])
         ->postJson(route('submissions.proctoring-events', $submission), ['events' => [['event_type' => $type, 'metadata' => $metadata]]])
         ->assertSuccessful();
-    $count = fn () => app(App\Services\LobbyService::class)->violations(Submission::sole());
+    $count = fn () => app(LobbyService::class)->violations(Submission::sole());
 
     // Fullscreen lost while the exam was opening.
     $send('fullscreen_exited', ['source' => 'monitoring_attached']);
@@ -166,11 +188,11 @@ test('the violation limit locks the attempt until the teacher unlocks it', funct
     $this->postJson(route('assignments.submit.store', $this->id), ['answers' => []])->assertStatus(422);
 
     $participant = $this->actingAs($this->room['faculty'])
-        ->getJson(route('assignments.lobby.show', $this->id))
+        ->getJson(lobbyUrl($this, 'show'))
         ->assertJsonPath('data.participants.0.violations', 2)
         ->json('data.participants.0.id');
-    $this->postJson(route('assignments.lobby.warn', [$this->id, $participant]), ['message' => 'Stay here.'])->assertOk();
-    $this->postJson(route('assignments.lobby.unlock', [$this->id, $participant]))
+    $this->postJson(lobbyUrl($this, 'warn', $participant), ['message' => 'Stay here.'])->assertOk();
+    $this->postJson(lobbyUrl($this, 'unlock', $participant))
         ->assertOk()->assertJsonPath('data.participants.0.locked', false);
 
     $warning = $this->actingAs($this->room['studentUser'])
@@ -186,7 +208,7 @@ test('the violation limit can submit the attempt automatically', function () {
     leaveTab($this, $submission);
     expect(Submission::first()->finalized_at)->toBeNull();
     $this->postJson(route('assignments.lobby.ping', $this->id))
-        ->assertJsonPath('data.warnings.0.body', App\Services\LobbyService::LAST_WARNING);
+        ->assertJsonPath('data.warnings.0.body', LobbyService::LAST_WARNING);
     leaveTab($this, $submission);
     expect(Submission::first()->finalized_at)->not->toBeNull();
 
@@ -201,7 +223,7 @@ test('the violation limit can submit the attempt automatically', function () {
 test('saving answers keeps a student online when pings are lost', function () {
     monitoredLobby($this, 'warn');
     $online = fn () => $this->actingAs($this->room['faculty'])
-        ->getJson(route('assignments.lobby.show', $this->id))->json('data.participants.0.online');
+        ->getJson(lobbyUrl($this, 'show'))->json('data.participants.0.online');
 
     $this->travel(2)->minutes();
     expect($online())->toBeFalse();
@@ -213,24 +235,27 @@ test('saving answers keeps a student online when pings are lost', function () {
 
 test('another teacher cannot act on a participant', function () {
     lobbyOpen($this)->assertOk();
-    $this->actingAs($this->room['studentUser'])->postJson(route('assignments.lobby.ping', $this->id))->assertOk();
+    lobbyJoin($this, $this->room['studentUser'])->assertOk();
     $participant = F::enc(SessionParticipant::firstOrFail()->id);
 
     $other = F::classroom('PX');
     $this->actingAs($other['faculty'])
-        ->postJson(route('assignments.lobby.warn', [$this->id, $participant]), ['message' => 'x'])
+        ->postJson(lobbyUrl($this, 'warn', $participant), ['message' => 'x'])
         ->assertForbidden();
 
     // Nor through an assessment of their own.
     $theirs = F::legacyMcq($other['section']);
     $this->postJson(route('assignments.lobby.store', F::enc($theirs->id)), ['duration_minutes' => 5])->assertOk();
-    $this->postJson(route('assignments.lobby.warn', [F::enc($theirs->id), $participant]), ['message' => 'x'])
-        ->assertNotFound();
+    $lobbies = AssessmentSession::orderBy('id')->get()->map(fn ($lobby) => F::enc($lobby->id));
+    foreach ($lobbies as $lobby) {
+        $this->postJson(route('assignments.lobby.warn', [F::enc($theirs->id), $lobby, $participant]), ['message' => 'x'])
+            ->assertNotFound();
+    }
 });
 
 test('the leaderboard appears after release and speed only breaks ties', function () {
     lobbyOpen($this)->assertOk();
-    $this->postJson(route('assignments.lobby.start', $this->id))->assertOk();
+    $this->postJson(lobbyUrl($this, 'start'))->assertOk();
 
     $quick = F::enrollAnotherStudent($this->room['section'], 'quick');
     $slow = F::enrollAnotherStudent($this->room['section'], 'slow');
@@ -249,10 +274,10 @@ test('the leaderboard appears after release and speed only breaks ties', functio
     $this->get(route('submissions.show', $mine))->assertInertia(fn ($page) => $page->has('leaderboard', 0));
 
     // The teacher sees it before release, with real names.
-    $this->actingAs($this->room['faculty'])->getJson(route('assignments.lobby.show', $this->id))
-        ->assertJsonCount(3, 'data.leaderboard')
-        ->assertJsonPath('data.leaderboard.0.name', 'Other Student quick')
-        ->assertJsonPath('data.leaderboard.2.score', 0);
+    $this->actingAs($this->room['faculty'])->getJson(route('assignments.lobby.data', $this->id))
+        ->assertJsonCount(3, 'summary.leaderboard')
+        ->assertJsonPath('summary.leaderboard.0.name', 'Other Student quick')
+        ->assertJsonPath('summary.leaderboard.2.score', 0);
 
     Grade::query()->update(['is_released' => true]);
 
@@ -275,11 +300,13 @@ test('released results earn badges and add up in the section standings', functio
         $id = F::enc($quiz->id);
         $this->actingAs($this->room['faculty'])
             ->postJson(route('assignments.lobby.store', $id), ['duration_minutes' => 20])->assertOk();
-        $this->postJson(route('assignments.lobby.start', $id))->assertOk();
+        $lobby = AssessmentSession::where('assignment_id', $quiz->id)->sole();
+        $this->postJson(route('assignments.lobby.start', [$id, F::enc($lobby->id)]))->assertOk();
 
         foreach ([[$this->room['studentUser'], 2], [$other['user'], 1]] as [$user, $correct]) {
             $this->travel(1)->minutes();
-            $this->actingAs($user)->postJson(route('assignments.start', $id), ['terms_accepted' => true])->assertOk();
+            $this->actingAs($user)->postJson(route('assignments.lobby.enter', $id), ['code' => $lobby->code])->assertOk();
+            $this->postJson(route('assignments.start', $id), ['terms_accepted' => true])->assertOk();
             $this->postJson(route('assignments.submit.store', $id), $answers($quiz, $correct))->assertOk();
         }
     }
@@ -306,59 +333,19 @@ test('released results earn badges and add up in the section standings', functio
 
 test('the teacher can end a running session early', function () {
     lobbyOpen($this)->assertOk();
-    $this->postJson(route('assignments.lobby.end', $this->id))->assertStatus(422);
-    $this->postJson(route('assignments.lobby.start', $this->id))->assertOk();
+    $this->postJson(lobbyUrl($this, 'end'))->assertStatus(422);
+    $this->postJson(lobbyUrl($this, 'start'))->assertOk();
     lobbyAttempt($this, $this->room['studentUser'])->assertOk();
 
     $other = F::classroom('EN');
-    $this->actingAs($other['faculty'])->postJson(route('assignments.lobby.end', $this->id))->assertForbidden();
+    $this->actingAs($other['faculty'])->postJson(lobbyUrl($this, 'end'))->assertForbidden();
 
-    $this->actingAs($this->room['faculty'])->postJson(route('assignments.lobby.end', $this->id))
+    $this->actingAs($this->room['faculty'])->postJson(lobbyUrl($this, 'end'))
         ->assertOk()->assertJsonPath('data.session.state', 'ended');
     expect(Submission::first()->finalized_at)->not->toBeNull();
 
     $late = F::enrollAnotherStudent($this->room['section'], 'after');
     lobbyAttempt($this, $late['user'])->assertStatus(422);
-});
-
-test('a make-up session admits only students who never started', function () {
-    lobbyOpen($this, 5)->assertOk();
-    $this->postJson(route('assignments.lobby.start', $this->id))->assertOk();
-    $this->postJson(route('assignments.lobby.makeup', $this->id))->assertStatus(422);
-
-    lobbyAttempt($this, $this->room['studentUser'])->assertOk();
-    $this->postJson(route('assignments.submit.store', $this->id), ['answers' => $this->quiz->questions->mapWithKeys(
-        fn ($question) => [F::enc($question->id) => F::enc($question->choices->first()->id)]
-    )->all()])->assertOk();
-    $first = Submission::firstOrFail();
-
-    $this->travel(1)->hours();
-    $this->actingAs($this->room['faculty'])
-        ->postJson(route('assignments.lobby.makeup', $this->id))->assertStatus(422);
-
-    $late = F::enrollAnotherStudent($this->room['section'], 'makeup');
-    $other = F::classroom('MK');
-    $this->actingAs($other['faculty'])->postJson(route('assignments.lobby.makeup', $this->id))->assertForbidden();
-
-    $this->actingAs($this->room['faculty'])->postJson(route('assignments.lobby.makeup', $this->id))
-        ->assertOk()->assertJsonPath('data.session.state', 'running')->assertJsonPath('data.session.makeup', true);
-
-    lobbyAttempt($this, $late['user'])->assertOk();
-    $this->travel(1)->minutes();
-    $this->postJson(route('assignments.submit.store', $this->id), ['answers' => $this->quiz->questions->mapWithKeys(
-        fn ($question) => [F::enc($question->id) => F::enc($question->choices->first()->id)]
-    )->all()])->assertOk();
-
-    // The first round's attempt is closed and unchanged.
-    $this->actingAs($this->room['studentUser'])
-        ->postJson(route('assignments.submit.store', $this->id), ['answers' => []])->assertStatus(422);
-    expect($first->fresh()->expires_at->toIso8601String())->toBe($first->expires_at->toIso8601String());
-
-    // Speed is counted from the make-up start, not the original one.
-    $rows = collect($this->actingAs($this->room['faculty'])
-        ->getJson(route('assignments.lobby.show', $this->id))->json('data.leaderboard'));
-    expect($rows->firstWhere('makeup', true)['seconds'])->toBe(60)
-        ->and($rows->where('makeup', false))->toHaveCount(1);
 });
 
 test('a timed heartbeat is acknowledged without being stored', function () {
@@ -378,7 +365,7 @@ test('a timed heartbeat is acknowledged without being stored', function () {
 
 test('ending a session submits every open attempt as of the end time', function () {
     lobbyOpen($this)->assertOk();
-    $this->postJson(route('assignments.lobby.start', $this->id))->assertOk();
+    $this->postJson(lobbyUrl($this, 'start'))->assertOk();
     $late = F::enrollAnotherStudent($this->room['section'], 'end');
     lobbyAttempt($this, $this->room['studentUser'])->assertOk();
     lobbyAttempt($this, $late['user'])->assertOk();
@@ -386,7 +373,7 @@ test('ending a session submits every open attempt as of the end time', function 
     $this->freezeSecond();
 
     $this->actingAs($this->room['faculty'])
-        ->postJson(route('assignments.lobby.end', $this->id))->assertOk();
+        ->postJson(lobbyUrl($this, 'end'))->assertOk();
 
     $attempts = Submission::all();
     expect($attempts)->toHaveCount(2)

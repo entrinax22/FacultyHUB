@@ -17,7 +17,6 @@ type Player = { nickname: string; avatar: string; you?: boolean };
 const props = defineProps<{
     assignment: { id: string; title: string; section: string };
     avatars: string[];
-    requiresLobby?: boolean;
 }>();
 
 const players = ref<Player[]>([]);
@@ -28,23 +27,27 @@ let leaving = false;
 // False while there is no lobby this student can wait in.
 const joined = ref(false);
 
-type WaitReason = 'closed' | 'waiting' | 'ended' | 'excluded';
+type WaitReason = 'closed' | 'code' | 'waiting' | 'ended';
 
 const MESSAGES: Record<WaitReason, string> = {
-    closed: 'Waiting for your teacher to open the lobby',
+    closed: 'Waiting for your teacher to open a lobby',
+    code: 'Enter the code your teacher gives you',
     waiting: 'Waiting for your teacher to start',
-    ended: 'This session has ended. Ask your teacher for a make-up session, then wait here.',
-    excluded:
-        'A make-up session is running for selected students only. Ask your teacher if you should be in it.',
+    ended: 'Your lobby has ended. Ask your teacher for the code of another one.',
 };
 const reason = ref<WaitReason>('closed');
+const code = ref('');
+const entering = ref(false);
+let latest = 0;
 
 useFocusMode(ref(true));
 
-usePolling(async () => {
+async function refresh() {
     if (leaving) {
         return;
     }
+
+    const request = ++latest;
 
     const response = await axios.post(
         `/assignments/${props.assignment.id}/lobby/ping`,
@@ -53,16 +56,13 @@ usePolling(async () => {
     );
     const data = response.data?.data;
 
-    if (!data && props.requiresLobby) {
-        reason.value = 'closed';
-        joined.value = false;
-        players.value = [];
-
+    // A check sent before the code was entered must not undo it.
+    if (!data || request !== latest || leaving) {
         return;
     }
 
     // Started for this student: the assessment page takes over from here.
-    if (!data?.wait_reason) {
+    if (!data.wait_reason) {
         leaving = true;
         router.visit(`/assignments/${props.assignment.id}/submit`);
 
@@ -74,13 +74,36 @@ usePolling(async () => {
     players.value = data.players;
 
     // Filled once, so polling never overwrites what is being typed.
-    if (!avatar.value) {
+    if (joined.value && !avatar.value) {
         avatar.value = data.me.avatar;
         nickname.value = data.me.nickname.startsWith('Player ')
             ? ''
             : data.me.nickname;
     }
-}, 8000);
+}
+
+usePolling(refresh, 8000);
+
+async function enter() {
+    entering.value = true;
+
+    try {
+        showApiToast(
+            await axios.post(
+                `/assignments/${props.assignment.id}/lobby/enter`,
+                { code: code.value },
+            ),
+        );
+        code.value = '';
+        // Each lobby has its own character.
+        avatar.value = '';
+        await refresh().catch(() => undefined);
+    } catch (error) {
+        showApiError(error);
+    } finally {
+        entering.value = false;
+    }
+}
 
 async function save() {
     saving.value = true;
@@ -138,6 +161,42 @@ async function save() {
                     <p class="mt-3 font-semibold" role="status">
                         {{ MESSAGES[reason] }}
                     </p>
+                    <component
+                        :is="joined ? 'details' : 'div'"
+                        class="mx-auto mt-4 w-full max-w-sm text-sm"
+                    >
+                        <summary
+                            v-if="joined"
+                            class="cursor-pointer text-muted-foreground"
+                        >
+                            Join a different lobby
+                        </summary>
+                        <form
+                            class="mt-2 flex items-end gap-2 text-left"
+                            @submit.prevent="enter"
+                        >
+                            <div class="grid flex-1 gap-1">
+                                <Label for="code">Lobby code</Label>
+                                <Input
+                                    id="code"
+                                    v-model="code"
+                                    maxlength="20"
+                                    autocomplete="off"
+                                    autocapitalize="characters"
+                                    spellcheck="false"
+                                    class="h-12 text-center font-mono text-xl tracking-[0.2em] uppercase"
+                                    required
+                                />
+                            </div>
+                            <Button
+                                type="submit"
+                                class="h-12"
+                                :disabled="entering"
+                            >
+                                Join
+                            </Button>
+                        </form>
+                    </component>
                 </div>
             </header>
 

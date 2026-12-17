@@ -1,13 +1,38 @@
 import { onBeforeUnmount, onMounted } from 'vue';
 
 export type LobbySnapshot = {
+    number: number;
     state: 'waiting' | 'running' | 'ended';
     duration_minutes: number;
     started_at: string | null;
     ends_at: string | null;
-    makeup: boolean;
     server_now: string;
 };
+
+/** What only the teacher sees. */
+export type LobbyDetails = LobbySnapshot & {
+    code: string;
+    capacity: number;
+    violation_limit: number | null;
+    violation_action: 'warn' | 'lock' | 'submit';
+};
+
+export const LOBBY_STATE: Record<LobbySnapshot['state'], string> = {
+    waiting: 'Waiting',
+    running: 'Running',
+    ended: 'Ended',
+};
+
+export function lobbyTime(value: string | null): string | null {
+    return value
+        ? new Date(value).toLocaleString([], {
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+          })
+        : null;
+}
 
 /**
  * Runs a background request now and every few seconds, give or take a fifth

@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
-/** A teacher-started lobby: everyone shares one end time. */
+/**
+ * A teacher-started lobby: everyone in it shares one end time. An assessment
+ * may have several, each joined with its own code.
+ */
 class AssessmentSession extends Model
 {
     public const WAITING = 'waiting';
@@ -14,16 +18,24 @@ class AssessmentSession extends Model
 
     public const ENDED = 'ended';
 
+    public const STATES = [self::WAITING, self::RUNNING, self::ENDED];
+
     public const ACTIONS = ['warn', 'lock', 'submit'];
 
-    protected $fillable = ['assignment_id', 'created_by', 'duration_minutes', 'started_at', 'ends_at', 'violation_limit', 'violation_action', 'makeup_started_at'];
+    /** Most students who can join one lobby. */
+    public const CAPACITY = 30;
+
+    /** No 0/O or 1/I/L: codes are read off a screen or said aloud. */
+    private const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+    protected $fillable = ['assignment_id', 'created_by', 'number', 'code', 'duration_minutes', 'started_at', 'ends_at', 'violation_limit', 'violation_action'];
 
     protected $casts = [
+        'number' => 'integer',
         'duration_minutes' => 'integer',
         'violation_limit' => 'integer',
         'started_at' => 'datetime',
         'ends_at' => 'datetime',
-        'makeup_started_at' => 'datetime',
     ];
 
     public function assignment()
@@ -36,27 +48,53 @@ class AssessmentSession extends Model
         return $this->hasMany(SessionParticipant::class);
     }
 
+    public function submissions()
+    {
+        return $this->hasMany(Submission::class);
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public static function newCode(): string
+    {
+        do {
+            $code = '';
+
+            while (strlen($code) < 6) {
+                $code .= self::CODE_LETTERS[random_int(0, strlen(self::CODE_LETTERS) - 1)];
+            }
+        } while (self::query()->where('code', $code)->exists());
+
+        return $code;
+    }
+
     public function isLocked(int $studentId): bool
     {
         return $this->participants()->where('student_id', $studentId)->whereNotNull('locked_at')->exists();
     }
 
-    /** A make-up round admits only the students the teacher picked for it. */
-    public function admits(int $studentId): bool
-    {
-        return $this->makeup_started_at === null || $this->participants()
-            ->where('student_id', $studentId)
-            ->where('makeup_started_at', $this->makeup_started_at)
-            ->exists();
-    }
-
+    /** A started lobby without an end time is an old one whose end was not recorded. */
     public function state(): string
     {
         if ($this->started_at === null) {
             return self::WAITING;
         }
 
-        return $this->ends_at->isFuture() ? self::RUNNING : self::ENDED;
+        return $this->ends_at?->isFuture() ? self::RUNNING : self::ENDED;
+    }
+
+    /** The same rule as state(), for queries. */
+    public function scopeInState(Builder $query, string $state): void
+    {
+        match ($state) {
+            self::WAITING => $query->whereNull('started_at'),
+            self::RUNNING => $query->whereNotNull('started_at')->where('ends_at', '>', now()),
+            default => $query->whereNotNull('started_at')
+                ->where(fn ($ended) => $ended->whereNull('ends_at')->orWhere('ends_at', '<=', now())),
+        };
     }
 
     /** When a session starting now would end: never after the due date. */
@@ -71,11 +109,11 @@ class AssessmentSession extends Model
     public function snapshot(): array
     {
         return [
+            'number' => $this->number,
             'state' => $this->state(),
             'duration_minutes' => $this->duration_minutes,
             'started_at' => $this->started_at?->toIso8601String(),
             'ends_at' => $this->ends_at?->toIso8601String(),
-            'makeup' => $this->makeup_started_at !== null,
             'server_now' => now()->toIso8601String(),
         ];
     }
