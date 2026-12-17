@@ -327,21 +327,6 @@ class AssignmentController extends Controller
                 ->withCount([
                     'proctoringEvents as proctoring_events_count',
 
-                    'proctoringEvents as proctoring_alerts_count' =>
-                        function ($query) {
-                            $query->whereIn('event_type', [
-                                'tab_hidden',
-                                'window_resized',
-                                'fullscreen_exited',
-                                'fullscreen_denied',
-                                'copy_detected',
-                                'paste_detected',
-                                'cut_detected',
-                                'context_menu_used',
-                                'print_screen_suspected',
-                                'camera_permission_denied',
-                            ]);
-                        },
                 ])
                 ->with([
                     'student',
@@ -1672,10 +1657,11 @@ class AssignmentController extends Controller
                 $submission->status,
 
             'finalized' => $submission->finalized_at !== null,
+            'in_progress' => $submission->isInProgress(),
             'retake_request' => $submission->retakeRequest(),
 
             'submitted_at' =>
-                $submission->submitted_at,
+                $submission->isInProgress() ? null : $submission->submitted_at,
 
             'grade' => $submission->grade
                 ? [
@@ -1746,10 +1732,11 @@ class AssignmentController extends Controller
                     ->proctoring_events_count
                     ?? 0,
 
+            // Counted the same way as on the lobby board.
             'proctoring_alerts_count' =>
-                $submission
-                    ->proctoring_alerts_count
-                    ?? 0,
+                app(\App\Services\LobbyService::class)->violations($submission),
+
+            'closed_reason' => $submission->closedReason(),
 
             'proctoring_events' =>
                 $submission

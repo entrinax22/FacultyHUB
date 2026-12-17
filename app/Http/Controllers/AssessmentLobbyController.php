@@ -249,6 +249,7 @@ class AssessmentLobbyController extends Controller
     /** Undo an accidental submission. */
     public function reopen(Request $request, string $id, string $participant, ExamAttemptService $attempts): JsonResponse
     {
+        $minutes = $request->validate(['minutes' => ['nullable', 'integer', 'min:1', 'max:600']])['minutes'] ?? null;
         $assignment = $this->assignment($id);
         $submission = $this->submission($assignment, $this->participant($assignment, $participant)->student_id);
 
@@ -256,7 +257,7 @@ class AssessmentLobbyController extends Controller
             return $this->refuse('This attempt has not been submitted.');
         }
 
-        $error = $attempts->reopen($submission, $request->user()->id);
+        $error = $attempts->reopen($submission, $request->user()->id, $minutes === null ? null : (int) $minutes);
 
         return $error ? $this->refuse($error) : $this->board($assignment, 'Attempt reopened.');
     }
@@ -276,10 +277,7 @@ class AssessmentLobbyController extends Controller
         [$assignment, $student] = $this->enrolled($request, $assignmentId);
         $assignment->load('section.subject');
 
-        $waitingToOpen = $assignment->requires_lobby && ! $assignment->lobby
-            && ! $this->submission($assignment, $student->id)?->started_at;
-
-        if (! $waitingToOpen && $assignment->lobby?->state() !== AssessmentSession::WAITING) {
+        if (! $this->lobbies->waitReason($assignment, $this->submission($assignment, $student->id), $student->id)) {
             return redirect()->route('assignments.submit', $assignmentId);
         }
 
@@ -306,6 +304,7 @@ class AssessmentLobbyController extends Controller
         }
 
         $me = $this->lobbies->join($session, $student->id);
+        $submission = $this->submission($assignment, $student->id);
         if (! empty($validated['seen'])) {
             $me->messages()->whereKey($validated['seen'])->update(['read_at' => now()]);
         }
@@ -323,7 +322,9 @@ class AssessmentLobbyController extends Controller
                     : [],
                 'locked' => $me->locked_at !== null,
                 'warnings' => $me->messages()->whereNull('read_at')->get(['id', 'body'])->toArray(),
-                'finalized' => $this->submission($assignment, $student->id)?->finalized_at !== null,
+                'finalized' => $submission?->finalized_at !== null,
+                // Null once the assessment page can take over.
+                'wait_reason' => $this->lobbies->waitReason($assignment, $submission, $student->id),
             ],
         ]);
     }

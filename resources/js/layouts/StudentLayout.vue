@@ -9,6 +9,7 @@ import {
 import { computed } from 'vue';
 
 import AppLogo from '@/components/AppLogo.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import {
     DropdownMenu,
@@ -186,5 +187,6 @@ const inBrowse = computed(() =>
         </main>
 
         <Toaster />
+        <ConfirmDialog />
     </div>
 </template>

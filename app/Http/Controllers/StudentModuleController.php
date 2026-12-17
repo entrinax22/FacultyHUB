@@ -51,7 +51,9 @@ class StudentModuleController extends Controller
         |--------------------------------------------------------------------------
         */
 
+        // A running exam stays on the list until it is submitted.
         $submittedIds = $student->submissions()
+            ->where(fn ($query) => $query->whereNull('started_at')->orWhereNotNull('finalized_at'))
             ->pluck('assignment_id');
 
         $upcoming = Assignment::whereIn('section_id', $sectionIds)

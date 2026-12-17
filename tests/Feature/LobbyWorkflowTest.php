@@ -65,6 +65,32 @@ test('a make-up session admits only the students the teacher picks', function ()
         ->assertOk();
 });
 
+test('a student who cannot start waits in the lobby until a make-up admits them', function () {
+    $student = fn () => $this->actingAs($this->room['studentUser']);
+    $inLobby = function (string $reason) use ($student) {
+        $student()->get(route('assignments.submit', $this->id))
+            ->assertRedirect(route('assignments.lobby.join', $this->id));
+        $this->get(route('assignments.lobby.join', $this->id))->assertOk();
+        $this->postJson(route('assignments.lobby.ping', $this->id))->assertJsonPath('data.wait_reason', $reason);
+        start($this)->assertStatus(422)->assertJsonPath('data.lobby', true);
+    };
+    $other = F::enrollAnotherStudent($this->room['section'], 'WF3');
+
+    teacher($this, 'store', ['duration_minutes' => 30])->assertOk();
+    $inLobby('waiting');
+    teacher($this, 'start')->assertOk();
+    teacher($this, 'end')->assertOk();
+    $inLobby('ended');
+    teacher($this, 'makeup', ['students' => [F::enc($other['student']->id)]])->assertOk();
+    $inLobby('excluded');
+    teacher($this, 'end')->assertOk();
+    teacher($this, 'makeup', ['students' => [F::enc($this->room['student']->id)]])->assertOk();
+
+    $student()->postJson(route('assignments.lobby.ping', $this->id))->assertJsonPath('data.wait_reason', null);
+    $this->get(route('assignments.submit', $this->id))->assertOk();
+    start($this)->assertOk();
+});
+
 test('a "time is up" submit is refused while the server still has time', function () {
     openAndStart($this);
     start($this)->assertOk();
@@ -162,4 +188,22 @@ test('lobby answers are checked automatically and the teacher can change any sco
     // Blank goes back to the system's score.
     $grade(null);
     expect($score(1))->toBe(0.0)->and((float) $submission->grade()->sole()->raw_score)->toBe(9.0);
+});
+
+test('monitoring events are limited in size and number', function () {
+    $this->quiz->update(['proctoring_enabled' => true]);
+    openAndStart($this);
+    start($this)->assertOk();
+    $url = route('submissions.proctoring-events', F::enc(Submission::sole()->id));
+    $send = fn (string $source) => $this->postJson($url, ['events' => [
+        ['event_type' => 'tab_visible', 'metadata' => ['source' => $source]],
+    ]]);
+
+    $send(str_repeat('x', 1001))->assertStatus(422);
+
+    foreach (range(1, 59) as $ignored) {
+        $send('window_focus')->assertCreated();
+    }
+
+    $send('window_focus')->assertStatus(429);
 });

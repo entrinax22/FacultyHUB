@@ -50,6 +50,15 @@ return Application::configure(basePath: dirname(__DIR__))
             $status = $response->getStatusCode();
 
             if ($status === 419) {
+                // A redirect would reach background requests as a success, so
+                // answers would look saved when they were not.
+                if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Your session expired. Reload the page and sign in again.',
+                    ], 419);
+                }
+
                 return back()->with('error', 'The page expired. Please try again.');
             }
 

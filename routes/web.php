@@ -324,7 +324,7 @@ Route::middleware(['auth', 'verified', 'role:student'])->group(function () {
     Route::post('assignments/{assignmentId}/start', [SubmissionController::class, 'startExam'])->name('assignments.start');
     Route::post('assignments/{assignmentId}/draft', [SubmissionController::class, 'saveDraft'])->middleware('throttle:120,1')->name('assignments.draft');
     Route::post('assignments/{assignmentId}/submit', [SubmissionController::class, 'store'])->middleware('throttle:ai')->name('assignments.submit.store');
-    Route::post('submissions/{id}/proctoring-events', [SubmissionController::class, 'recordProctoringEvent'])->name('submissions.proctoring-events');
+    Route::post('submissions/{id}/proctoring-events', [SubmissionController::class, 'recordProctoringEvent'])->middleware('throttle:60,1,proctoring')->name('submissions.proctoring-events');
     Route::post('submissions/{id}/retake-request', [SubmissionController::class, 'requestRetake'])->middleware('throttle:10,1,retake')->name('submissions.retake-request');
     Route::get('submissions/{id}', [SubmissionController::class, 'show'])->name('submissions.show');
 });

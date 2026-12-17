@@ -25,8 +25,19 @@ const nickname = ref('');
 const avatar = ref('');
 const saving = ref(false);
 let leaving = false;
-// False until the teacher opens a required lobby.
+// False while there is no lobby this student can wait in.
 const joined = ref(false);
+
+type WaitReason = 'closed' | 'waiting' | 'ended' | 'excluded';
+
+const MESSAGES: Record<WaitReason, string> = {
+    closed: 'Waiting for your teacher to open the lobby',
+    waiting: 'Waiting for your teacher to start',
+    ended: 'This session has ended. Ask your teacher for a make-up session, then wait here.',
+    excluded:
+        'A make-up session is running for selected students only. Ask your teacher if you should be in it.',
+};
+const reason = ref<WaitReason>('closed');
 
 useFocusMode(ref(true));
 
@@ -37,25 +48,29 @@ usePolling(async () => {
 
     const response = await axios.post(
         `/assignments/${props.assignment.id}/lobby/ping`,
+        {},
+        { timeout: 10000 },
     );
     const data = response.data?.data;
 
     if (!data && props.requiresLobby) {
+        reason.value = 'closed';
         joined.value = false;
         players.value = [];
 
         return;
     }
 
-    // Started (or closed): the assessment page takes over from here.
-    if (!data || data.state !== 'waiting') {
+    // Started for this student: the assessment page takes over from here.
+    if (!data?.wait_reason) {
         leaving = true;
         router.visit(`/assignments/${props.assignment.id}/submit`);
 
         return;
     }
 
-    joined.value = true;
+    reason.value = data.wait_reason;
+    joined.value = reason.value === 'waiting';
     players.value = data.players;
 
     // Filled once, so polling never overwrites what is being typed.
@@ -105,6 +120,7 @@ async function save() {
 
             <header class="flex flex-col items-center text-center">
                 <p
+                    v-if="joined"
                     class="relative z-10 -mb-3 rounded-full bg-background px-4 py-1 text-sm font-bold text-primary tabular-nums"
                     role="status"
                 >
@@ -119,12 +135,8 @@ async function save() {
                     <p class="mt-2 text-sm text-muted-foreground">
                         {{ assignment.section }}
                     </p>
-                    <p class="mt-3 font-semibold">
-                        {{
-                            joined
-                                ? 'Waiting for your teacher to start'
-                                : 'Waiting for your teacher to open the lobby'
-                        }}
+                    <p class="mt-3 font-semibold" role="status">
+                        {{ MESSAGES[reason] }}
                     </p>
                 </div>
             </header>

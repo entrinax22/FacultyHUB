@@ -40,6 +40,7 @@ import {
     submissionStatus,
 } from '@/lib/assignmentDisplay';
 import { toggleEligibleSelection } from '@/lib/bulkSelection';
+import { closedReasonText } from '@/lib/closedReason';
 import { showApiError, showApiToast, showApiWarning } from '@/lib/flashToast';
 import { sanitizeRichText } from '@/lib/richText';
 
@@ -151,7 +152,9 @@ type Student = {
 type Submission = {
     id: string;
     status: string;
-    submitted_at: string;
+    /** Started, not submitted yet. */
+    in_progress: boolean;
+    submitted_at: string | null;
 
     student: Student;
 
@@ -160,6 +163,7 @@ type Submission = {
     ai_feedback: AiFeedback | null;
 
     retake_request: string | null;
+    closed_reason: string | null;
 
     proctoring_events: ProctoringEvent[];
 
@@ -571,14 +575,24 @@ async function releaseAll() {
 |--------------------------------------------------------------------------
 */
 
+function rowStatus(row: Submission) {
+    return row.in_progress
+        ? { label: 'In progress', tone: 'warning' as const }
+        : submissionStatus(row.status);
+}
+
+/** Minutes to give back by student; empty means the time that was left. */
+const retakeMinutes = ref<Record<string, number | string>>({});
+
 async function answerRetake(row: Submission, approve: boolean) {
     const name = `${row.student.first_name} ${row.student.last_name}`;
+    const minutes = retakeMinutes.value[row.student.id] || null;
 
     if (
         !(await confirmAction({
             title: approve ? 'Approve the retake?' : 'Decline this request?',
             message: approve
-                ? `${name} keeps their answers and, on a timed exam, gets back the time they had left (at least 5 minutes). The score is removed until they submit again.`
+                ? `${name} keeps their answers and, on a timed exam, gets ${minutes ? `${minutes} minute(s)` : 'back the time they had left (at least 5 minutes)'}, counted from when they return. The score is removed until they submit again.`
                 : `${name} cannot ask again for this attempt.`,
             confirmText: approve ? 'Approve' : 'Decline',
             initialFocus: 'cancel',
@@ -591,8 +605,10 @@ async function answerRetake(row: Submission, approve: boolean) {
         showApiToast(
             await axios.post(
                 `/submissions/${row.id}/${approve ? 'reopen' : 'retake-decline'}`,
+                approve ? { minutes } : {},
             ),
         );
+        delete retakeMinutes.value[row.student.id];
         await loadSubmissions(pagination.value?.current_page ?? 1);
     } catch (error) {
         showApiError(error);
@@ -633,6 +649,7 @@ function eventLabel(eventType: string): string {
                 retake_requested: 'Retake requested',
                 retake_declined: 'Retake declined',
                 attempt_reopened: 'Attempt reopened by teacher',
+                attempt_resumed: 'Student returned to the reopened attempt',
             } as Record<string, string>
         )[eventType] ?? eventType
     );
@@ -1329,21 +1346,23 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
 
                     <template #cell-submitted_at="{ row }">
                         <span class="text-xs text-muted-foreground">
-                            {{ formatDateTime(row.submitted_at) }}
+                            {{
+                                row.in_progress
+                                    ? 'Not submitted'
+                                    : formatDateTime(row.submitted_at)
+                            }}
                         </span>
                     </template>
 
                     <template #cell-status="{ row }">
                         <div class="flex justify-center">
-                            <StatusPill
-                                :tone="submissionStatus(row.status).tone"
-                            >
+                            <StatusPill :tone="rowStatus(row).tone">
                                 <Loader2
                                     v-if="row.status === 'grading'"
                                     class="animate-spin"
                                     aria-hidden="true"
                                 />
-                                {{ submissionStatus(row.status).label }}
+                                {{ rowStatus(row).label }}
                             </StatusPill>
                         </div>
                     </template>
@@ -1378,7 +1397,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                     <template #cell-proctoring_alerts="{ row }">
                         <div class="text-center">
                             <Button
-                                v-if="row.proctoring_alerts_count > 0"
+                                v-if="row.proctoring_events.length > 0"
                                 variant="outline"
                                 size="sm"
                                 class="text-amber-700 dark:text-amber-300"
@@ -1386,7 +1405,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                 @click="toggleAlerts(row.id)"
                             >
                                 {{ row.proctoring_alerts_count }}
-                                alert{{
+                                violation{{
                                     row.proctoring_alerts_count === 1 ? '' : 's'
                                 }}
                             </Button>
@@ -1399,6 +1418,17 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                     <template #cell-actions="{ row }">
                         <div class="flex flex-wrap justify-end gap-1">
                             <template v-if="row.retake_request !== null">
+                                <Input
+                                    v-if="assignment.duration_minutes"
+                                    v-model="retakeMinutes[row.student.id]"
+                                    type="number"
+                                    min="1"
+                                    max="600"
+                                    placeholder="Minutes"
+                                    title="Minutes to give. Leave empty for the time they had left."
+                                    aria-label="Minutes to give"
+                                    class="h-8 w-24"
+                                />
                                 <Button
                                     type="button"
                                     size="sm"
@@ -1484,17 +1514,13 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                 <div
                                     class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
                                 >
-                                    <StatusPill
-                                        :tone="
-                                            submissionStatus(row.status).tone
-                                        "
-                                    >
+                                    <StatusPill :tone="rowStatus(row).tone">
                                         <Loader2
                                             v-if="row.status === 'grading'"
                                             class="animate-spin"
                                             aria-hidden="true"
                                         />
-                                        {{ submissionStatus(row.status).label }}
+                                        {{ rowStatus(row).label }}
                                     </StatusPill>
                                     <span class="font-mono">{{
                                         row.student.student_no
@@ -1502,7 +1528,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                     <button
                                         v-if="
                                             isMonitored &&
-                                            row.proctoring_alerts_count > 0
+                                            row.proctoring_events.length > 0
                                         "
                                         type="button"
                                         class="font-medium text-amber-700 underline underline-offset-2 dark:text-amber-300"
@@ -1512,7 +1538,7 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                         @click="toggleAlerts(row.id)"
                                     >
                                         {{ row.proctoring_alerts_count }}
-                                        alert{{
+                                        violation{{
                                             row.proctoring_alerts_count === 1
                                                 ? ''
                                                 : 's'
@@ -1520,8 +1546,17 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                     </button>
                                 </div>
                                 <p class="text-xs text-muted-foreground">
-                                    Submitted
-                                    {{ formatDateTime(row.submitted_at) }}
+                                    {{
+                                        row.in_progress
+                                            ? 'Not submitted'
+                                            : `Submitted ${formatDateTime(row.submitted_at)}`
+                                    }}
+                                </p>
+                                <p
+                                    v-if="closedReasonText(row.closed_reason)"
+                                    class="text-xs font-medium text-amber-700 dark:text-amber-300"
+                                >
+                                    {{ closedReasonText(row.closed_reason) }}
                                 </p>
                                 <div
                                     v-if="row.retake_request !== null"
@@ -1533,7 +1568,20 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                         >
                                         {{ row.retake_request }}
                                     </p>
-                                    <div class="flex gap-2">
+                                    <div class="flex flex-wrap gap-2">
+                                        <Input
+                                            v-if="assignment.duration_minutes"
+                                            v-model="
+                                                retakeMinutes[row.student.id]
+                                            "
+                                            type="number"
+                                            min="1"
+                                            max="600"
+                                            placeholder="Minutes"
+                                            title="Minutes to give. Leave empty for the time they had left."
+                                            aria-label="Minutes to give"
+                                            class="h-8 w-24"
+                                        />
                                         <Button
                                             type="button"
                                             size="sm"
@@ -1573,7 +1621,20 @@ onBeforeUnmount(() => instructionsResizeObserver?.disconnect());
                                         {{ sub.student.first_name }}
                                     </p>
                                     <p class="text-xs text-muted-foreground">
-                                        Latest recorded events for this student.
+                                        Every recorded event. Violations are tab
+                                        switches, leaving fullscreen, and copy,
+                                        cut or paste; events seconds apart count
+                                        once, the same as in the lobby.
+                                    </p>
+                                    <p
+                                        v-if="
+                                            closedReasonText(sub.closed_reason)
+                                        "
+                                        class="mt-1 text-sm font-medium"
+                                    >
+                                        {{
+                                            closedReasonText(sub.closed_reason)
+                                        }}
                                     </p>
                                 </div>
                                 <Button

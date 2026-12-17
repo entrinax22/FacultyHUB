@@ -81,6 +81,14 @@ class Submission extends Model
         return $event?->event_type === 'auto_submitted' ? ($event->metadata['reason'] ?? null) : null;
     }
 
+    /** Seconds a reopened attempt gets once the student returns; null after that. */
+    public function reopenedSeconds(): ?int
+    {
+        $event = $this->latestEvent(['attempt_reopened', 'attempt_resumed']);
+
+        return $event?->event_type === 'attempt_reopened' ? ($event->metadata['seconds_left'] ?? null) : null;
+    }
+
     private function latestEvent(array $types): ?ProctoringEvent
     {
         return $this->relationLoaded('proctoringEvents')
@@ -101,6 +109,15 @@ class Submission extends Model
     public function isApproved(): bool
     {
         return $this->status === 'approved';
+    }
+
+    /**
+     * Started but not submitted. submitted_at cannot tell: the database fills
+     * it in when the attempt starts.
+     */
+    public function isInProgress(): bool
+    {
+        return $this->started_at !== null && $this->finalized_at === null && ! $this->isGraded();
     }
 
     public function isFinalized(): bool

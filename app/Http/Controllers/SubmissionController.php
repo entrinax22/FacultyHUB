@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Concerns\ResolvesStudent;
-use App\Models\AssessmentSession;
 use App\Models\Assignment;
 use App\Models\Enrollment;
 use App\Models\Grade;
@@ -27,6 +26,9 @@ use Inertia\Response;
 class SubmissionController extends Controller
 {
     use ResolvesStudent;
+
+    /** The exam page sends well under 300 bytes of details per event. */
+    private const MAX_EVENT_METADATA_BYTES = 1000;
 
     /*
     |--------------------------------------------------------------------------
@@ -56,10 +58,8 @@ class SubmissionController extends Controller
             ->where('student_id', $student->id)
             ->first();
 
-        // Until the teacher presses Start, students belong in the lobby.
-        if (! $existing?->started_at && ($assignment->lobby
-            ? $assignment->lobby->state() === AssessmentSession::WAITING
-            : $assignment->requires_lobby)) {
+        // Students who cannot start yet wait in the lobby, not at the terms.
+        if (app(LobbyService::class)->waitReason($assignment, $existing, $student->id)) {
             return redirect()->route('assignments.lobby.join', $assignmentId);
         }
 
@@ -67,6 +67,7 @@ class SubmissionController extends Controller
         // submitted from its last saved draft before the page is shown.
         if ($existing) {
             app(ExamAttemptService::class)->finalizeIfExpired($existing);
+            app(ExamAttemptService::class)->resumeReopened($existing);
         }
 
         $assignment->load([
@@ -133,10 +134,6 @@ class SubmissionController extends Controller
                                 ?? $assignment->duration_minutes,
 
                         'lobby' => $assignment->lobby?->snapshot(),
-
-                        'lobby_excluded' => ! $existing?->started_at
-                            && $assignment->lobby?->state() === AssessmentSession::RUNNING
-                            && ! $assignment->lobby->admits($student->id),
 
                         'started_at' =>
                             $existing?->started_at
@@ -239,18 +236,8 @@ class SubmissionController extends Controller
                         return [null, false, 'past_due'];
                     }
 
-                    $lobbyState = $locked->lobby?->state();
-
-                    if (! $existing?->started_at && $lobbyState && $lobbyState !== AssessmentSession::RUNNING) {
-                        return [null, false, 'lobby_'.$lobbyState];
-                    }
-
-                    if (! $existing?->started_at && ! $lobbyState && $locked->requires_lobby) {
-                        return [null, false, 'lobby_closed'];
-                    }
-
-                    if (! $existing?->started_at && $lobbyState && ! $locked->lobby->admits($student->id)) {
-                        return [null, false, 'lobby_excluded'];
+                    if ($reason = app(LobbyService::class)->waitReason($locked, $existing, $student->id)) {
+                        return [null, false, 'lobby_'.$reason];
                     }
 
                     $submission = $existing ?? Submission::create([
@@ -301,6 +288,8 @@ class SubmissionController extends Controller
                         'lobby_excluded' => 'You are not on the list for this make-up session.',
                         default => 'This assessment session has ended.',
                     },
+                    // Tells the page to go back to the lobby.
+                    'data' => ['lobby' => true],
                 ], 422);
             }
 
@@ -341,6 +330,7 @@ class SubmissionController extends Controller
                     ]);
             }
 
+            $attempts->resumeReopened($submission);
             $submission->refresh();
 
             // Questions are intentionally withheld before consent. Return
@@ -388,6 +378,9 @@ class SubmissionController extends Controller
 
                     'server_now' =>
                         now()->toIso8601String(),
+
+                    // The page may have been opened before the lobby was.
+                    'lobby' => $assignment->lobby?->snapshot(),
                 ],
             ]);
 
@@ -525,6 +518,16 @@ class SubmissionController extends Controller
                 'This exam attempt is not active.'
             );
 
+            $metadataRules = [
+                'nullable',
+                'array',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (strlen((string) json_encode($value)) > self::MAX_EVENT_METADATA_BYTES) {
+                        $fail('The event details are too large.');
+                    }
+                },
+            ];
+
             $validated = $request->validate([
                 'events' => [
                     'nullable',
@@ -537,20 +540,14 @@ class SubmissionController extends Controller
                     'in:heartbeat,tab_hidden,tab_visible,window_resized,fullscreen_entered,fullscreen_exited,fullscreen_denied,fullscreen_recovered,copy_detected,paste_detected,cut_detected,context_menu_used,print_screen_suspected,camera_permission_denied',
                 ],
 
-                'events.*.metadata' => [
-                    'nullable',
-                    'array',
-                ],
+                'events.*.metadata' => $metadataRules,
 
                 'event_type' => [
                     'nullable',
                     'in:heartbeat,tab_hidden,tab_visible,window_resized,fullscreen_entered,fullscreen_exited,fullscreen_denied,fullscreen_recovered,copy_detected,paste_detected,cut_detected,context_menu_used,print_screen_suspected,camera_permission_denied',
                 ],
 
-                'metadata' => [
-                    'nullable',
-                    'array',
-                ],
+                'metadata' => $metadataRules,
             ]);
 
             $events = $validated['events'] ?? [
@@ -603,12 +600,22 @@ class SubmissionController extends Controller
                     return false;
                 }
 
-                $locked->proctoringEvents()->createMany($events);
+                // The page sends events again when a reply is lost.
+                $eventId = fn (array $event) => is_string($event['metadata']['event_id'] ?? null) ? $event['metadata']['event_id'] : null;
+                $ids = array_values(array_filter(array_map($eventId, $events)));
+                $known = $ids === [] ? [] : $locked->proctoringEvents()
+                    ->whereIn('metadata->event_id', $ids)
+                    ->get(['metadata'])
+                    ->map(fn ($event) => $event->metadata['event_id'])
+                    ->all();
+                $new = array_filter($events, fn (array $event) => ! in_array($eventId($event), $known, true));
 
-                return true;
+                $locked->proctoringEvents()->createMany($new);
+
+                return count($new);
             });
 
-            abort_unless($stored, 422, 'This exam attempt is not active.');
+            abort_if($stored === false, 422, 'This exam attempt is not active.');
 
             app(LobbyService::class)->enforce($submission->fresh());
 
@@ -619,7 +626,7 @@ class SubmissionController extends Controller
                     'Proctoring events recorded successfully.',
 
                 'data' => [
-                    'stored' => count($events),
+                    'stored' => $stored,
                 ],
             ], 201);
 
@@ -908,7 +915,7 @@ class SubmissionController extends Controller
     public function show(
         Request $request,
         string $id
-    ): Response {
+    ): Response|RedirectResponse {
         $student =
             $this->resolveStudent($request);
 
@@ -921,6 +928,14 @@ class SubmissionController extends Controller
         );
 
         app(ExamAttemptService::class)->finalizeIfExpired($submission);
+
+        // There is no result yet: go back to the running exam. A reopened
+        // attempt keeps its page, so the student chooses when to continue.
+        if ($submission->isInProgress()
+            && $submission->retakeStatus() !== 'reopened'
+            && $submission->assignment->is_published) {
+            return redirect()->route('assignments.submit', $this->encryptId($submission->assignment_id));
+        }
 
         $submission->load([
             'student',
@@ -1227,6 +1242,9 @@ class SubmissionController extends Controller
 
             'status' =>
                 $submission->status,
+
+            'closed_reason' =>
+                $submission->closedReason(),
         ];
     }
 
@@ -1704,10 +1722,10 @@ class SubmissionController extends Controller
             'status' =>
                 $submission->status,
 
-            'submitted_at' =>
-                $submission
-                    ->submitted_at
-                    ?->toIso8601String(),
+            // Null while the attempt is running, so the student can resume it.
+            'submitted_at' => $submission->isInProgress()
+                ? null
+                : $submission->submitted_at?->toIso8601String(),
         ];
     }
 
