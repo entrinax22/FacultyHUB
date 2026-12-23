@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -177,6 +178,8 @@ class AiSettingsController extends Controller
                 ],
             ], 200);
 
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             report($e);
 
@@ -330,6 +333,12 @@ class AiSettingsController extends Controller
                 $models[] = $validated['selected_model'];
             }
 
+            if ($provider->selected_model !== $validated['selected_model']) {
+                $provider->status = AiProviderConfig::STATUS_INACTIVE;
+                $provider->status_message = 'Model changed. Run a status check.';
+                $provider->quota_exhausted_at = null;
+            }
+
             $provider->fill([
                 'models' => $models,
                 'selected_model' =>
@@ -371,6 +380,8 @@ class AiSettingsController extends Controller
                 ],
             ], 200);
 
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             report($e);
 
@@ -410,6 +421,14 @@ class AiSettingsController extends Controller
 
                 $message =
                     "{$provider->name} disabled.";
+
+            } elseif (! $provider->isConnected()) {
+                // Enabling it would switch Gemini off and stop AI grading.
+                return response()->json([
+                    'success' => false,
+                    'message' => "{$provider->name} is not connected to the grader yet, so it cannot be enabled.",
+                    'data' => null,
+                ], 422);
 
             } else {
                 AiProviderConfig::query()
@@ -555,7 +574,7 @@ class AiSettingsController extends Controller
                 $provider->apiKeySource(),
 
             'connected' =>
-                $provider->provider === 'gemini',
+                $provider->isConnected(),
         ];
     }
 
@@ -593,7 +612,7 @@ class AiSettingsController extends Controller
             ];
         }
 
-        if ($provider->provider !== 'gemini') {
+        if (! $provider->isConnected()) {
             return [
                 'status' =>
                     AiProviderConfig::STATUS_INACTIVE,
@@ -607,10 +626,17 @@ class AiSettingsController extends Controller
         }
 
         try {
-            $response = GeminiRequest::client($apiKey, 15)
-                ->get(
-                    GeminiRequest::url('v1beta/models/'.rawurlencode($provider->selected_model))
-                );
+            // A real (tiny) generation with the grader's own thinking setting:
+            // a model can exist and still refuse the grading request.
+            $response = GeminiRequest::client($apiKey, 30)
+                ->post(GeminiRequest::url(GeminiRequest::generatePath($provider->selected_model)), [
+                    'contents' => [['parts' => [['text' => 'Reply with this JSON: {"ok": true}']]]],
+                    'generationConfig' => [
+                        'maxOutputTokens' => 256,
+                        'responseMimeType' => 'application/json',
+                        ...GeminiRequest::thinkingConfig($provider->selected_model),
+                    ],
+                ]);
 
             if ($response->successful()) {
                 return [
@@ -686,8 +712,7 @@ class AiSettingsController extends Controller
         $googleMessage = trim((string) $response->json('error.message'));
 
         $summary = match (true) {
-            in_array($reason, ['API_KEY_INVALID', 'API_KEY_EXPIRED'], true),
-            in_array($status, [401, 403], true) =>
+            GeminiRequest::rejectedKey($response) =>
                 'Gemini rejected the API key.',
             $status === 404 =>
                 'The selected model was not found.',
@@ -705,6 +730,7 @@ class AiSettingsController extends Controller
             $message .= ' Google says: '.Str::limit($googleMessage, 300);
         }
 
-        return $message;
+        // status_message is a 255-character column.
+        return Str::limit($message, 252);
     }
 }

@@ -17,7 +17,7 @@ class AIGraderService
 
         $this->enabled = $settings->enabled;
         $this->provider = $provider?->provider ?? 'gemini';
-        $this->apiKey = $provider?->resolvedApiKey() ?? config('services.gemini.key', '');
+        $this->apiKey = $provider?->resolvedApiKey() ?? (string) config('services.gemini.key');
         $this->model = $provider?->selected_model ?? config('services.gemini.model', 'gemini-3-flash-preview');
         $this->temperature = (float) $settings->temperature;
         $this->maxOutputTokens = $settings->max_output_tokens;
@@ -85,7 +85,7 @@ class AIGraderService
         $start = hrtime(true);
 
         try {
-            $response = GeminiRequest::client($this->apiKey, 60)->post(GeminiRequest::url("v1beta/models/{$this->model}:generateContent"), [
+            $response = GeminiRequest::client($this->apiKey, 60)->post(GeminiRequest::url(GeminiRequest::generatePath($this->model)), [
                 'contents' => [['parts' => [['text' => $prompt]]]],
                 'generationConfig' => ['temperature' => $this->temperature, 'maxOutputTokens' => $this->maxOutputTokens],
             ]);
@@ -649,7 +649,7 @@ PROMPT;
         try {
             // The key goes in the header Google requires (new AI Studio "auth"
             // keys are rejected in the URL), which also keeps it out of logs.
-            $url = GeminiRequest::url("v1beta/models/{$this->model}:generateContent");
+            $url = GeminiRequest::url(GeminiRequest::generatePath($this->model));
 
             // Gemini answers 503 during short demand spikes. Grading has its
             // own backoff, so only imports retry here.
@@ -670,7 +670,7 @@ PROMPT;
                         'temperature' => $this->temperature,
                         'maxOutputTokens' => $maxOutputTokens ?? $this->maxOutputTokens,
                         'responseMimeType' => 'application/json',
-                        'thinkingConfig' => ['thinkingBudget' => 0],
+                        ...GeminiRequest::thinkingConfig($this->model),
                     ],
                 ])->throw()->json();
 
@@ -692,9 +692,10 @@ PROMPT;
             Log::warning('AIGraderService request failed.', ['status' => $status]);
 
             if (! $includeErrorCode) {
-                return ['error' => match ($status) {
-                    400, 401, 403 => 'Gemini rejected the API key. Replace the saved key in AI Settings, then run Check Status again.',
-                    429 => 'Gemini rate limit or quota reached. Please try again later or use another key.',
+                return ['error' => match (true) {
+                    GeminiRequest::rejectedKey($e->response) => 'Gemini rejected the API key. Replace the saved key in AI Settings, then run Check Status again.',
+                    in_array($status, [400, 404], true) => 'Gemini refused the request for the selected model. Run Check status in AI Settings to see why, or choose another model.',
+                    $status === 429 => 'Gemini rate limit or quota reached. Please try again later or use another key.',
                     default => 'Gemini could not process the request. Please check the provider settings and try again.',
                 }];
             }

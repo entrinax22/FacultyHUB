@@ -47,7 +47,7 @@ test('without a relay, calls go to Google and never carry the relay secret', fun
 
     relayCheckStatus($provider)->assertOk()->assertJsonPath('data.provider.status', 'active');
 
-    Http::assertSent(fn (Request $request) => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite'
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent'
         && $request->header('x-goog-api-key') === ['relay-test-key']
         && ! $request->hasHeader('X-Relay-Secret'));
 });
@@ -60,7 +60,7 @@ test('with a relay, the status check goes through it with the secret and key', f
 
     relayCheckStatus($provider)->assertOk()->assertJsonPath('data.provider.status', 'active');
 
-    Http::assertSent(fn (Request $request) => $request->url() === RELAY_URL.'/v1beta/models/gemini-3.1-flash-lite'
+    Http::assertSent(fn (Request $request) => $request->url() === RELAY_URL.'/v1beta/models/gemini-3.1-flash-lite:generateContent'
         && $request->header('X-Relay-Secret') === [RELAY_SECRET]
         && $request->header('x-goog-api-key') === ['relay-test-key']);
     Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'generativelanguage.googleapis.com'));

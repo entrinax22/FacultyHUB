@@ -124,7 +124,8 @@ const providers = ref<Provider[]>([]);
 const gradingBudgetUsage = ref<GradingBudget['usage'] | null>(null);
 const gradingBudgetErrors = ref<Record<string, string[]>>({});
 
-const activeProviderId = ref<string | undefined>(
+// The provider slug: encrypted ids change with every response.
+const activeProviderKey = ref<string | undefined>(
     undefined,
 );
 
@@ -205,8 +206,8 @@ const selectedProvider = computed<
     return (
         providers.value.find(
             (provider) =>
-                provider.id ===
-                activeProviderId.value,
+                provider.provider ===
+                activeProviderKey.value,
         ) ?? providers.value[0]
     );
 });
@@ -219,7 +220,7 @@ const selectedDraft = computed<
     }
 
     return providerDrafts[
-        selectedProvider.value.id
+        selectedProvider.value.provider
     ];
 });
 
@@ -244,10 +245,10 @@ function createProviderDraft(
 function syncProviderDrafts() {
     for (const provider of providers.value) {
         const existingDraft =
-            providerDrafts[provider.id];
+            providerDrafts[provider.provider];
 
         if (!existingDraft) {
-            providerDrafts[provider.id] =
+            providerDrafts[provider.provider] =
                 createProviderDraft(provider);
 
             continue;
@@ -288,20 +289,39 @@ function applyProviders(data: Provider[]) {
      * followed by the first provider.
      */
     if (
-        !activeProviderId.value ||
+        !activeProviderKey.value ||
         !providers.value.some(
             (provider) =>
-                provider.id ===
-                activeProviderId.value,
+                provider.provider ===
+                activeProviderKey.value,
         )
     ) {
-        activeProviderId.value =
+        activeProviderKey.value =
             providers.value.find(
                 (provider) =>
                     provider.enabled,
-            )?.id ??
-            providers.value[0]?.id;
+            )?.provider ??
+            providers.value[0]?.provider;
     }
+}
+
+/*
+ * Replace one provider with the server's copy, so
+ * unsaved edits elsewhere on the page are kept.
+ */
+function replaceProvider(updated?: Provider) {
+    if (!updated) {
+        return;
+    }
+
+    providers.value = providers.value.map((provider) => {
+        if (provider.provider === updated.provider) {
+            return updated;
+        }
+
+        // Only one provider can be enabled at a time.
+        return updated.enabled ? { ...provider, enabled: false } : provider;
+    });
 }
 
 function statusVariant(
@@ -377,7 +397,7 @@ async function saveProvider(
     provider: Provider,
 ) {
     const draft =
-        providerDrafts[provider.id];
+        providerDrafts[provider.provider];
 
     if (!draft) {
         return;
@@ -387,7 +407,7 @@ async function saveProvider(
 
     try {
         const response =
-            await axios.put<ApiResponse>(
+            await axios.put<ApiResponse<{ provider: Provider }>>(
                 `/admin/ai-settings/providers/${provider.id}`,
                 {
                     api_key: draft.api_key,
@@ -410,12 +430,14 @@ async function saveProvider(
             draft.api_key = '';
             draft.clear_api_key = false;
 
-            /*
-             * Reload provider data so the
-             * encrypted ID and server state
-             * remain authoritative.
-             */
-            await loadSettings();
+            const updated = response.data.data?.provider;
+
+            replaceProvider(updated);
+
+            if (updated) {
+                draft.models = [...updated.models];
+                draft.selected_model = updated.selected_model;
+            }
         }
     } catch (err: any) {
         console.error(
@@ -485,14 +507,14 @@ async function toggleProvider(
 
     try {
         const response =
-            await axios.put<ApiResponse>(
+            await axios.put<ApiResponse<{ provider: Provider }>>(
                 `/admin/ai-settings/providers/${provider.id}/toggle`,
             );
 
         showApiToast(response);
 
         if (response.data.success) {
-            await loadSettings();
+            replaceProvider(response.data.data?.provider);
         }
     } catch (err: any) {
         console.error(
@@ -519,7 +541,7 @@ async function checkProvider(
 
     try {
         const response =
-            await axios.post<ApiResponse>(
+            await axios.post<ApiResponse<{ provider: Provider }>>(
                 `/admin/ai-settings/providers/${provider.id}/check`,
             );
 
@@ -530,11 +552,11 @@ async function checkProvider(
          * API response even when the provider itself
          * is inactive/exhausted.
          *
-         * Reload the provider state regardless of
+         * Update the provider state regardless of
          * the returned provider status.
          */
         if (response.data.success) {
-            await loadSettings();
+            replaceProvider(response.data.data?.provider);
         }
     } catch (err: any) {
         console.error(
@@ -777,18 +799,18 @@ onMounted(() => {
                         >
                             <button
                                 v-for="provider in providers"
-                                :key="provider.id"
+                                :key="provider.provider"
                                 type="button"
                                 class="min-w-0 rounded-lg border p-3 text-left transition-colors hover:bg-muted/40 sm:p-4"
                                 :class="
-                                    provider.id ===
-                                    selectedProvider?.id
+                                    provider.provider ===
+                                    selectedProvider?.provider
                                         ? 'border-primary bg-primary/5'
                                         : ''
                                 "
                                 @click="
-                                    activeProviderId =
-                                        provider.id
+                                    activeProviderKey =
+                                        provider.provider
                                 "
                             >
                                 <div
@@ -1119,6 +1141,14 @@ onMounted(() => {
                                 </span>
                             </div>
 
+                            <p
+                                v-if="!selectedProvider.connected"
+                                class="text-xs text-muted-foreground"
+                            >
+                                You can save a key and models here, but AI
+                                grading cannot use this provider yet.
+                            </p>
+
                             <!-- Provider Actions -->
                             <div
                                 class="grid gap-2 sm:grid-cols-3"
@@ -1128,7 +1158,9 @@ onMounted(() => {
                                     variant="outline"
                                     class="w-full"
                                     :disabled="
-                                        togglingProvider
+                                        togglingProvider ||
+                                        (!selectedProvider.connected &&
+                                            !selectedProvider.enabled)
                                     "
                                     @click="
                                         toggleProvider(
@@ -1619,7 +1651,19 @@ onMounted(() => {
 .ai-multiselect .multiselect__tag {
     border-radius: 0.25rem;
     background: var(--primary);
+    color: var(--primary-foreground);
     padding: 0.25rem 1.75rem 0.25rem 0.5rem;
+}
+
+.ai-multiselect .multiselect__tag-icon::after,
+.ai-multiselect .multiselect__tag-icon:hover::after,
+.ai-multiselect .multiselect__tag-icon:focus::after {
+    color: inherit;
+}
+
+.ai-multiselect .multiselect__tag-icon:hover,
+.ai-multiselect .multiselect__tag-icon:focus {
+    background: color-mix(in srgb, var(--primary-foreground) 20%, transparent);
 }
 
 .ai-multiselect .multiselect__option--highlight {
