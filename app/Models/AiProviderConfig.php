@@ -10,6 +10,16 @@ class AiProviderConfig extends Model
     public const STATUS_INACTIVE = 'inactive';
     public const STATUS_EXHAUSTED = 'exhausted';
 
+    /** Providers the grader can call. Others can only store credentials. */
+    public const CONNECTED_PROVIDERS = ['gemini'];
+
+    /** Models their provider has shut down; removed from saved lists. */
+    private const RETIRED_MODELS = [
+        'gemini-2.0-flash',
+        'claude-3-5-haiku-latest',
+        'claude-3-5-sonnet-latest',
+    ];
+
     protected $fillable = [
         'name',
         'provider',
@@ -39,7 +49,7 @@ class AiProviderConfig extends Model
             [
                 'name' => 'Google Gemini',
                 'provider' => 'gemini',
-                'models' => ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
+                'models' => ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.6-flash'],
                 'selected_model' => config('services.gemini.model', 'gemini-3-flash-preview'),
             ],
             [
@@ -51,8 +61,8 @@ class AiProviderConfig extends Model
             [
                 'name' => 'Anthropic Claude',
                 'provider' => 'anthropic',
-                'models' => ['claude-3-5-haiku-latest', 'claude-3-5-sonnet-latest'],
-                'selected_model' => 'claude-3-5-haiku-latest',
+                'models' => ['claude-haiku-5-5', 'claude-sonnet-5-6'],
+                'selected_model' => 'claude-haiku-5-5',
             ],
         ];
     }
@@ -68,16 +78,21 @@ class AiProviderConfig extends Model
                 ])
             );
 
-            $models = array_values(array_unique(array_merge($config->models ?? [], $provider['models'])));
+            // Saved lists belong to the admin: only retired models are taken
+            // out, and removed defaults are not added back.
+            $saved = $config->models ?? [];
+            $models = array_values(array_diff($saved, self::RETIRED_MODELS)) ?: $provider['models'];
 
             $updates = [];
 
-            if ($models !== ($config->models ?? [])) {
-                $updates['models'] = $models;
+            if (in_array($config->selected_model, self::RETIRED_MODELS, true)) {
+                $updates['selected_model'] = $models[0];
+                $updates['status'] = self::STATUS_INACTIVE;
+                $updates['status_message'] = 'The previous model was retired. Run a status check.';
             }
 
-            if ($config->provider === 'gemini' && $config->selected_model === 'gemini-2.0-flash') {
-                $updates['selected_model'] = 'gemini-3-flash-preview';
+            if ($models !== $saved) {
+                $updates['models'] = $models;
             }
 
             if ($updates !== []) {
@@ -95,6 +110,11 @@ class AiProviderConfig extends Model
             ->where('status', self::STATUS_ACTIVE)
             ->first()
             ?? static::query()->where('enabled', true)->first();
+    }
+
+    public function isConnected(): bool
+    {
+        return in_array($this->provider, self::CONNECTED_PROVIDERS, true);
     }
 
     public function hasStoredOrEnvKey(): bool
@@ -128,7 +148,7 @@ class AiProviderConfig extends Model
     private function envApiKey(): string
     {
         return match ($this->provider) {
-            'gemini' => config('services.gemini.key', ''),
+            'gemini' => (string) config('services.gemini.key'),
             default => '',
         };
     }

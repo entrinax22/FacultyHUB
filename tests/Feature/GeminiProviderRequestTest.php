@@ -43,7 +43,7 @@ test('the status check sends the key in the header and reports an active key', f
     checkGeminiStatus($provider)->assertOk()->assertJsonPath('data.provider.status', 'active');
 
     Http::assertSent(fn (Request $request) => sentKeyInHeaderOnly($request, 'saved-auth-key')
-        && str_ends_with($request->url(), '/v1beta/models/gemini-3.1-flash-lite'));
+        && str_ends_with($request->url(), '/v1beta/models/gemini-3.1-flash-lite:generateContent'));
 });
 
 test('a rejected key is reported as a key problem without echoing the key', function () {
